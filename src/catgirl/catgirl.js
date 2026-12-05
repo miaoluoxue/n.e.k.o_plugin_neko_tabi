@@ -102,19 +102,25 @@ export const catgirlSystem = {
     if (weather === 'snow' && tags.includes('outdoor')) s -= 14;
     if (weather === 'fog' && tags.includes('outdoor')) s -= 5;
     if (weather === 'wind' && tags.includes('outdoor')) s -= 2;
-    if (activity.id === this.activity?.id) s -= 4;
+    if (activity.id === this.recent[this.recent.length - 1]?.id) s -= 4;
     return s + Math.random() * 1.5;
   },
 
   choose(G, silent = false) {
     if (!this.activities.length) return;
+    const lastId = this.recent[this.recent.length - 1]?.id;
     let best = null;
     let bestScore = -Infinity;
+    let fallback = null;
+    let fallbackScore = -Infinity;
     for (const a of this.activities) {
       const s = this.score(a, G);
+      if (s > fallbackScore) { fallbackScore = s; fallback = a; }
+      if (a.id === lastId && this.activities.length > 1) continue;
       if (s > bestScore) { bestScore = s; best = a; }
     }
-    if (best) this.start(G, best, silent);
+    const pick = best || fallback;
+    if (pick) this.start(G, pick, silent);
   },
 
   start(G, activity, silent = false) {

@@ -125,6 +125,27 @@ test('catgirl prefers seasonal activities and avoids snow outdoors', () => {
   assert.ok(catgirl.score(garden, G) < spring);
 });
 
+test('catgirl does not pick again the activity she just finished', () => {
+  const G = fakeGame();
+  G.time = { now: 0, band: 'noon', weather: 'sunny', season: 'spring' };
+  catgirl.needs = { hunger: 100, energy: 100, mood: 100, hygiene: 100, social: 100 };
+  catgirl.activity = null;
+  catgirl.recent = [{ id: 'breakfast', name: '吃早餐', at: 0 }];
+  const breakfast = { id: 'breakfast', name: '吃早餐', base: 9, duration: 600, needs: { hunger: 20 } };
+  const bath = { id: 'bath', name: '洗澡', base: 3, duration: 600, needs: { hygiene: 10 } };
+  catgirl.activities = [breakfast, bath];
+  catgirl.choose(G);
+  assert.equal(catgirl.activity.id, 'bath');
+  catgirl.activity = null;
+  catgirl.recent = [{ id: 'breakfast', name: '吃早餐', at: 0 }];
+  catgirl.activities = [breakfast];
+  catgirl.choose(G);
+  assert.equal(catgirl.activity.id, 'breakfast', 'a single candidate is still allowed to repeat');
+  catgirl.activities = [];
+  catgirl.activity = null;
+  catgirl.recent = [];
+});
+
 test('save migration deep-merges nested sections and keeps world flags', () => {
   const save = defaultSave();
   assert.deepEqual(save.world.discovered, []);

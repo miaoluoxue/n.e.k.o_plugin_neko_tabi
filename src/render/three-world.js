@@ -1129,6 +1129,9 @@ export const world3dSystem = {
         this.prompt = G.t(open ? 'interact.shop' : 'interact.shopClosed', { name: shop.name });
       }
       if (open && G.input.pressed?.('interact')) G.ui?.openShop?.(shop.id);
+      else if (!open && G.input.pressed?.('interact')) {
+        G.log(G.t('log.shopClosed', { name: shop.name, open: shop.hours?.[0] ?? 0 }));
+      }
       return;
     }
     this._promptKey = null;

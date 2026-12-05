@@ -78,11 +78,16 @@ export const uiSystem = {
   },
 
   openShop(shopId) {
-    const shop = this.G.city?.shops?.find((s) => s.id === shopId);
+    const G = this.G;
+    const shop = G.city?.shops?.find((s) => s.id === shopId);
     if (!shop) return false;
+    if (G.city?.isOpen && !G.city.isOpen(shop, G)) {
+      G.log(G.t('log.shopClosed', { name: shop.name, open: shop.hours?.[0] ?? 0 }));
+      return false;
+    }
     this.shopId = shopId;
-    this.G.shopOpen = true;
-    this.G.input?.clear?.();
+    G.shopOpen = true;
+    G.input?.clear?.();
     if (this.el.shop) this.el.shop.hidden = false;
     this.renderShop();
     return true;

@@ -9,6 +9,7 @@ import { economySystem as economy } from '../src/economy/economy.js';
 import { homesteadSystem as homestead } from '../src/homestead/homestead.js';
 import { teleportSystem as teleport } from '../src/teleport/teleport.js';
 import { locationOf } from '../src/world/locations.js';
+import { citySystem as city } from '../src/city/city.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
 
 const DAY = 86400;
@@ -310,6 +311,19 @@ test('catgirl leads the way to an undiscovered region and comes back home', () =
   for (let i = 0; i < 800 && catgirl.trip; i++) catgirl.update(G, 0.1);
   assert.equal(catgirl.trip, null);
   assert.ok(Math.hypot(catgirl.position().x - 300, catgirl.position().z - 292) < 20);
+});
+
+test('shops only trade inside their opening hours', () => {
+  const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/shops.json', import.meta.url)), 'utf8'));
+  const general = shops.find((s) => s.id === 'general');
+  const stall = shops.find((s) => s.id === 'traveling');
+  const at = (shop, hour) => city.isOpen(shop, { time: { secondsOfDay: hour * 3600 } });
+  assert.equal(at(general, 7.9), false);
+  assert.equal(at(general, 8), true);
+  assert.equal(at(general, 19.9), true);
+  assert.equal(at(general, 20), false);
+  assert.equal(at(stall, 2), false);
+  assert.equal(at(stall, 6), true);
 });
 
 test('save migration deep-merges nested sections and keeps world flags', () => {

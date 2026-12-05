@@ -34,6 +34,7 @@ export const catgirlSystem = {
         this.relationship[k] = this.clamp(saved.relationship?.[k] ?? this.relationship[k]);
       }
       this.recent = Array.isArray(saved.recent) ? saved.recent : [];
+      this._wetAt = Number(saved.wetAt) || 0;
     }
     if (this.activity?.id) this.activity = this.activities.find((a) => a.id === this.activity.id) || null;
     this._stage = this.relationshipStage();
@@ -52,6 +53,7 @@ export const catgirlSystem = {
     const step = this._acc;
     this._acc = 0;
     this.decay(step);
+    this.checkWeather(G);
     const now = G.time?.now ?? 0;
     if (this.activity && now >= this.activityUntil) this.finish(G);
     if (!this.activity || now >= this.activityUntil) {
@@ -99,10 +101,12 @@ export const catgirlSystem = {
     const season = G.time?.season || 'spring';
     if (activity.seasons && !activity.seasons.includes(season)) s -= 14;
     const weather = G.time?.weather;
+    if (activity.weather) s += activity.weather.includes(weather) ? 12 : -16;
     if (weather === 'rain' && tags.includes('outdoor')) s -= 8;
     if (weather === 'snow' && tags.includes('outdoor')) s -= 14;
     if (weather === 'fog' && tags.includes('outdoor')) s -= 5;
     if (weather === 'wind' && tags.includes('outdoor')) s -= 2;
+    if (tags.includes('outdoor') && this._wetAt && (G.time?.now ?? 0) - this._wetAt < 1800) s -= 30;
     if (activity.id === this.recent[this.recent.length - 1]?.id) s -= 4;
     return s + Math.random() * 1.5;
   },
@@ -131,6 +135,18 @@ export const catgirlSystem = {
     this.recent.push({ id: activity.id, name: activity.name, at: G.time?.now ?? 0 });
     if (this.recent.length > 8) this.recent.shift();
     if (!silent) G.events.emit('catgirl:activity', { id: activity.id, name: activity.name });
+  },
+
+  checkWeather(G) {
+    const weather = G.time?.weather;
+    const activity = this.activity;
+    if (!activity || !['rain', 'snow'].includes(weather)) return false;
+    if (!activity.tags?.includes('outdoor')) return false;
+    this._wetAt = G.time?.now ?? 0;
+    G.log(G.t('log.catgirlRain', { name: activity.name, weather: G.t(`weather.${weather}`) }));
+    this.stop(true);
+    this.choose(G, true);
+    return true;
   },
 
   finish(G, silent = false) {
@@ -237,6 +253,7 @@ export const catgirlSystem = {
       ideas: this.ideas,
       relationship: this.relationship,
       recent: this.recent,
+      wetAt: this._wetAt || 0,
     };
   },
 };

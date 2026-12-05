@@ -160,6 +160,43 @@ test('breakfast only wins inside the morning band', () => {
   assert.equal(snack.tags.includes('day'), true, 'the daytime meal is available outside the morning');
 });
 
+test('rain brings her back inside and favors window activities', () => {
+  const G = fakeGame();
+  const logs = [];
+  G.log = (text) => logs.push(text);
+  G.t = (key, vars) => (vars ? `${key}:${Object.values(vars).join('/')}` : key);
+  G.time = { now: 0, band: 'afternoon', season: 'spring', weather: 'sunny' };
+  catgirl.needs = { hunger: 70, energy: 70, mood: 70, hygiene: 70, social: 70 };
+  catgirl.activity = null;
+  catgirl._wetAt = 0;
+
+  const walk = { id: 'walk_meadow', name: '去草甸散步', location: 'meadow', duration: 1800, needs: {}, tags: ['outdoor', 'day'] };
+  const window = { id: 'rain_window', name: '在窗边看雨', location: 'home_living', duration: 1200, needs: {}, tags: ['home', 'calm'], weather: ['rain', 'fog'] };
+  catgirl.activities = [walk, window];
+
+  const dryWindow = catgirl.score(window, G);
+  const dryWalk = catgirl.score(walk, G);
+  G.time.weather = 'rain';
+  const wetWindow = catgirl.score(window, G);
+  const wetWalk = catgirl.score(walk, G);
+  assert.ok(wetWindow > wetWalk);
+  assert.ok(wetWindow > dryWindow);
+  assert.ok(wetWalk < dryWalk);
+
+  catgirl.activity = walk;
+  catgirl.location = 'meadow';
+  assert.equal(catgirl.checkWeather(G), true);
+  assert.ok(logs[0].startsWith('log.catgirlRain'));
+  assert.equal(catgirl._wetAt, 0);
+  assert.notEqual(catgirl.activity?.id, 'walk_meadow');
+  assert.ok(catgirl.score(walk, G) < catgirl.score(window, G));
+
+  G.time.weather = 'sunny';
+  catgirl.activity = { id: 'garden', name: '浇花', location: 'yard', tags: ['outdoor'], needs: {} };
+  assert.equal(catgirl.checkWeather(G), false);
+  assert.ok(catgirl.activity);
+});
+
 test('save migration deep-merges nested sections and keeps world flags', () => {
   const save = defaultSave();
   assert.deepEqual(save.world.discovered, []);

@@ -81,8 +81,9 @@
   - 采花、编花环、晒太阳、追蝴蝶、爬树、钓鱼（湖边）、捡石头。
   - 在镇上逛摊、试吃、看街头表演、买点心。
   - 下雨时在窗边看雨、在屋檐下等雨停。
-- 活动数据字段：`id/name/location/duration/base/needs/tags/requires/timeWindow/cooldown`。
+- 活动数据字段：`id/name/location/duration/base/needs/tags/requires/timeWindow/cooldown/weather`。
 - 新增活动先加数据，不改决策代码；效用评分读取标签与需求。
+- 当前切片已接入天气感知：活动可以带 `weather` 白名单（`rain_window` 窗边看雨、`snow_warm` 炉边烤火），匹配 +12、不匹配 −16；户外活动遇到雨雪会立刻收工回屋，手记一行「猫娘：{活动}先放着，外面下起{天气}了，我回屋啦。」，并且半小时内不再往外跑（户外额外 −30）。
 
 ### 2.3 想法与主动邀请
 

@@ -28,6 +28,9 @@ export const catgirlSystem = {
   _acc: 0,
   _decide: 4,
   _stage: undefined,
+  _idea: 45,
+  idea: null,
+  together: null,
 
   async init(G) {
     const res = await fetch('data/catgirl/activities.json');
@@ -57,6 +60,9 @@ export const catgirlSystem = {
     this.tripAt = null;
     this.tripPhase = '';
     this.tripUntil = 0;
+    this._idea = 45;
+    this.idea = null;
+    this.together = null;
     G.catgirl = this;
     G.events.on('time:jump', ({ seconds }) => this.catchUp(G, seconds));
     if (!this.activity || (G.time?.now ?? 0) >= this.activityUntil) this.choose(G);
@@ -173,6 +179,7 @@ export const catgirlSystem = {
       if (this._decide <= 0) { this._decide = 8; this.choose(G); }
     }
     this.checkStage(G);
+    this.tickIdea(G, step);
   },
 
   catchUp(G, seconds) {
@@ -241,6 +248,7 @@ export const catgirlSystem = {
   },
 
   start(G, activity, silent = false) {
+    if (this.together && this.together !== activity.id) this.together = null;
     this.activity = activity;
     this.location = activity.location;
     this.activityUntil = (G.time?.now ?? 0) + activity.duration;
@@ -268,6 +276,12 @@ export const catgirlSystem = {
       this.needs[k] = Math.max(0, Math.min(100, (this.needs[k] ?? 0) + v));
     }
     if (!silent) G.log(G.t('log.activityDone', { name: a.name }));
+    if (this.together === a.id) {
+      this.together = null;
+      this.relationship.intimacy = this.clamp(this.relationship.intimacy + 2);
+      this.needs.mood = this.clamp(this.needs.mood + 4);
+      if (!silent) G.log(G.t('log.together', { name: a.name }));
+    }
     this.activity = null;
     this.choose(G, silent);
   },
@@ -277,6 +291,70 @@ export const catgirlSystem = {
     if (!silent) G.log(G.t('log.activityDone', { name: this.activity.name }));
     this.activity = null;
     this.activityUntil = 0;
+    this.together = null;
+  },
+
+  tickIdea(G, step) {
+    const now = G.time?.now ?? 0;
+    if (this.idea) {
+      if (now - (this.idea.at ?? now) < 240) return;
+      this.idea = null;
+      this._idea = 600;
+    }
+    if (G.titleOpen) return;
+    if (this.together) { this._idea = 120; return; }
+    this._idea = Math.max(0, this._idea - step);
+    if (this._idea > 0) return;
+    if (G.time?.band === 'night' || this.activity?.id === 'sleep') { this._idea = 60; return; }
+    if (this.relationship.intimacy < 5) { this._idea = 120; return; }
+    const idea = this.pickIdea(now);
+    if (!idea) { this._idea = 120; return; }
+    this._idea = 600;
+    this.idea = { ...idea, at: now };
+    this.ideas.push({ id: idea.activityId, at: now });
+    if (this.ideas.length > 8) this.ideas.shift();
+    G.log(G.t('log.catgirlReply', { reply: G.t(idea.text) }));
+    G.events.emit('catgirl:idea', { id: idea.activityId });
+  },
+
+  pickIdea(now) {
+    const pool = [];
+    if (this.needs.hunger < 78) pool.push({ activityId: 'cook', text: 'idea.hunger' });
+    if (this.needs.social < 82 || this.needs.mood < 82) pool.push({ activityId: 'walk_meadow', text: 'idea.play' });
+    if (this.needs.mood < 74) pool.push({ activityId: 'sit_lake', text: 'idea.lake' });
+    if (this.needs.energy < 62) pool.push({ activityId: 'tv', text: 'idea.rest' });
+    if (pool.length) return pool[Math.floor(Math.random() * pool.length)];
+    const last = this.ideas[this.ideas.length - 1]?.at;
+    if (last === undefined || now - last >= 600) return { activityId: 'read', text: 'idea.stay' };
+    return null;
+  },
+
+  acceptIdea(G) {
+    const idea = this.idea;
+    if (!idea) return { ok: false };
+    const target = this.activities.find((a) => a.id === idea.activityId);
+    this.idea = null;
+    if (!target) {
+      this._idea = 150;
+      return { ok: false };
+    }
+    this.stop(true);
+    this.start(G, target);
+    this.together = target.id;
+    this.relationship.intimacy = this.clamp(this.relationship.intimacy + 1);
+    this.needs.social = this.clamp(this.needs.social + 3);
+    G.log(G.t('log.ideaYes', { name: target.name }));
+    G.events.emit('catgirl:ideaAccepted', { id: target.id });
+    return { ok: true };
+  },
+
+  declineIdea(G) {
+    if (!this.idea) return { ok: false };
+    this.idea = null;
+    this._idea = 150;
+    G.log(G.t('log.ideaNo'));
+    G.events.emit('catgirl:ideaDeclined');
+    return { ok: true };
   },
 
   request(G, id) {

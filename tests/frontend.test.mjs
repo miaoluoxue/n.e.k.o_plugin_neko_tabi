@@ -255,6 +255,25 @@ test('the home gate follows the cabin across a save and reload', async () => {
   }
 });
 
+test('idea cooldown counts game seconds instead of frames', () => {
+  const G = fakeGame();
+  G.time = { now: 0, band: 'afternoon' };
+  catgirl.activities = [{ id: 'read', name: '看书', duration: 600, needs: {} }];
+  catgirl.activity = null;
+  catgirl.recent = [];
+  catgirl.relationship = { trust: 10, intimacy: 20 };
+  catgirl.idea = null;
+  catgirl.together = null;
+  catgirl.ideas = [];
+  catgirl._idea = 1;
+  catgirl.tickIdea(G, 0.5);
+  assert.equal(catgirl.idea, null);
+  catgirl.tickIdea(G, 0.6);
+  assert.ok(catgirl.idea);
+  catgirl.idea = null;
+  catgirl.activities = [];
+});
+
 test('catgirl leads the way to an undiscovered region and comes back home', () => {
   const G = fakeGame();
   G.time = { now: 0 };

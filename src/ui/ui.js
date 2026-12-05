@@ -33,6 +33,8 @@ export const uiSystem = {
       shopClose: document.getElementById('shop-close'),
       obs: document.getElementById('mode-observation'),
       ava: document.getElementById('mode-avatar'),
+      idea: document.getElementById('idea'),
+      ideaText: document.getElementById('idea-text'),
     };
     for (const el of document.querySelectorAll('[data-i18n]')) {
       el.textContent = G.t(el.dataset.i18n);
@@ -67,6 +69,8 @@ export const uiSystem = {
       await G.host?.dispatch({ type: 'save' });
       G.log(G.t('log.saved'));
     });
+    document.getElementById('idea-yes')?.addEventListener('click', () => G.catgirl?.acceptIdea?.(G));
+    document.getElementById('idea-no')?.addEventListener('click', () => G.catgirl?.declineIdea?.(G));
     this.el.shopClose?.addEventListener('click', () => this.closeShop());
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && G.shopOpen) this.closeShop();
@@ -198,6 +202,11 @@ export const uiSystem = {
     if (this.el.prompt) {
       this.el.prompt.textContent = prompt;
       this.el.prompt.classList.toggle('on', !!prompt);
+    }
+    const idea = G.catgirl?.idea;
+    if (this.el.idea) {
+      this.el.idea.hidden = !idea;
+      if (idea && this.el.ideaText) this.el.ideaText.textContent = G.t(idea.text);
     }
     const focus = G.mode === 'avatar' ? G.player?.pos : G.companion?.pos;
     if (focus && this.el.place) {

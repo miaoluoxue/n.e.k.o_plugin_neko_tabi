@@ -33,6 +33,12 @@ button.primary { background: linear-gradient(135deg, var(--blue), var(--deep)); 
 #hint { position: fixed; right: 24px; bottom: 24px; max-width: 330px; pointer-events: none; color: var(--muted); background: rgba(255, 253, 247, .74); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; backdrop-filter: blur(6px); font-size: 11px; line-height: 1.8; letter-spacing: .05em; box-shadow: 0 10px 26px rgba(40, 70, 90, .14); }
 #interact-prompt { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); pointer-events: none; color: #fff; background: rgba(36, 50, 61, .72); border-radius: 999px; padding: 9px 20px; backdrop-filter: blur(6px); white-space: nowrap; opacity: 0; transition: opacity .15s; font-size: 13px; letter-spacing: .08em; }
 #interact-prompt.on { opacity: 1; }
+#idea { position: fixed; left: 50%; bottom: 44%; transform: translateX(-50%); z-index: 12; width: min(86vw, 340px); pointer-events: auto; background: var(--paper); border: 1px solid rgba(36, 151, 217, .28); border-radius: 18px; padding: 12px 14px 10px; box-shadow: 0 18px 46px rgba(20, 40, 55, .2); backdrop-filter: blur(10px); }
+#idea[hidden] { display: none; }
+#idea .idea-kicker { color: var(--muted); font-size: 11px; letter-spacing: .16em; }
+#idea p { margin: 6px 0 10px; color: #25658d; font-size: 15px; letter-spacing: .05em; }
+#idea .idea-actions { display: flex; gap: 8px; justify-content: flex-end; }
+#idea .idea-actions button { padding: 7px 16px; font-size: 13px; }
 #title { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: var(--sky); perspective: 1200px; perspective-origin: 55% 45%; transition: opacity .65s ease, visibility .65s ease; }
 #title.gone { opacity: 0; visibility: hidden; pointer-events: none; }
 #title .title-art { position: absolute; inset: -36px; background: url("./assets/ui/title-keyart.png") center / cover no-repeat; transform: scale(1.04); will-change: transform; }

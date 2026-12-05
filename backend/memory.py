@@ -36,6 +36,7 @@ RELATIONSHIP_EFFECTS = {
     "first_home": {"trust": 1.0, "bond": 2.0},
     "relationship_stage": {"bond": 2.0},
     "discovery": {"trust": 0.2, "bond": 0.5},
+    "catgirl_guide": {"trust": 0.2, "bond": 0.3},
     "teleport_unlock": {"bond": 0.2},
     "homestead_unpack": {"bond": 0.3},
 }
@@ -64,6 +65,7 @@ EMOTION_EFFECTS = {
     "first_home": (("excitement", 0.6), ("proud", 0.4)),
     "relationship_stage": (("proud", 0.5), ("excitement", 0.3)),
     "discovery": (("curiosity", 0.25), ("excitement", 0.2)),
+    "catgirl_guide": (("curiosity", 0.2), ("excitement", 0.15)),
     "teleport_unlock": (("curiosity", 0.15),),
     "teleport_use": (("excitement", 0.1),),
     "offline_return": (("curiosity", 0.35), ("sleepy", 0.2)),

@@ -54,6 +54,9 @@ async function boot() {
   G.events.on('catgirl:stage', ({ stage }) => {
     reportHostEvent('relationship_stage', `猫娘与主人的关系进入第${stage + 1}阶段`);
   });
+  G.events.on('catgirl:ideaAccepted', ({ id }) => {
+    reportHostEvent('together', `猫娘邀请主人一起${id}，主人答应了`);
+  });
   G.events.on('world:discovered', ({ name, reward }) => {
     reportHostEvent('discovery', `猫娘和主人第一次来到${name}，获得${reward}星屑`);
   });

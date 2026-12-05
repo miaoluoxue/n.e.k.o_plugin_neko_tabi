@@ -89,7 +89,7 @@ button.primary { background: linear-gradient(135deg, var(--blue), var(--deep)); 
 .panel { pointer-events: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; backdrop-filter: blur(10px); align-self: start; }
 .cat { grid-column: 1; }
 .owner { grid-column: 3; }
-.map { grid-column: 3; padding: 8px 8px 6px; width: max-content; justify-self: end; }
+.map { position: fixed; right: 24px; top: 118px; z-index: 5; padding: 8px 8px 6px; width: max-content; }
 .map[hidden] { display: none; }
 .map-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; letter-spacing: .16em; margin-bottom: 6px; }
 #map-canvas { display: block; width: 168px; height: 168px; border-radius: 10px; }
@@ -119,6 +119,7 @@ button.primary { background: linear-gradient(135deg, var(--blue), var(--deep)); 
 @media (max-width: 760px) {
   #hud { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; }
   .owner, .log { grid-column: 1; }
+  .map { display: none; }
   .log { max-height: 20vh; margin-bottom: 0; }
   .hud-chips { left: 14px; bottom: 14px; }
   .hud-place { left: 14px; top: 54px; }

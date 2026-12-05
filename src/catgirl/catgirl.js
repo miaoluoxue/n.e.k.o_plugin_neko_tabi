@@ -21,6 +21,10 @@ export const catgirlSystem = {
   ideas: [],
   relationship: { trust: 10, intimacy: 5 },
   recent: [],
+  trip: null,
+  tripAt: null,
+  tripPhase: '',
+  tripUntil: 0,
   _acc: 0,
   _decide: 4,
   _stage: undefined,
@@ -49,6 +53,10 @@ export const catgirlSystem = {
     this.homeSite = Number.isFinite(site?.x) && Number.isFinite(site?.z)
       ? { x: site.x, z: site.z }
       : (this.homeSite || { x: 300, z: 292 });
+    this.trip = null;
+    this.tripAt = null;
+    this.tripPhase = '';
+    this.tripUntil = 0;
     G.catgirl = this;
     G.events.on('time:jump', ({ seconds }) => this.catchUp(G, seconds));
     if (!this.activity || (G.time?.now ?? 0) >= this.activityUntil) this.choose(G);
@@ -64,7 +72,94 @@ export const catgirlSystem = {
     return Math.max(0, Math.min(100, Number(v) || 0));
   },
 
+  guideSpot(world, area) {
+    const step = Math.max(6, (area.r || 40) / 6);
+    for (let ring = 0; ring <= 6; ring++) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const x = area.x + Math.cos(a) * step * ring;
+        const z = area.z + Math.sin(a) * step * ring;
+        if (world.inBounds && !world.inBounds(x, z)) continue;
+        if (world.isWater?.(x, z)) continue;
+        const h = world.heightAt?.(x, z) ?? 0;
+        if (Math.abs((world.heightAt?.(x + 4, z) ?? 0) - h) > 2) continue;
+        return { x, z };
+      }
+    }
+    return null;
+  },
+
+  guide(G) {
+    const world = G.world;
+    if (!world?.discoveries?.length) return { ok: false, reply: G.t('reply.guideNone') };
+    if (G.mode === 'avatar') return { ok: false, reply: G.t('reply.guideAvatar') };
+    const left = world.discoveries.filter((d) => !world.discovered?.has(d.id));
+    if (!left.length) return { ok: false, reply: G.t('reply.guideAll') };
+    const here = this.position();
+    let best = null;
+    for (const entry of left) {
+      const area = (world.data?.regions || []).find((r) => r.id === entry.id);
+      const spot = area ? this.guideSpot(world, area) : null;
+      if (!spot) continue;
+      const d = Math.hypot(spot.x - here.x, spot.z - here.z);
+      if (d < 30) continue;
+      if (!best || d < best.d) best = { id: entry.id, name: entry.name, x: spot.x, z: spot.z, d };
+    }
+    if (!best) return { ok: false, reply: G.t('reply.guideNone') };
+    this.trip = { id: best.id, name: best.name, x: best.x, z: best.z };
+    this.tripAt = { x: here.x, z: here.z };
+    this.tripPhase = 'out';
+    this.activity = null;
+    G.log(G.t('log.guideStart', { name: best.name }));
+    G.events.emit('catgirl:guide', { id: best.id, name: best.name, x: best.x, z: best.z });
+    return { ok: true, reply: G.t('reply.guideOk', { name: best.name }) };
+  },
+
+  cancelGuide(G, notify = false) {
+    if (!this.trip) return false;
+    this.trip = null;
+    this.tripAt = null;
+    this.tripPhase = '';
+    this.tripUntil = 0;
+    if (notify) G.log(G.t('log.guideStop'));
+    return true;
+  },
+
+  stepGuide(G, dt) {
+    if (!this.trip || !this.tripAt || G.titleOpen || G.shopOpen) return;
+    const g = this.trip;
+    const now = G.time?.now ?? 0;
+    if (this.tripPhase === 'stay') {
+      if (now < this.tripUntil) return;
+      this.tripPhase = 'back';
+      G.log(G.t('log.guideHome'));
+    }
+    const home = G.homestead?.site || this.homeSite || { x: 300, z: 292 };
+    const target = this.tripPhase === 'back' ? { x: home.x, z: home.z + 14 } : g;
+    const dx = target.x - this.tripAt.x;
+    const dz = target.z - this.tripAt.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 4) {
+      const stepLen = Math.min(dist, 7 * dt);
+      this.tripAt = { x: this.tripAt.x + (dx / dist) * stepLen, z: this.tripAt.z + (dz / dist) * stepLen };
+      return;
+    }
+    if (this.tripPhase === 'back') {
+      this.cancelGuide(G);
+      this.location = 'home_living';
+      this.choose(G, true);
+      return;
+    }
+    this.tripPhase = 'stay';
+    this.tripUntil = now + 180;
+    this.needs.mood = this.clamp(this.needs.mood + 4);
+    this.relationship.intimacy = this.clamp(this.relationship.intimacy + 0.5);
+    G.log(G.t('log.guideArrive', { name: g.name }));
+    G.events.emit('catgirl:guideArrived', { id: g.id, name: g.name, x: g.x, z: g.z });
+  },
+
   update(G, dt) {
+    this.stepGuide(G, dt);
     this._acc += dt;
     if (this._acc < 1) return;
     const step = this._acc;
@@ -73,7 +168,7 @@ export const catgirlSystem = {
     this.checkWeather(G);
     const now = G.time?.now ?? 0;
     if (this.activity && now >= this.activityUntil) this.finish(G);
-    if (!this.activity || now >= this.activityUntil) {
+    if (!this.trip && (!this.activity || now >= this.activityUntil)) {
       this._decide -= 1;
       if (this._decide <= 0) { this._decide = 8; this.choose(G); }
     }
@@ -84,7 +179,7 @@ export const catgirlSystem = {
     if (!Number.isFinite(seconds) || seconds <= 0) return;
     this.decay(seconds);
     if (this.activity && (G.time?.now ?? 0) >= this.activityUntil) this.finish(G, true);
-    if (!this.activity) this.choose(G, true);
+    if (!this.trip && !this.activity) this.choose(G, true);
   },
 
   decay(dt) {
@@ -186,6 +281,7 @@ export const catgirlSystem = {
 
   request(G, id) {
     if (!this.activities.length) return { ok: false, reply: G.t('reply.notReady') };
+    this.cancelGuide(G, true);
     const target = this.activities.find((a) => a.id === id) || this.activities.find((a) => a.tags?.includes(id));
     if (!target) return { ok: false, reply: G.t('reply.noActivity') };
     if (this.activity && this.activity.id !== target.id) {
@@ -257,6 +353,7 @@ export const catgirlSystem = {
   },
 
   position() {
+    if (this.tripAt) return this.tripAt;
     const home = this.homeSite || { x: 300, z: 292 };
     const offset = HOME_OFFSETS[this.location];
     if (offset) return { x: home.x + offset.x, z: home.z + offset.z };

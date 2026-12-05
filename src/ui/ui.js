@@ -54,6 +54,9 @@ export const uiSystem = {
     document.getElementById('pet')?.addEventListener('click', () => {
       G.catgirl?.pet?.(G);
     });
+    document.getElementById('guide')?.addEventListener('click', () => {
+      G.host?.dispatch({ type: 'catgirl.guide' });
+    });
     document.getElementById('pack')?.addEventListener('click', () => {
       G.host?.dispatch({ type: 'homestead.pack' });
     });

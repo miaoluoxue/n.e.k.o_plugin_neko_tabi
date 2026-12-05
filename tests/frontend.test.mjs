@@ -255,6 +255,44 @@ test('the home gate follows the cabin across a save and reload', async () => {
   }
 });
 
+test('catgirl leads the way to an undiscovered region and comes back home', () => {
+  const G = fakeGame();
+  G.time = { now: 0 };
+  G.mode = 'observation';
+  G.homestead = { site: { x: 300, z: 292 } };
+  catgirl.homeSite = { x: 300, z: 292 };
+  G.world = {
+    discoveries: [{ id: 'meadow', name: '花甸', reward: 8 }],
+    discovered: new Set(),
+    data: { regions: [{ id: 'meadow', x: 170, z: 285, r: 92 }] },
+    inBounds: () => true,
+    isWater: () => false,
+    heightAt: () => 0,
+  };
+  catgirl.location = 'home_living';
+  catgirl.activity = null;
+  catgirl.activities = [];
+  catgirl._wetAt = 0;
+
+  G.mode = 'avatar';
+  assert.equal(catgirl.guide(G).reply, 'reply.guideAvatar');
+  G.mode = 'observation';
+  G.world.discovered.add('meadow');
+  assert.equal(catgirl.guide(G).reply, 'reply.guideAll');
+  G.world.discovered.clear();
+
+  assert.equal(catgirl.guide(G).ok, true);
+  assert.equal(catgirl.trip.id, 'meadow');
+  for (let i = 0; i < 400 && catgirl.tripPhase === 'out'; i++) catgirl.update(G, 0.1);
+  assert.equal(catgirl.tripPhase, 'stay');
+  assert.ok(Math.hypot(catgirl.position().x - 170, catgirl.position().z - 285) < 5);
+
+  catgirl.tripUntil = -1;
+  for (let i = 0; i < 800 && catgirl.trip; i++) catgirl.update(G, 0.1);
+  assert.equal(catgirl.trip, null);
+  assert.ok(Math.hypot(catgirl.position().x - 300, catgirl.position().z - 292) < 20);
+});
+
 test('save migration deep-merges nested sections and keeps world flags', () => {
   const save = defaultSave();
   assert.deepEqual(save.world.discovered, []);

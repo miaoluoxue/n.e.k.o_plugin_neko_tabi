@@ -30,6 +30,12 @@ export function createMockHost(G) {
           if (res.ok) reportHostEvent('together', `主人邀请猫娘：${action.activity}`);
           return res;
         }
+        case 'catgirl.guide': {
+          const res = G.catgirl?.guide?.(G) || { ok: false, reply: G.t('reply.guideNone') };
+          G.log(G.t('log.request', { reply: res.reply }));
+          if (res.ok) reportHostEvent('catgirl_guide', `猫娘带路：${res.reply}`);
+          return res;
+        }
         case 'homestead.pack':
           G.homestead?.pack(G);
           reportHostEvent('homestead_pack', '主人打包了小屋');

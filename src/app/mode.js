@@ -9,6 +9,7 @@ export function createModes(G) {
       current = next;
       G.setMode(next);
       G.companion?.setMode?.(G, next);
+      if (next === 'avatar') G.catgirl?.cancelGuide?.(G);
       if (!silent) G.log(G.t('log.mode', { mode: G.t(`mode.${next}`) }));
     },
   };

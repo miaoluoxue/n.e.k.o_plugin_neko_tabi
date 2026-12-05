@@ -14,7 +14,7 @@ export function applySettings(G) {
     hud.style.setProperty('--hud-opacity', String(s.hudOpacity));
     if (!s.autoFade) hud.classList.remove('rest');
   }
-  for (const [selector, key] of [['.cat', 'showCatPanel'], ['.owner', 'showOwnerPanel'], ['.log', 'showLog']]) {
+  for (const [selector, key] of [['.cat', 'showCatPanel'], ['.owner', 'showOwnerPanel']]) {
     const node = document.querySelector(selector);
     if (node) node.hidden = !s[key];
   }
@@ -110,7 +110,6 @@ export function renderSettings(G, root, onChange) {
   row(display, 'settings.autoFade', checkbox('autoFade'));
   row(display, 'settings.minimap', checkbox('showMinimap'));
   row(display, 'settings.hints', checkbox('showHints'));
-  row(display, 'settings.log', checkbox('showLog'));
   row(display, 'settings.catPanel', checkbox('showCatPanel'));
   row(display, 'settings.ownerPanel', checkbox('showOwnerPanel'));
 

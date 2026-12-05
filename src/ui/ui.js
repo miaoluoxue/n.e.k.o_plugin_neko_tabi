@@ -2,6 +2,7 @@
 import { reportHostEvent } from '../plugin/host-events.js';
 import { MAP_SPAN, mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from './minimap.js';
 import { renderSettings } from './settings.js';
+import { createRadialMenu } from './radial.js';
 
 const REGION_FILL = {
   water: 'rgba(120, 180, 214, .55)',
@@ -71,12 +72,16 @@ export const uiSystem = {
       bagCoins: document.getElementById('bag-coins'),
       bagList: document.getElementById('bag-list'),
       bagClose: document.getElementById('bag-close'),
+      journal: document.getElementById('journal'),
+      journalClose: document.getElementById('journal-close'),
       map: document.getElementById('map'),
       mapCanvas: document.getElementById('map-canvas'),
       obs: document.getElementById('mode-observation'),
       ava: document.getElementById('mode-avatar'),
       idea: document.getElementById('idea'),
       ideaText: document.getElementById('idea-text'),
+      pack: document.getElementById('pack'),
+      unpack: document.getElementById('unpack'),
       settings: document.getElementById('settings'),
       settingsBody: document.getElementById('settings-body'),
       settingsClose: document.getElementById('settings-close'),
@@ -86,6 +91,7 @@ export const uiSystem = {
       el.textContent = G.t(el.dataset.i18n);
     }
     document.title = G.t('title');
+    this.radial = createRadialMenu(G);
     this.bind(G);
     G.events.on('log', ({ text }) => this.addLog(text));
   },
@@ -120,6 +126,7 @@ export const uiSystem = {
     this.el.shopClose?.addEventListener('click', () => this.closeShop());
     document.getElementById('bag-open')?.addEventListener('click', () => this.openBag());
     this.el.bagClose?.addEventListener('click', () => this.closeBag());
+    this.el.journalClose?.addEventListener('click', () => this.closeJournal());
     this.el.settingsClose?.addEventListener('click', () => this.closeSettings());
     const wake = () => {
       this.idle = 0;
@@ -132,6 +139,7 @@ export const uiSystem = {
         if (G.settingsOpen) { this.closeSettings(); return; }
         if (G.shopOpen) { this.closeShop(); return; }
         if (G.bagOpen) { this.closeBag(); return; }
+        if (G.journalOpen) { this.closeJournal(); return; }
         if (!G.titleOpen) this.openSettings();
         return;
       }
@@ -158,6 +166,7 @@ export const uiSystem = {
     if (!this.el.settings || !this.el.settingsBody || G.settingsOpen || G.titleOpen) return false;
     if (G.shopOpen) this.closeShop();
     if (G.bagOpen) this.closeBag();
+    if (G.journalOpen) this.closeJournal();
     G.settingsOpen = true;
     G.input?.clear?.();
     this.el.settings.hidden = false;
@@ -174,9 +183,27 @@ export const uiSystem = {
     saveSettings(G);
   },
 
+  openJournal() {
+    const G = this.G;
+    if (!this.el.journal || G.titleOpen || G.shopOpen) return false;
+    if (G.bagOpen) this.closeBag();
+    if (G.settingsOpen) this.closeSettings();
+    G.journalOpen = true;
+    G.input?.clear?.();
+    this.el.journal.hidden = false;
+    return true;
+  },
+
+  closeJournal() {
+    this.G.journalOpen = false;
+    this.G.input?.clear?.();
+    if (this.el.journal) this.el.journal.hidden = true;
+  },
+
   openBag() {
     if (!this.el.bag) return false;
     if (this.G.titleOpen || this.G.shopOpen) return false;
+    if (this.G.journalOpen) this.closeJournal();
     this.G.bagOpen = true;
     this.G.input?.clear?.();
     this.el.bag.hidden = false;
@@ -335,7 +362,7 @@ export const uiSystem = {
     const settings = G.state?.settings || {};
     this.idle = (this.idle || 0) + dt;
     const hud = document.getElementById('hud');
-    if (settings.autoFade && !G.settingsOpen && !G.titleOpen && !G.shopOpen && !G.bagOpen) {
+    if (settings.autoFade && !G.settingsOpen && !G.titleOpen && !G.shopOpen && !G.bagOpen && !G.journalOpen && !G.radialOpen) {
       if (this.idle > 6) hud?.classList.add('rest');
     } else {
       hud?.classList.remove('rest');
@@ -393,6 +420,9 @@ export const uiSystem = {
     this.el.ava?.classList.toggle('on', G.mode === 'avatar');
     const hintKey = G.mode === 'avatar' ? (G.player?.flying ? 'hint.fly' : 'hint.avatar') : 'hint.observation';
     if (this.el.hint) this.el.hint.textContent = G.t(hintKey);
+    const packed = G.homestead?.packed !== false;
+    if (this.el.pack) this.el.pack.hidden = packed;
+    if (this.el.unpack) this.el.unpack.hidden = !packed;
     const prompt = G.world3d?.prompt || '';
     if (this.el.prompt) {
       this.el.prompt.textContent = prompt;

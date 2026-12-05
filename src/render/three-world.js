@@ -885,13 +885,14 @@ export const world3dSystem = {
     let lx = 0;
     let ly = 0;
     this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.G?.radialOpen) return;
       dragging = true;
       lx = e.clientX;
       ly = e.clientY;
       this.canvas.setPointerCapture?.(e.pointerId);
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
+      if (!dragging || this.G?.radialOpen) return;
       this.yaw -= (e.clientX - lx) * 0.005;
       this.pitch = Math.max(-0.15, Math.min(1.15, this.pitch + (e.clientY - ly) * 0.004));
       lx = e.clientX;
@@ -917,7 +918,7 @@ export const world3dSystem = {
     if (!this.ready) return;
     if (G.titleOpen) { this.updateSky(G); return; }
     this.elapsed += dt;
-    if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
+    if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && !G.journalOpen && !G.radialOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
     if (G.mode === 'avatar') G.player.moveYaw = this.yaw;
 
     this.updateCamera(G, dt);
@@ -1215,7 +1216,7 @@ export const world3dSystem = {
   },
 
   updateInteraction(G) {
-    if (G.mode !== 'avatar' || G.shopOpen || G.bagOpen || G.settingsOpen) { this.prompt = null; this._promptKey = null; return; }
+    if (G.mode !== 'avatar' || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.radialOpen) { this.prompt = null; this._promptKey = null; return; }
     const p = G.player?.pos;
     if (!p) return;
     let best = null;

@@ -426,6 +426,14 @@
     "source": "Nekotabi UI",
     "notes": "Nekotabi / 猫旅 wordmark"
   },
+  "ui_paw_center": {
+    "file": "ui/paw-center.png",
+    "type": "texture",
+    "author": "Nekotabi project owner",
+    "license": "Original project asset",
+    "source": "Owner-provided glossy cat paw icon",
+    "notes": "trimmed transparent 512px paw used as the radial menu centre"
+  },
   "bld_market_stand": {
     "type": "model",
     "file": "models/structures/bld_market_stand.glb",

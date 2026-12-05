@@ -11,6 +11,8 @@ export const G = {
   shopOpen: false,
   bagOpen: false,
   settingsOpen: false,
+  journalOpen: false,
+  radialOpen: false,
   locale: 'zh-CN',
   localeData: {},
   t: (key) => key,

@@ -15,6 +15,7 @@ const TAU = Math.PI * 2;
 const FONT = 'system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif';
 
 const rgba = (hex, a = 1) => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
+const cssHex = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
 function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
@@ -66,7 +67,7 @@ export function createRadialMenu(G) {
     const packed = G.homestead?.packed !== false;
     return [
       {
-        id: 'companion', label: G.t('radial.companion'), icon: 'paw', color: 0x6ec2ff,
+        id: 'companion', label: G.t('radial.companion'), icon: 'paw', color: 0x54aeff,
         children: [
           { id: 'eat', label: G.t('button.eat'), icon: 'bowl' },
           { id: 'walk', label: G.t('button.walk'), icon: 'foot' },
@@ -74,17 +75,17 @@ export function createRadialMenu(G) {
           { id: 'guide', label: G.t('button.guide'), icon: 'compass' },
         ],
       },
-      { id: 'journal', label: G.t('radial.journal'), icon: 'scroll', color: 0xf2c54f },
-      { id: 'bag', label: G.t('radial.bag'), icon: 'bag', color: 0x8fd3a8 },
+      { id: 'journal', label: G.t('radial.journal'), icon: 'scroll', color: 0xe0a72e },
+      { id: 'bag', label: G.t('radial.bag'), icon: 'bag', color: 0x34d399 },
       {
-        id: 'home', label: G.t('radial.home'), icon: 'house', color: 0xc89b6a,
+        id: 'home', label: G.t('radial.home'), icon: 'house', color: 0xc98a5a,
         children: [packed
           ? { id: 'unpack', label: G.t('button.unpack'), icon: 'house' }
           : { id: 'pack', label: G.t('button.pack'), icon: 'house' }],
       },
-      { id: 'map', label: G.t('radial.map'), icon: 'map', color: 0x9b8cf0 },
-      { id: 'settings', label: G.t('radial.settings'), icon: 'gear', color: 0xa8b7c7 },
-      { id: 'save', label: G.t('radial.save'), icon: 'save', color: 0x7fb2dd },
+      { id: 'map', label: G.t('radial.map'), icon: 'map', color: 0x8b7cf0 },
+      { id: 'settings', label: G.t('radial.settings'), icon: 'gear', color: 0x4f9fe8 },
+      { id: 'save', label: G.t('radial.save'), icon: 'save', color: 0xff97be },
     ];
   }
 
@@ -266,13 +267,20 @@ export function createRadialMenu(G) {
   }
 
   function drawSector(inner, outer, a0, a1, colors, alpha, lit) {
-    const g = 0.022;
+    const g = 0.024;
     const start = a0 + g;
     const end = a1 - g;
     if (end <= start) return;
+    const corner = Math.min(11, (outer - inner) * 0.42, (end - start) * inner * 0.3);
+    const ci = corner / inner;
+    const co = corner / outer;
+    const px = (r, a) => Math.cos(a) * r;
+    const py = (r, a) => Math.sin(a) * r;
     ctx.beginPath();
-    ctx.arc(0, 0, outer, start, end);
-    ctx.arc(0, 0, inner, end, start, true);
+    ctx.arc(0, 0, outer, start + co, end - co);
+    ctx.quadraticCurveTo(px(outer, end), py(outer, end), px(inner, end - ci), py(inner, end - ci));
+    ctx.arc(0, 0, inner, end - ci, start + ci, true);
+    ctx.quadraticCurveTo(px(inner, start), py(inner, start), px(outer, start + co), py(outer, start + co));
     ctx.closePath();
     if (lit) {
       for (let i = 6; i > 0; i--) {
@@ -291,7 +299,7 @@ export function createRadialMenu(G) {
     ctx.strokeStyle = rgba(0xffffff, 0.85 * alpha);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(0, 0, outer - 0.6, start, end);
+    ctx.arc(0, 0, outer - 0.6, start + co, end - co);
     ctx.lineWidth = 1.4;
     ctx.strokeStyle = rgba(0xffffff, 0.75 * alpha);
     ctx.stroke();
@@ -330,14 +338,17 @@ export function createRadialMenu(G) {
         break;
       case 'bag':
         ctx.beginPath();
-        ctx.roundRect(6, 8, 12, 12, 2.5);
+        ctx.arc(12, 9, 3.4, Math.PI, 0);
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(12, 8, 3.6, Math.PI, 0);
+        ctx.roundRect(5, 9, 14, 11, 2.2);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(6, 12);
-        ctx.lineTo(18, 12);
+        ctx.moveTo(5, 13);
+        ctx.lineTo(19, 13);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(10.6, 12, 2.8, 3, 0.7);
         ctx.stroke();
         break;
       case 'house':
@@ -376,16 +387,21 @@ export function createRadialMenu(G) {
         ctx.stroke();
         break;
       case 'gear':
-        ctx.beginPath();
-        ctx.arc(12, 12, 4, 0, TAU);
-        ctx.stroke();
+        ctx.lineWidth = 2.6;
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * TAU;
           ctx.beginPath();
-          ctx.moveTo(12 + Math.cos(a) * 6, 12 + Math.sin(a) * 6);
-          ctx.lineTo(12 + Math.cos(a) * 9, 12 + Math.sin(a) * 9);
+          ctx.moveTo(12 + Math.cos(a) * 6.2, 12 + Math.sin(a) * 6.2);
+          ctx.lineTo(12 + Math.cos(a) * 9.2, 12 + Math.sin(a) * 9.2);
           ctx.stroke();
         }
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.arc(12, 12, 6.2, 0, TAU);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(12, 12, 3.2, 0, TAU);
+        ctx.stroke();
         break;
       case 'save':
         ctx.beginPath();
@@ -396,6 +412,10 @@ export function createRadialMenu(G) {
         ctx.stroke();
         ctx.beginPath();
         ctx.roundRect(7, 13, 10, 7, 1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(9, 16);
+        ctx.lineTo(15, 16);
         ctx.stroke();
         break;
       case 'bowl':
@@ -485,17 +505,17 @@ export function createRadialMenu(G) {
       const shown = 1 - Math.pow(1 - ease, 3);
       if (shown <= 0) continue;
       const active = state.active === i;
-      const dim = state.childFocus && !active;
+      if (state.childFocus && !active) continue;
       const a = rootAngle(i, n);
       const lift = state.lift[i] || 0;
       const radius = ROOT_R + 7.5 * lift;
       const ix = Math.cos(a) * radius;
       const iy = Math.sin(a) * radius;
-      const colors = active ? [0x6ec2ff, 0x54aeff, 0x1e82f0] : [0xffffff, 0xf6f9ff, 0xeef3fc];
-      drawSector(ROOT_IN, ROOT_OUT, a - half, a + half, colors, (dim ? 0.42 : 0.92) * shown, active);
-      ctx.globalAlpha = shown * (dim ? 0.5 : 1);
-      const color = active ? '#ffffff' : '#1d3a4d';
-      icon(root.icon, ix, iy, 32, color);
+      const colors = active ? [0x6ec2ff, 0x54aeff, 0x1e82f0] : [0xffffff, 0xf8fbff, 0xf1f6ff];
+      drawSector(ROOT_IN, ROOT_OUT, a - half, a + half, colors, 0.97 * shown, active);
+      ctx.globalAlpha = shown;
+      const color = active ? '#ffffff' : cssHex(root.color);
+      icon(root.icon, ix, iy, 38, color);
       ctx.globalAlpha = 1;
     }
 
@@ -525,9 +545,9 @@ export function createRadialMenu(G) {
         const radius = CHILD_R + (hot ? 6 : 0);
         const ix = Math.cos(ca) * radius;
         const iy = Math.sin(ca) * radius;
-        const colors = hot ? [0xff97be, 0xf77daa, 0xe34882] : [0xffffff, 0xf6f9ff, 0xeef3fc];
-        drawSector(CHILD_IN, CHILD_OUT, ca - halfChild, ca + halfChild, colors, 0.94, hot);
-        text(kids[i].label, ix, iy, 13, hot ? '#ffffff' : '#1d3a4d', '700', 86);
+        const colors = hot ? [0xff97be, 0xf77daa, 0xe34882] : [0xffffff, 0xf8fbff, 0xf1f6ff];
+        drawSector(CHILD_IN, CHILD_OUT, ca - halfChild, ca + halfChild, colors, 0.97, hot);
+        text(kids[i].label, ix, iy, 16, hot ? '#ffffff' : '#1d3a4d', '700', 96);
       }
     }
 
@@ -542,20 +562,19 @@ export function createRadialMenu(G) {
     const picked = state.child >= 0 && activeRoot?.children?.[state.child] ? activeRoot.children[state.child].label : '';
     const title = picked || (activeRoot ? activeRoot.label : G.t('action.trip'));
     let sub = '右键 / T 关闭';
-    if (picked) sub = '左键确认';
-    else if (activeRoot) sub = rootHasChildren(activeRoot) ? '上下移动选择' : '左键确认';
+    if (activeRoot) sub = rootHasChildren(activeRoot) ? '1 / 1' : '';
     if (paw.complete && paw.naturalWidth) {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(0, 0, 39, 0, TAU);
+      ctx.arc(0, 0, 35, 0, TAU);
       ctx.clip();
-      ctx.drawImage(paw, -31, -42, 62, 62);
+      ctx.drawImage(paw, -27, -44, 54, 54);
       ctx.restore();
     } else {
       icon('paw', 0, -18, 30, '#54aeff');
     }
-    text(title, 0, 26, 17, '#25658d', '700', 140);
-    text(sub, 0, 49, 10, '#7d99ab', '500', 140);
+    text(title, 0, 30, picked ? 22 : 20, picked ? '#f77daa' : '#25658d', '700', 148);
+    if (sub) text(sub, 0, 57, 14, '#7d99ab', '500', 148);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 

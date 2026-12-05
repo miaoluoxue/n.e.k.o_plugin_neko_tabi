@@ -715,5 +715,21 @@
       "walk"
     ],
     "notes": "4x4 atlas: row 0 front, row 1 back, row 2 left walk, row 3 right walk; each frame cropped and bottom-centred; used as a camera-facing billboard in game"
+  },
+  "world_terrain": {
+    "file": "../data/world/terrain.bin",
+    "type": "data",
+    "author": "majo-no-tabitabi contributors",
+    "license": "MIT",
+    "source": "Baked from the reference world terrain sampler (majo-no-tabitabi 2.1.0, MIT)",
+    "notes": "614 x 614 float32 height grid, 8 m step, covers the 4900 m world; runtime terrain heights"
+  },
+  "world_terrain_cache": {
+    "file": "_terrain_cache/neko.gz",
+    "type": "data",
+    "author": "majo-no-tabitabi contributors",
+    "license": "MIT",
+    "source": "Reference terrain data texture (majo-no-tabitabi 2.1.0, MIT)",
+    "notes": "gzip of a 2560 x 2560 RGBA half-float height / road / river DataTexture used by the reference render layer"
   }
 }

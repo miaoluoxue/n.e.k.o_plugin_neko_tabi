@@ -34,6 +34,8 @@
 
 授权记录不替代素材清单；每个进入仓库的文件仍必须在 `assets/manifest.json` 有 `id/path/author/license/source`。
 
+参考世界渲染层已打包为 `vendor/majo-world/core.js`，该目录内保留 majo 原项目的 MIT 许可文本 `vendor/majo-world/LICENSE`（Copyright (c) 2026 shoal-rat and contributors）。上面的授权来自对话中的明确同意；正式的书面确认仍在补充中，公开发布前应再次确认，并在 `docs/07` 与 `CREDITS.md` 同步更新状态。`assets/_terrain_cache/neko.gz` 与 `data/world/terrain.bin` 都是这套地图数据的烘焙产物，已在 manifest 中登记为 MIT。
+
 ## 4. majo 素材分类
 
 以下按 `majo/assets/manifest.json` 的 677 条统计：

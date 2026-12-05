@@ -4,7 +4,7 @@ Nekotabi uses code, terrain layout and selected assets from the following projec
 
 ## Code and world base
 
-- **majo-no-tabitabi** 2.1.0 — MIT. Terrain shape, world layout and reference implementation for flight, wakes and open-world rendering.
+- **majo-no-tabitabi** 2.1.0 — MIT, Copyright (c) 2026 shoal-rat and contributors. Terrain shape, world layout and reference implementation for flight, wakes and open-world rendering. The bundled world layer in `vendor/majo-world/` keeps its own copy of the MIT notice (`vendor/majo-world/LICENSE`). The author agreed in conversation to reuse the existing map and assets for Nekotabi; a formal written confirmation is still being collected before public release.
 - **Three.js** r187 — MIT. See `vendor/three/LICENSE`.
 - **Rapier** — Apache-2.0 (when physics is enabled).
 
@@ -12,6 +12,7 @@ Nekotabi uses code, terrain layout and selected assets from the following projec
 
 The complete asset list with paths, authors, licences and sources is `assets/manifest.json`.
 
+- **Nekotabi project owner** — original project assets: title keyart, loading and transition art, wordmark, the 4×4 16-frame catgirl sprite (`catgirl_sprite`) used as the in-game billboard, and the retained 3D `catgirl.glb` fallback model.
 - KayKit packs by Kay Lousberg — CC0. Trees, bushes, grass, broom and barrels.
 - Quaternius packs — CC0. Willow, flowers, fantasy house, fence, bench, crate and cat.
 - Quaternius structure packs — CC0. Market stand/stalls, dock, boat, windmill, gazebo, bell tower, well, guard tower. Sources listed in `assets/manifest.json`.

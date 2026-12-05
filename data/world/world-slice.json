@@ -1,5 +1,6 @@
 {
   "id": "lake-meadow",
+  "reference": "majo-no-tabitabi world.POI / world.ANCHORS",
   "bounds": {
     "x0": -2450,
     "z0": -2450,
@@ -28,7 +29,8 @@
       "x": 300,
       "z": 292,
       "r": 70,
-      "kind": "home"
+      "kind": "home",
+      "ref": "custom"
     },
     {
       "id": "meadow",
@@ -36,23 +38,26 @@
       "x": 170,
       "z": 285,
       "r": 92,
-      "kind": "meadow"
+      "kind": "meadow",
+      "ref": "custom"
     },
     {
       "id": "lake",
       "name": "镜湖",
       "x": 120,
-      "z": 410,
+      "z": 400,
       "r": 185,
-      "kind": "water"
+      "kind": "water",
+      "ref": "lake"
     },
     {
       "id": "glowwood",
       "name": "萤木林",
-      "x": 410,
-      "z": 205,
-      "r": 105,
-      "kind": "forest"
+      "x": 400,
+      "z": 210,
+      "r": 120,
+      "kind": "forest",
+      "ref": "glowwood"
     },
     {
       "id": "town",
@@ -60,89 +65,135 @@
       "x": 205,
       "z": -125,
       "r": 80,
-      "kind": "town"
+      "kind": "town",
+      "ref": "town"
     },
     {
-      "id": "west_hills",
-      "name": "西丘",
-      "x": -1500,
-      "z": 300,
-      "r": 520,
-      "kind": "grass"
+      "id": "spring",
+      "name": "月泉",
+      "x": -150,
+      "z": -250,
+      "r": 60,
+      "kind": "meadow",
+      "ref": "spring"
     },
     {
-      "id": "north_ridge",
-      "name": "北岭",
-      "x": -20,
-      "z": -540,
-      "r": 420,
-      "kind": "rock"
+      "id": "shrine",
+      "name": "山丘神社",
+      "x": -540,
+      "z": 40,
+      "r": 45,
+      "kind": "grass",
+      "ref": "shrine"
+    },
+    {
+      "id": "village",
+      "name": "麦香村",
+      "x": -455,
+      "z": 150,
+      "r": 75,
+      "kind": "town",
+      "ref": "village"
+    },
+    {
+      "id": "foxvillage",
+      "name": "铃火村",
+      "x": -70,
+      "z": 90,
+      "r": 50,
+      "kind": "forest",
+      "ref": "foxvillage"
+    },
+    {
+      "id": "crystal",
+      "name": "星晶原",
+      "x": 545,
+      "z": -275,
+      "r": 70,
+      "kind": "rock",
+      "ref": "crystal"
     },
     {
       "id": "east_shore",
       "name": "东岸",
-      "x": 1900,
+      "x": 690,
       "z": 60,
-      "r": 520,
-      "kind": "grass"
+      "r": 70,
+      "kind": "grass",
+      "ref": "eastshore"
     },
     {
       "id": "south_cape",
       "name": "南岬",
       "x": -380,
       "z": 560,
-      "r": 420,
-      "kind": "grass"
+      "r": 65,
+      "kind": "grass",
+      "ref": "southcape"
+    },
+    {
+      "id": "north_ridge",
+      "name": "北岭",
+      "x": -20,
+      "z": -540,
+      "r": 150,
+      "kind": "rock",
+      "ref": "windshrine"
+    },
+    {
+      "id": "highpass",
+      "name": "高隘",
+      "x": -1235,
+      "z": -286,
+      "r": 130,
+      "kind": "rock",
+      "ref": "highpass"
+    },
+    {
+      "id": "eastmoor",
+      "name": "东泽",
+      "x": 1340,
+      "z": -110,
+      "r": 150,
+      "kind": "grass",
+      "ref": "eastmoor"
+    },
+    {
+      "id": "bellcrown",
+      "name": "钟城",
+      "x": -2160,
+      "z": -520,
+      "r": 230,
+      "kind": "town",
+      "ref": "bellcrown"
+    },
+    {
+      "id": "hometown",
+      "name": "海风镇",
+      "x": 2220,
+      "z": 50,
+      "r": 70,
+      "kind": "town",
+      "ref": "hometown"
     }
   ],
   "teleports": [
-    {
-      "id": "home_gate",
-      "name": "家门口",
-      "x": 312,
-      "z": 312
-    },
-    {
-      "id": "meadow_stone",
-      "name": "草甸石",
-      "x": 210,
-      "z": 280
-    },
-    {
-      "id": "lake_dock",
-      "name": "湖岸木台",
-      "x": 180,
-      "z": 380
-    },
-    {
-      "id": "town_gate",
-      "name": "镇口",
-      "x": 205,
-      "z": -110
-    },
-    {
-      "id": "west_way",
-      "name": "西丘路标",
-      "x": -1500,
-      "z": 300
-    },
-    {
-      "id": "north_way",
-      "name": "北岭风门",
-      "x": -20,
-      "z": -540
-    },
-    {
-      "id": "east_way",
-      "name": "东岸渡口",
-      "x": 1900,
-      "z": 60
-    },
-    {
-      "id": "south_way",
-      "name": "南岬路口",
-      "x": -380,
-      "z": 560
-    }
+    { "id": "home_gate", "name": "家门口", "x": 312, "z": 312, "region": "home" },
+    { "id": "meadow_stone", "name": "花甸石", "x": 210, "z": 280, "region": "meadow" },
+    { "id": "lake_dock", "name": "湖岸法阵", "x": 44, "z": 270, "region": "lake" },
+    { "id": "glowwood_way", "name": "萤木林法阵", "x": 400, "z": 210, "region": "glowwood" },
+    { "id": "spring_way", "name": "月泉法阵", "x": -150, "z": -230, "region": "spring" },
+    { "id": "town_gate", "name": "灯镇法阵", "x": 196, "z": -118, "region": "town" },
+    { "id": "shrine_way", "name": "神社法阵", "x": -526, "z": 52, "region": "shrine" },
+    { "id": "village_way", "name": "麦香村法阵", "x": -456, "z": 132, "region": "village" },
+    { "id": "fox_way", "name": "铃火村法阵", "x": -56, "z": 90, "region": "foxvillage" },
+    { "id": "crystal_way", "name": "星晶原法阵", "x": 545, "z": -275, "region": "crystal" },
+    { "id": "east_way", "name": "东岸法阵", "x": 690, "z": 60, "region": "east_shore" },
+    { "id": "north_way", "name": "北岭风门", "x": -20, "z": -540, "region": "north_ridge" },
+    { "id": "south_way", "name": "南岬路口", "x": -380, "z": 560, "region": "south_cape" },
+    { "id": "west_way", "name": "高隘路标", "x": -1235, "z": -286, "region": "highpass" },
+    { "id": "eastmoor_way", "name": "东泽路标", "x": 1340, "z": -110, "region": "eastmoor" },
+    { "id": "bell_way", "name": "钟城城门", "x": -2160, "z": -459, "region": "bellcrown" },
+    { "id": "hometown_way", "name": "海风镇南口", "x": 2220, "z": 92, "region": "hometown" }
   ]
 }

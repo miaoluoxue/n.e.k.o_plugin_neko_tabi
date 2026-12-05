@@ -31,7 +31,9 @@ export const worldSystem = {
       this.landmarks = [];
     }
     const saved = G.state?.world?.discovered;
-    this.discovered = new Set(Array.isArray(saved) ? saved : []);
+    const savedList = Array.isArray(saved) ? saved : [];
+    const valid = new Set(this.discoveries.map((d) => d.id));
+    this.discovered = new Set(this.discoveries.length ? savedList.filter((id) => valid.has(id)) : savedList);
     this.flags = { ...(G.state?.world?.flags || {}) };
     const site = G.state?.homestead?.site;
     if (Number.isFinite(site?.x) && Number.isFinite(site?.z)) this.homeSite = { x: site.x, z: site.z };

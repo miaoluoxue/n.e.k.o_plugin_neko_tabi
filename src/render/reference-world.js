@@ -1,8 +1,9 @@
 // Adapter: reference majo world layer on the game's renderer, scene and camera.
 import * as THREE from 'three';
 import {
-  G as R, world as refWorld, skySystem, terrainSystem, floraSystem, structuresSystem,
+  G as R, world as refWorld, skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem,
 } from '../../vendor/majo-world/core.js';
+import { createReferenceAssets } from './reference-assets.js';
 
 const refQuality = {
   name: 'high', pixelRatio: 1.25, shadowSize: 2048, bloom: true,
@@ -24,7 +25,6 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
   R.state = { playTime: 0, flags: {}, discovered: {} };
   R.world = refWorld;
   R.player = { pos: new THREE.Vector3().copy(focus || camera.position), hidden: false };
-  R.assets = { texture: () => null, model: () => null, raw: () => null };
 
   const baseReserved = refWorld.isReserved.bind(refWorld);
   refWorld.isReserved = (x, z, pad = 0) => {
@@ -40,15 +40,24 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
     if (el) el.textContent = text;
   };
 
+  tell('读取参考世界素材…');
+  const { assets, sculpt } = await createReferenceAssets();
+  R.assets = assets;
+  R.sculpt = sculpt;
+
   tell('加载参考世界天空…');
   await skySystem.init(R);
   tell('读取 2560² 地形采样…');
   await terrainSystem.init(R);
   tell('散布整张地图的植被…');
   await floraSystem.init(R);
+  tell('搭建原版岩石与地标…');
+  try { await landformsSystem.init(R); } catch (err) { R.reportError('ref:landforms', err); }
+  tell('唤醒田野与林间的生灵…');
+  try { await lifeSystem.init(R); } catch (err) { R.reportError('ref:life', err); }
   tell('搭建城镇、村落与建筑…');
   await structuresSystem.init(R);
-  for (const system of [skySystem, terrainSystem, floraSystem, structuresSystem]) system.start?.();
+  for (const system of [skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem]) system.start?.();
 
   const weather = { rain: 0, cover: 0.2 };
   const journey = R.journeyWeather;
@@ -91,6 +100,8 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
       skySystem.update(dt, dt);
       terrainSystem.update(dt);
       floraSystem.update(dt);
+      try { landformsSystem.update(dt); } catch (err) { R.reportError('ref:landforms', err); }
+      try { lifeSystem.update(dt); } catch (err) { R.reportError('ref:life', err); }
       structuresSystem.update(dt);
       terrainSystem.lateUpdate?.(dt);
       floraSystem.lateUpdate?.(dt);
@@ -107,6 +118,8 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
     stats() {
       return {
         terrain: R.terrain?.stats?.(),
+        landforms: R.landforms?.stats?.(),
+        life: R.life?.stats?.(),
         structures: R.structures?.stats?.(),
         errors: R.errors.map((e) => `${e.where}: ${e.message}`).slice(-8),
       };

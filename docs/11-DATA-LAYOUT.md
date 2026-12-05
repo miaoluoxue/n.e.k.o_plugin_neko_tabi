@@ -32,6 +32,7 @@ data/
 ```
 
 - `world/`：地形、切片元数据、传送节点、地点发现、建筑地标与季节天气；`terrain.bin` 由 `tools/bake-terrain.mjs` 生成，不手改。
+- `assets/majo/`：从参考项目裁出的原版世界素材（雕塑岩石、灯笼、地标件、风车、小船、神社贴图）与精简 `manifest.json`，只给 `src/render/reference-assets.js` 读取；角色模型、角色贴图与音频不在此目录。
 - `catgirl/`：猫娘活动目录与后续行为数据。
 - `economy/`：商品、商店与价格数据。
 - `home/`：房屋模块、家具与摆放数据。
@@ -42,6 +43,12 @@ data/
 - `id`：必须对应 `world-slice.json` 里的区域 id。
 - `name`：手记与提示里显示的地点名。
 - `reward`：首次进入时发放的星屑数量。
+
+`data/world/world-slice.json` 的区域与传送节点：
+
+- `regions[]`：`id`、显示名、圆心 `x/z`、半径 `r` 与地表类型 `kind`；`ref` 记录它对应的参考项目 `POI` 或 `custom`（Nekotabi 自建锚点）。
+- `teleports[]` 与 `teleports.json` 必须同名同位；每个节点都要落在自己的 `region` 圆内，`ref` 记录对应的参考 `ANCHORS` id。
+- `data/economy/shops.json` 的 `region` / `x` / `z` 同样要落在区域圆内，测试会检查三份数据是否一致。
 
 `data/world/seasons.json`：
 
@@ -54,6 +61,7 @@ data/
 - `model`：渲染器里注册的建筑模型键，如 `bellTower`、`windmill`、`dock`。
 - `x` / `z`：世界坐标；`y` 可选，默认按地形高度落地。
 - `scale` / `rot`：相对模型原始比例的倍率与朝向。
+- `ref`：对应参考项目 `LANDMARKS` 的 id；参考世界层已经建好这些地标，`placeLandmarks` 在参考模式下会跳过带 `ref` 的项，只在轻量地图里补建，避免重影。
 
 ## 3. 标题轮换文案
 

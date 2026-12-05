@@ -1,10 +1,19 @@
 [
-  { "id": "home_gate", "name": "家门口", "x": 312, "z": 312, "region": "home", "unlocked": true },
-  { "id": "meadow_stone", "name": "草甸石", "x": 210, "z": 280, "region": "meadow", "unlocked": false },
-  { "id": "lake_dock", "name": "湖岸木台", "x": 180, "z": 380, "region": "lake", "unlocked": false },
-  { "id": "town_gate", "name": "镇口", "x": 205, "z": -110, "region": "town", "unlocked": false },
-  { "id": "west_way", "name": "西丘路标", "x": -1500, "z": 300, "region": "west_hills", "unlocked": false },
-  { "id": "north_way", "name": "北岭风门", "x": -20, "z": -540, "region": "north_ridge", "unlocked": false },
-  { "id": "east_way", "name": "东岸渡口", "x": 1900, "z": 60, "region": "east_shore", "unlocked": false },
-  { "id": "south_way", "name": "南岬路口", "x": -380, "z": 560, "region": "south_cape", "unlocked": false }
+  { "id": "home_gate", "name": "家门口", "x": 312, "z": 312, "region": "home", "ref": "custom", "unlocked": true },
+  { "id": "meadow_stone", "name": "花甸石", "x": 210, "z": 280, "region": "meadow", "ref": "custom", "unlocked": false },
+  { "id": "lake_dock", "name": "湖岸法阵", "x": 44, "z": 270, "region": "lake", "ref": "lake_ferryman", "unlocked": false },
+  { "id": "glowwood_way", "name": "萤木林法阵", "x": 400, "z": 210, "region": "glowwood", "ref": "glowwood", "unlocked": false },
+  { "id": "spring_way", "name": "月泉法阵", "x": -150, "z": -230, "region": "spring", "ref": "spring", "unlocked": false },
+  { "id": "town_gate", "name": "灯镇法阵", "x": 196, "z": -118, "region": "town", "ref": "town_save", "unlocked": false },
+  { "id": "shrine_way", "name": "神社法阵", "x": -526, "z": 52, "region": "shrine", "ref": "shrine_save", "unlocked": false },
+  { "id": "village_way", "name": "麦香村法阵", "x": -456, "z": 132, "region": "village", "ref": "village_save", "unlocked": false },
+  { "id": "fox_way", "name": "铃火村法阵", "x": -56, "z": 90, "region": "foxvillage", "ref": "fox_save", "unlocked": false },
+  { "id": "crystal_way", "name": "星晶原法阵", "x": 545, "z": -275, "region": "crystal", "ref": "crystal_lantern", "unlocked": false },
+  { "id": "east_way", "name": "东岸法阵", "x": 690, "z": 60, "region": "east_shore", "ref": "eastshore", "unlocked": false },
+  { "id": "north_way", "name": "北岭风门", "x": -20, "z": -540, "region": "north_ridge", "ref": "wind_altar", "unlocked": false },
+  { "id": "south_way", "name": "南岬路口", "x": -380, "z": 560, "region": "south_cape", "ref": "southcape", "unlocked": false },
+  { "id": "west_way", "name": "高隘路标", "x": -1235, "z": -286, "region": "highpass", "ref": "highpass", "unlocked": false },
+  { "id": "eastmoor_way", "name": "东泽路标", "x": 1340, "z": -110, "region": "eastmoor", "ref": "eastmoor", "unlocked": false },
+  { "id": "bell_way", "name": "钟城城门", "x": -2160, "z": -459, "region": "bellcrown", "ref": "gate", "unlocked": false },
+  { "id": "hometown_way", "name": "海风镇南口", "x": 2220, "z": 92, "region": "hometown", "ref": "hometown", "unlocked": false }
 ]

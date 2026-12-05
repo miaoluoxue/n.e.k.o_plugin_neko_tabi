@@ -5,6 +5,7 @@ Nekotabi uses code, terrain layout and selected assets from the following projec
 ## Code and world base
 
 - **majo-no-tabitabi** 2.1.0 — MIT, Copyright (c) 2026 shoal-rat and contributors. Terrain shape, world layout and reference implementation for flight, wakes and open-world rendering. The bundled world layer in `vendor/majo-world/` keeps its own copy of the MIT notice (`vendor/majo-world/LICENSE`). The author agreed in conversation to reuse the existing map and assets for Nekotabi; a formal written confirmation is still being collected before public release.
+- **majo-no-tabitabi world sculpts** — the original sculpted rocks, stone lanterns, Great Lanterns, landmark pieces, lake mill, boat and shrine surface textures used by the reference world layer. Copied into `assets/majo/` with the per-file author, licence and source kept in `assets/majo/manifest.json`. Character models, portraits, outfit cards and audio are not copied.
 - **Three.js** r187 — MIT. See `vendor/three/LICENSE`.
 - **Rapier** — Apache-2.0 (when physics is enabled).
 

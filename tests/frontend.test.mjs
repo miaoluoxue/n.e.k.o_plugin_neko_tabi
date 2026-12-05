@@ -19,6 +19,8 @@ import { SETTINGS_DEFAULTS, settingsOf } from '../src/core/settings.js';
 const DAY = 86400;
 const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/seasons.json', import.meta.url)), 'utf8'));
 const teleports = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/teleports.json', import.meta.url)), 'utf8'));
+const discoveries = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/discoveries.json', import.meta.url)), 'utf8'));
+const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/shops.json', import.meta.url)), 'utf8'));
 const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
 
 function fakeGame() {
@@ -400,7 +402,7 @@ test('minimap centres on the player and keeps nearby marks in view', () => {
     player: { pos: { x: 205, z: -125 } },
     world: { data: { home: { x: 300, z: 292 }, regions: [
       { id: 'town', name: '灯镇', x: 205, z: -125, r: 80, kind: 'town' },
-      { id: 'east_shore', name: '东岸', x: 1900, z: 60, r: 520, kind: 'grass' },
+      { id: 'east_shore', name: '东岸', x: 690, z: 60, r: 70, kind: 'grass' },
     ] } },
     teleport: { nodes: [{ id: 'town_gate', x: 205, z: -110, unlocked: true }] },
     city: { shops: [{ id: 'general', x: 196, z: -104 }], isOpen: () => true },
@@ -586,16 +588,35 @@ test('owner invitations interrupt a different activity', () => {
 });
 
 test('teleport network matches world regions and opens by discovery', () => {
-  assert.equal(teleports.length, 8);
+  assert.equal(teleports.length, 17);
   const regions = new Set(worldSlice.regions.map((region) => region.id));
   for (const node of teleports) assert.ok(regions.has(node.region), node.id);
   assert.equal(teleports.filter((node) => node.unlocked).length, 1);
 
   teleport.nodes = teleports.map((node) => ({ ...node }));
   const G = fakeGame();
-  assert.equal(teleport.unlockByRegion(G, 'west_hills'), true);
+  assert.equal(teleport.unlockByRegion(G, 'highpass'), true);
   assert.equal(teleport.nodes.find((node) => node.id === 'west_way').unlocked, true);
-  assert.equal(teleport.unlockByRegion(G, 'west_hills'), false);
+  assert.equal(teleport.unlockByRegion(G, 'highpass'), false);
+});
+
+test('regions, teleports, shops and discoveries share one anchor layout', () => {
+  const regions = new Map(worldSlice.regions.map((region) => [region.id, region]));
+  const inside = (id, x, z) => {
+    const region = regions.get(id);
+    return !!region && Math.hypot(x - region.x, z - region.z) <= region.r;
+  };
+  for (const node of teleports) {
+    assert.equal(worldSlice.teleports.find((n) => n.id === node.id)?.x, node.x, node.id);
+    assert.equal(worldSlice.teleports.find((n) => n.id === node.id)?.z, node.z, node.id);
+    assert.ok(inside(node.region, node.x, node.z), `${node.id} sits inside ${node.region}`);
+  }
+  for (const shop of shops) assert.ok(inside(shop.region, shop.x, shop.z), shop.id);
+  const covered = new Set(teleports.map((node) => node.region));
+  for (const region of worldSlice.regions) assert.ok(covered.has(region.id), `${region.id} has a gate`);
+  for (const entry of discoveries) assert.ok(regions.has(entry.id), entry.id);
+  assert.equal(discoveries.length, worldSlice.regions.length);
+  assert.equal(new Set(discoveries.map((entry) => entry.id)).size, discoveries.length);
 });
 
 test('catgirl and world share the same location anchors', () => {

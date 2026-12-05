@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { G, world, skySystem, terrainSystem, floraSystem, structuresSystem } from '../../vendor/majo-world/core.js';
+import { G, world, skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem } from '../../vendor/majo-world/core.js';
+import { createReferenceAssets } from '../render/reference-assets.js';
 
 const canvas = document.getElementById('ref-view');
 const bootEl = document.getElementById('ref-boot');
@@ -29,7 +30,7 @@ window.addEventListener('unhandledrejection', (e) => fail('promise', e.reason));
 const params = new URLSearchParams(location.search);
 for (const [k, v] of params) G.params[k] = v;
 window.__refG = G;
-window.__refSystems = { skySystem, terrainSystem, floraSystem, structuresSystem, world };
+window.__refSystems = { skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem, world };
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Number(params.get('pr')) || 1.25));
@@ -61,7 +62,6 @@ target.set(start.x, world.groundAt(start.x, start.z) + 8, start.z);
 G.state = { playTime: 176, flags: {}, discovered: {} };
 G.world = world;
 G.player = { pos: target.clone(), hidden: true };
-G.assets = { texture: () => null, model: () => null, raw: () => null };
 
 const env = { yaw: 0.55, pitch: 0.34, dist: 230, auto: true };
 let dragging = false, px = 0, py = 0;
@@ -132,6 +132,8 @@ function frame() {
     skySystem.update(dt, dt);
     terrainSystem.update(dt);
     floraSystem.update(dt);
+    try { landformsSystem.update(dt); } catch (err) { fail('landforms', err); }
+    try { lifeSystem.update(dt); } catch (err) { fail('life', err); }
     structuresSystem.update(dt);
     terrainSystem.lateUpdate?.(dt);
     floraSystem.lateUpdate?.(dt);
@@ -163,6 +165,10 @@ window.addEventListener('resize', resize);
 
 async function boot() {
   try {
+    status('读取参考世界素材…');
+    const { assets, sculpt } = await createReferenceAssets();
+    G.assets = assets;
+    G.sculpt = sculpt;
     status('准备渲染管线…');
     await new Promise((r) => requestAnimationFrame(r));
     await skySystem.init(G);
@@ -170,9 +176,13 @@ async function boot() {
     await terrainSystem.init(G);
     status('散布整张地图的植被…');
     await floraSystem.init(G);
+    status('搭建原版岩石与地标…');
+    try { await landformsSystem.init(G); } catch (err) { fail('landforms', err); }
+    status('唤醒田野与林间的生灵…');
+    try { await lifeSystem.init(G); } catch (err) { fail('life', err); }
     status('搭建城镇、村落与建筑…');
     await structuresSystem.init(G);
-    for (const s of [skySystem, terrainSystem, floraSystem, structuresSystem]) s.start?.();
+    for (const s of [skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem]) s.start?.();
     updateCamera(0);
     resize();
     G.events.emit('resize', { w: window.innerWidth, h: window.innerHeight });
@@ -181,6 +191,8 @@ async function boot() {
     skySystem.update(0.016, 0.016);
     terrainSystem.update(0.016);
     floraSystem.update(0.016);
+    landformsSystem.update(0.016);
+    lifeSystem.update(0.016);
     structuresSystem.update(0.016);
     terrainSystem.lateUpdate?.(0.016);
     floraSystem.lateUpdate?.(0.016);

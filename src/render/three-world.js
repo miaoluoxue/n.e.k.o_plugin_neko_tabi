@@ -306,8 +306,10 @@ export const world3dSystem = {
     await this.loadCatgirlSprite(G);
     this.placeHome(G);
     this.placeMarket(G);
-    this.placeTown(G);
-    this.placeLandmarks(G);
+    if (!this.refMode) {
+      this.placeTown(G);
+      this.placeLandmarks(G);
+    }
     if (!this.refMode) this.placeVegetation(G);
     this.placeNodes(G);
     if (this.refMode) {
@@ -323,6 +325,7 @@ export const world3dSystem = {
         this.buildWater(G);
         this.buildStars();
         this.placeVegetation(G);
+        this.placeLandmarks(G);
         this.updateSky(G);
       }
     } else {
@@ -716,7 +719,12 @@ export const world3dSystem = {
   },
 
   placeLandmarks(G) {
-    const items = G.world?.landmarks || [];
+    // Reference world already builds its own countryside landmarks; only add Nekotabi extensions there.
+    if (this.landmarksGroup) {
+      this.scene.remove(this.landmarksGroup);
+      this.landmarksGroup = null;
+    }
+    const items = (G.world?.landmarks || []).filter((item) => !this.refMode || !item.ref);
     if (!items.length) return;
     this.landmarksGroup = new THREE.Group();
     this.scene.add(this.landmarksGroup);

@@ -177,8 +177,10 @@ data/
   text/title-lines.zh-CN.json
 assets/
   manifest.json, models/...
+  majo/manifest.json, models/sculpt/..., textures/environment/...  ← 参考世界原版世界素材
 vendor/
   three/three.module.js, three.core.js, addons/...
+  majo-world/core.js, LICENSE
 ```
 
 ## 7. 数据与存档

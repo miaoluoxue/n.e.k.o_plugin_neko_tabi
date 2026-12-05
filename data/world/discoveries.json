@@ -4,8 +4,16 @@
   { "id": "lake", "name": "镜湖", "reward": 8 },
   { "id": "glowwood", "name": "萤木林", "reward": 10 },
   { "id": "town", "name": "灯镇", "reward": 12 },
-  { "id": "west_hills", "name": "西丘", "reward": 15 },
-  { "id": "north_ridge", "name": "北岭", "reward": 15 },
+  { "id": "spring", "name": "月泉", "reward": 10 },
+  { "id": "shrine", "name": "山丘神社", "reward": 12 },
+  { "id": "village", "name": "麦香村", "reward": 12 },
+  { "id": "foxvillage", "name": "铃火村", "reward": 12 },
+  { "id": "crystal", "name": "星晶原", "reward": 12 },
   { "id": "east_shore", "name": "东岸", "reward": 15 },
-  { "id": "south_cape", "name": "南岬", "reward": 15 }
+  { "id": "south_cape", "name": "南岬", "reward": 15 },
+  { "id": "north_ridge", "name": "北岭", "reward": 15 },
+  { "id": "highpass", "name": "高隘", "reward": 15 },
+  { "id": "eastmoor", "name": "东泽", "reward": 15 },
+  { "id": "bellcrown", "name": "钟城", "reward": 20 },
+  { "id": "hometown", "name": "海风镇", "reward": 20 }
 ]

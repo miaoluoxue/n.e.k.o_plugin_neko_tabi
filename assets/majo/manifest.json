@@ -1,0 +1,384 @@
+{
+  "sculpt_stone_lantern": {
+    "file": "models/sculpt/stone_lantern.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/stone_lantern.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_komainu_a": {
+    "file": "models/sculpt/komainu_a.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/komainu_a.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_komainu_un": {
+    "file": "models/sculpt/komainu_un.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/komainu_un.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_kitsune_key": {
+    "file": "models/sculpt/kitsune_key.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/kitsune_key.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_kitsune_jewel": {
+    "file": "models/sculpt/kitsune_jewel.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/kitsune_jewel.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_great_lantern": {
+    "file": "models/sculpt/great_lantern.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/great_lantern.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_great_lantern_mid": {
+    "file": "models/sculpt/great_lantern_mid.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/great_lantern_mid.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_great_lantern_far": {
+    "file": "models/sculpt/great_lantern_far.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/great_lantern_far.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_great_lantern_hang": {
+    "file": "models/sculpt/great_lantern_hang.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/great_lantern_hang.mjs (node tools/sculpt/build.mjs)"
+  },
+  "sculpt_rock_field": {
+    "file": "models/sculpt/rock_field.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/rock_family.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_rock_split": {
+    "file": "models/sculpt/rock_split.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/rock_family.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_rock_ledge": {
+    "file": "models/sculpt/rock_ledge.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/rock_family.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_rock_shelf": {
+    "file": "models/sculpt/rock_shelf.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/rock_family.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_rock_crag": {
+    "file": "models/sculpt/rock_crag.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/rock_family.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_rock_cobble": {
+    "file": "models/sculpt/rock_cobble.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/rock_family.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_wall_drystone": {
+    "file": "models/sculpt/wall_drystone.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/wall_drystone.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_mill_lake": {
+    "file": "models/sculpt/mill_lake.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/mill_lake.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_mill_lake_sails": {
+    "file": "models/sculpt/mill_lake_sails.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/mill_lake.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_lm_shrine": {
+    "file": "models/sculpt/lm_shrine.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_shrine.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_upright": {
+    "file": "models/sculpt/lm_upright.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_upright.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_lintel": {
+    "file": "models/sculpt/lm_lintel.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_lintel.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_standing_a": {
+    "file": "models/sculpt/lm_standing_a.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_standing_a.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_standing_b": {
+    "file": "models/sculpt/lm_standing_b.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_standing_b.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_dolmen": {
+    "file": "models/sculpt/lm_dolmen.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_dolmen.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_cairn": {
+    "file": "models/sculpt/lm_cairn.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_cairn.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_well_a": {
+    "file": "models/sculpt/lm_well_a.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_well_a.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_well_b": {
+    "file": "models/sculpt/lm_well_b.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_well_b.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_bench": {
+    "file": "models/sculpt/lm_bench.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_bench.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_hive_skep": {
+    "file": "models/sculpt/lm_hive_skep.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_hive_skep.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_lm_hive_box": {
+    "file": "models/sculpt/lm_hive_box.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/lm_hive_box.mjs (node tools/sculpt/assets/landmarks_lib.mjs)"
+  },
+  "sculpt_ground_tor_a": {
+    "file": "models/sculpt/ground_tor_a.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/ground_rocks.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_ground_tor_b": {
+    "file": "models/sculpt/ground_tor_b.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/ground_rocks.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_ground_quarry": {
+    "file": "models/sculpt/ground_quarry.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/ground_rocks.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_ground_spoil": {
+    "file": "models/sculpt/ground_spoil.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/ground_rocks.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_ground_quarry_face_a": {
+    "file": "models/sculpt/ground_quarry_face_a.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/ground_rocks.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_ground_quarry_face_b": {
+    "file": "models/sculpt/ground_quarry_face_b.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/ground_rocks.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_ground_quarry_half": {
+    "file": "models/sculpt/ground_quarry_half.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/ground_rocks.mjs (facet kit, rock_facet.mjs)"
+  },
+  "sculpt_pot_clay": {
+    "file": "models/sculpt/pot_clay.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/pot_clay.mjs (node tools/sculpt/assets/_smallprops.mjs)"
+  },
+  "sculpt_barrel_large": {
+    "file": "models/sculpt/barrel.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/barrel.mjs (node tools/sculpt/assets/_smallprops.mjs)"
+  },
+  "sculpt_bucket_wood": {
+    "file": "models/sculpt/bucket.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/bucket.mjs (node tools/sculpt/assets/_smallprops.mjs)"
+  },
+  "sculpt_pumpkin_a": {
+    "file": "models/sculpt/pumpkin_a.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/pumpkin_a.mjs (node tools/sculpt/assets/_smallprops.mjs)"
+  },
+  "sculpt_pumpkin_b": {
+    "file": "models/sculpt/pumpkin_b.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/pumpkin_b.mjs (node tools/sculpt/assets/_smallprops.mjs)"
+  },
+  "sculpt_jar_a": {
+    "file": "models/sculpt/jar_a.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/jar_a.mjs (node tools/sculpt/assets/_smallprops.mjs)"
+  },
+  "sculpt_cart": {
+    "file": "models/sculpt/handcart.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/handcart.mjs (node tools/sculpt/assets/_smallprops.mjs)"
+  },
+  "sculpt_ani_chicken": {
+    "file": "models/sculpt/chicken.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original body sculpted for this project; skeleton and clips from the source pack, CC0)",
+    "author": "sculpted for this project (rig: Quaternius, CC0 (skeleton + clips))",
+    "source": "tools/sculpt/assets/chicken.mjs"
+  },
+  "bld_boat_rowing": {
+    "file": "models/refined/bld_boat_rowing.glb",
+    "type": "model",
+    "scale": 0.49941,
+    "license": "CC0",
+    "author": "Quaternius",
+    "source": "poly.pizza Boat — https://poly.pizza/m/5UEl54KsuC"
+  },
+  "surface_shrine_flagstone": {
+    "file": "textures/environment/shrine_dressed_stone.webp",
+    "type": "texture",
+    "license": "CC0-1.0",
+    "author": "Rob Tuytel (Poly Haven)",
+    "source": "https://polyhaven.com/a/rock_01"
+  },
+  "surface_shrine_cedar": {
+    "file": "textures/environment/shrine_cedar_grain.webp",
+    "type": "texture",
+    "license": "CC0-1.0",
+    "author": "Rob Tuytel (Poly Haven)",
+    "source": "https://polyhaven.com/a/fine_grained_wood"
+  }
+}

@@ -18,10 +18,31 @@ test('reference terrain cache is a 2560² half-float RGBA field', () => {
 
 test('reference bundle exports the world layer systems', () => {
   const core = readFileSync(path.join(root, 'vendor/majo-world/core.js'), 'utf8');
-  for (const name of ['skySystem', 'terrainSystem', 'floraSystem', 'structuresSystem', 'world']) {
+  for (const name of ['skySystem', 'terrainSystem', 'floraSystem', 'landformsSystem', 'lifeSystem', 'structuresSystem', 'world']) {
     assert.match(core, new RegExp(`\\b${name}\\b`));
   }
   assert.match(core, /assets\/_terrain_cache\//);
+});
+
+test('reference world sculpts and surface textures are vendored', () => {
+  const manifestPath = path.join(root, 'assets/majo/manifest.json');
+  assert.ok(existsSync(manifestPath), 'assets/majo/manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const ids = Object.keys(manifest);
+  assert.ok(ids.length >= 40, `entries ${ids.length}`);
+  for (const id of ['sculpt_rock_field', 'sculpt_stone_lantern', 'sculpt_great_lantern', 'sculpt_mill_lake', 'surface_shrine_flagstone', 'bld_boat_rowing']) {
+    assert.ok(ids.includes(id), id);
+  }
+  for (const [id, entry] of Object.entries(manifest)) {
+    assert.ok(!id.startsWith('char_'), `character asset excluded: ${id}`);
+    assert.notEqual(entry.type, 'audio', `audio excluded: ${id}`);
+    const file = path.join(root, 'assets/majo', entry.file);
+    assert.ok(existsSync(file), `${id} -> ${entry.file}`);
+    if (entry.type === 'model') {
+      const head = readFileSync(file).subarray(0, 4).toString('utf8');
+      assert.equal(head, 'glTF', `${id} is a GLB`);
+    }
+  }
 });
 
 test('reference post-processing addons are vendored', () => {

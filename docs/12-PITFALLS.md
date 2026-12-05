@@ -195,3 +195,10 @@
 - 原因：库存 `sold/day` 只存在内存；地图和传送门读的是静态 `world.data.home`，不是 `homestead.site`。
 - 处理：`city.snapshot()` 写 `sold/day`，`migrate()` 补默认值；小地图标记和家门法阵都用 `G.homestead.site || G.world.homeSite`，并在 `teleport.init` 时按存档位置恢复。
 
+
+## 33. 参考世界的地标不能再克隆一遍
+
+- 现象：参考世界下古树、风车丘、农场、海岬灯塔附近出现两套重叠的模型，阴影和材质互相闪烁。
+- 原因：`data/world/landmarks.json` 为了轻量地图把参考项目的 `LANDMARKS` 坐标也抄了一份，`placeLandmarks` 在参考模式下仍然全部克隆。
+- 处理：给这些条目加 `ref`（对应参考 `LANDMARKS` id），`placeLandmarks` 在 `refMode` 下跳过它们；参考模式只摆放 Nekotabi 自建的小屋、灯镇、花甸凉亭、湖岸木台与传送阵。轻量地图 `?world=flat` 仍用完整列表补景。
+- 同时把区域、传送、商店坐标改成参考 `POI` / `ANCHORS`，`tests/frontend.test.mjs` 会检查节点是否落在自己的区域圆内。

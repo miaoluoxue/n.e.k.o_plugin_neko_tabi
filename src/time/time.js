@@ -69,6 +69,11 @@ export const timeSystem = {
 
   update(G) {
     const real = Date.now();
+    if (!Number.isFinite(this.lastReal) || this.lastReal <= 0) {
+      this.lastReal = real;
+      this.sync(G);
+      return;
+    }
     const elapsed = Math.max(0, (real - this.lastReal) / 1000);
     this.lastReal = real;
     if (elapsed > 0) {
@@ -79,6 +84,10 @@ export const timeSystem = {
     } else {
       this.sync(G);
     }
+  },
+
+  rebased() {
+    this.lastReal = Date.now();
   },
 
   advance(G, seconds) {

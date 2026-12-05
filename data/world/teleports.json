@@ -1,6 +1,10 @@
 [
-  { "id": "home_gate", "name": "家门口", "x": 312, "z": 312, "unlocked": true },
-  { "id": "meadow_stone", "name": "花甸石", "x": 210, "z": 280, "unlocked": false },
-  { "id": "lake_dock", "name": "湖岸木台", "x": 180, "z": 380, "unlocked": false },
-  { "id": "town_gate", "name": "灯镇门口", "x": 205, "z": -110, "unlocked": false }
+  { "id": "home_gate", "name": "家门口", "x": 312, "z": 312, "region": "home", "unlocked": true },
+  { "id": "meadow_stone", "name": "草甸石", "x": 210, "z": 280, "region": "meadow", "unlocked": false },
+  { "id": "lake_dock", "name": "湖岸木台", "x": 180, "z": 380, "region": "lake", "unlocked": false },
+  { "id": "town_gate", "name": "镇口", "x": 205, "z": -110, "region": "town", "unlocked": false },
+  { "id": "west_way", "name": "西丘路标", "x": -1500, "z": 300, "region": "west_hills", "unlocked": false },
+  { "id": "north_way", "name": "北岭风门", "x": -20, "z": -540, "region": "north_ridge", "unlocked": false },
+  { "id": "east_way", "name": "东岸渡口", "x": 1900, "z": 60, "region": "east_shore", "unlocked": false },
+  { "id": "south_way", "name": "南岬路口", "x": -380, "z": 560, "region": "south_cape", "unlocked": false }
 ]

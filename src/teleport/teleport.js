@@ -20,6 +20,14 @@ export const teleportSystem = {
     return true;
   },
 
+  unlockByRegion(G, region) {
+    let opened = false;
+    for (const node of this.nodes) {
+      if (node.region === region && !node.unlocked) opened = this.unlock(G, node.id) || opened;
+    }
+    return opened;
+  },
+
   use(G, id) {
     const n = this.nodes.find((x) => x.id === id);
     if (!n || !n.unlocked) return false;

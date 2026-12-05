@@ -25,16 +25,19 @@ NEED_DECAY_PER_SECOND = {
 }
 
 RELATIONSHIP_EFFECTS = {
-    "pet": {"intimacy": 1.5, "trust": 0.8, "bond": 1.0},
-    "gift": {"intimacy": 1.2, "trust": 0.5, "bond": 0.8},
-    "shared_meal": {"intimacy": 1.4, "trust": 0.6, "bond": 1.0},
+    "pet": {"intimacy": 1.0, "trust": 0.5, "bond": 0.5},
+    "gift": {"intimacy": 1.0, "trust": 0.3, "bond": 0.4},
+    "shared_meal": {"intimacy": 0.5, "trust": 0.25, "bond": 0.3},
     "walk_together": {"intimacy": 1.0, "trust": 0.4, "bond": 0.6},
-    "together": {"intimacy": 1.0, "trust": 0.4, "bond": 0.6},
+    "together": {"intimacy": 0.5, "trust": 0.2, "bond": 0.3},
     "promise_kept": {"trust": 1.2, "bond": 0.8},
     "promise_broken": {"trust": -2.0, "bond": -0.8},
     "achievement": {"trust": 1.0, "bond": 2.0},
     "first_home": {"trust": 1.0, "bond": 2.0},
     "relationship_stage": {"bond": 2.0},
+    "discovery": {"trust": 0.2, "bond": 0.5},
+    "teleport_unlock": {"bond": 0.2},
+    "homestead_unpack": {"bond": 0.3},
 }
 
 NEED_EFFECTS = {
@@ -60,6 +63,9 @@ EMOTION_EFFECTS = {
     "achievement": (("proud", 0.7), ("excitement", 0.4)),
     "first_home": (("excitement", 0.6), ("proud", 0.4)),
     "relationship_stage": (("proud", 0.5), ("excitement", 0.3)),
+    "discovery": (("curiosity", 0.25), ("excitement", 0.2)),
+    "teleport_unlock": (("curiosity", 0.15),),
+    "teleport_use": (("excitement", 0.1),),
     "offline_return": (("curiosity", 0.35), ("sleepy", 0.2)),
     "owner_spoke": (("curiosity", 0.2),),
     "negative": (("upset", 0.7),),

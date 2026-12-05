@@ -242,6 +242,9 @@ export const world3dSystem = {
       this.ready = true;
     } catch (err) {
       G.reportError('world3d', err);
+      G.log?.(G.t('log.renderFailed'));
+      const status = document.getElementById('boot-status');
+      if (status) status.textContent = G.t('log.renderFailed');
     }
   },
 
@@ -311,6 +314,7 @@ export const world3dSystem = {
         await this.setupReferenceWorld(G);
       } catch (err) {
         G.reportError('world3d:reference', err);
+        G.log?.(G.t('log.worldFallback'));
         this.refMode = false;
         this.ref = null;
         this.buildLights();

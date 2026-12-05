@@ -1,15 +1,7 @@
 // Catgirl needs, mood, ideas and autonomous activity choice.
+import { locationOf } from '../world/locations.js';
+
 const NEED_KEYS = ['hunger', 'energy', 'mood', 'hygiene', 'social'];
-const LOCATIONS = {
-  home_kitchen: { x: 305, z: 292 },
-  home_living: { x: 300, z: 298 },
-  home_bed: { x: 295, z: 290 },
-  home_bath: { x: 308, z: 286 },
-  yard: { x: 300, z: 306 },
-  meadow: { x: 210, z: 280 },
-  lake: { x: 180, z: 376 },
-  shop: { x: 205, z: -110 },
-};
 
 export const catgirlSystem = {
   name: 'catgirl',
@@ -24,6 +16,7 @@ export const catgirlSystem = {
   recent: [],
   _acc: 0,
   _decide: 4,
+  _stage: undefined,
 
   async init(G) {
     const res = await fetch('data/catgirl/activities.json');
@@ -43,6 +36,7 @@ export const catgirlSystem = {
       this.recent = Array.isArray(saved.recent) ? saved.recent : [];
     }
     if (this.activity?.id) this.activity = this.activities.find((a) => a.id === this.activity.id) || null;
+    this._stage = this.relationshipStage();
     G.catgirl = this;
     G.events.on('time:jump', ({ seconds }) => this.catchUp(G, seconds));
     if (!this.activity || (G.time?.now ?? 0) >= this.activityUntil) this.choose(G);
@@ -64,6 +58,7 @@ export const catgirlSystem = {
       this._decide -= 1;
       if (this._decide <= 0) { this._decide = 8; this.choose(G); }
     }
+    this.checkStage(G);
   },
 
   catchUp(G, seconds) {
@@ -142,14 +137,26 @@ export const catgirlSystem = {
     this.choose(G, silent);
   },
 
+  stop(silent = true) {
+    if (!this.activity) return;
+    if (!silent) G.log(G.t('log.activityDone', { name: this.activity.name }));
+    this.activity = null;
+    this.activityUntil = 0;
+  },
+
   request(G, id) {
     if (!this.activities.length) return { ok: false, reply: G.t('reply.notReady') };
     const target = this.activities.find((a) => a.id === id) || this.activities.find((a) => a.tags?.includes(id));
     if (!target) return { ok: false, reply: G.t('reply.noActivity') };
     if (this.activity && this.activity.id !== target.id) {
-      return { ok: false, reply: G.t('reply.busy', { name: this.activity.name }) };
+      const sleeping = this.activity.id === 'sleep' && G.time?.band === 'night';
+      if (sleeping && this.needs.energy < 40) {
+        return { ok: false, reply: G.t('reply.busy', { name: this.activity.name }) };
+      }
+      this.stop(true);
     }
     this.start(G, target);
+    this.checkStage(G);
     return { ok: true, reply: G.t('reply.ok', { name: target.name }) };
   },
 
@@ -161,6 +168,7 @@ export const catgirlSystem = {
     this.needs.social = this.clamp(this.needs.social + 5);
     this.relationship.intimacy = this.clamp(this.relationship.intimacy + 1);
     this.relationship.trust = this.clamp(this.relationship.trust + 0.5);
+    this.checkStage(G);
     let replyKey = 'reply.pet';
     if (this.needs.hunger < 25) replyKey = 'reply.petHungry';
     else if (this.needs.energy < 25) replyKey = 'reply.petTired';
@@ -182,6 +190,7 @@ export const catgirlSystem = {
       if (key in this.relationship) this.relationship[key] = this.clamp(this.relationship[key] + value);
     }
     if (mode === 'gift') this.relationship.intimacy = this.clamp(this.relationship.intimacy + 1);
+    this.checkStage(G);
     G.log(G.t(mode === 'gift' ? 'log.gift' : 'log.feed', { name: item.name }));
     G.events.emit(mode === 'gift' ? 'catgirl:gift' : 'catgirl:feed', { id: item.id, name: item.name });
     return { ok: true, mode };
@@ -196,8 +205,19 @@ export const catgirlSystem = {
     return 0;
   },
 
+  checkStage(G) {
+    const stage = this.relationshipStage();
+    if (this._stage === undefined) { this._stage = stage; return stage; }
+    if (stage !== this._stage) {
+      const previous = this._stage;
+      this._stage = stage;
+      G.events?.emit?.('catgirl:stage', { stage, previous });
+    }
+    return stage;
+  },
+
   position() {
-    return LOCATIONS[this.location] || LOCATIONS.home_living;
+    return locationOf(this.location);
   },
 
   snapshot() {

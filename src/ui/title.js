@@ -55,7 +55,7 @@ async function startTitleLines(G, root) {
   };
 }
 
-export function initTitle(G) {
+export function initTitle(G, options = {}) {
   const root = document.getElementById('title');
   if (!root) return () => {};
   const art = root.querySelector('.title-art');
@@ -164,7 +164,15 @@ export function initTitle(G) {
     setTimeout(() => { root.hidden = true; }, 700);
   }
 
-  start?.addEventListener('click', hide);
+  function startNew() {
+    if (hasSave() && typeof options.onNewGame === 'function') {
+      options.onNewGame();
+      return;
+    }
+    hide();
+  }
+
+  start?.addEventListener('click', startNew);
   cont?.addEventListener('click', hide);
   window.addEventListener('pointermove', onMove);
   root.addEventListener('pointerleave', onLeave);

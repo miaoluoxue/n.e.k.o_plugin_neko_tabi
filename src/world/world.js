@@ -1,14 +1,5 @@
 // World slice data, terrain height sampling and surface queries.
-const LOCATIONS = {
-  home_kitchen: { x: 305, z: 292 },
-  home_living: { x: 300, z: 298 },
-  home_bed: { x: 295, z: 290 },
-  home_bath: { x: 308, z: 286 },
-  yard: { x: 300, z: 306 },
-  meadow: { x: 210, z: 280 },
-  lake: { x: 180, z: 376 },
-  shop: { x: 205, z: -110 },
-};
+import { locationOf as anchorFor } from './locations.js';
 
 export const worldSystem = {
   name: 'world',
@@ -16,6 +7,7 @@ export const worldSystem = {
   heights: null,
   discoveries: [],
   discovered: new Set(),
+  flags: {},
   landmarks: [],
   _acc: 0,
 
@@ -40,6 +32,7 @@ export const worldSystem = {
     }
     const saved = G.state?.world?.discovered;
     this.discovered = new Set(Array.isArray(saved) ? saved : []);
+    this.flags = { ...(G.state?.world?.flags || {}) };
     G.world = this;
   },
 
@@ -62,6 +55,7 @@ export const worldSystem = {
     G.economy?.addCoins?.(entry.reward);
     G.log(G.t('log.discovery', { name: entry.name, reward: entry.reward }));
     G.events.emit('world:discovered', { id: entry.id, name: entry.name, reward: entry.reward });
+    G.teleport?.unlockByRegion?.(G, entry.id);
     if (this.discovered.size >= this.discoveries.length) {
       G.log(G.t('log.discoveryAll'));
       G.events.emit('world:discoveredAll', { count: this.discovered.size });
@@ -117,7 +111,7 @@ export const worldSystem = {
   },
 
   locationOf(id) {
-    return LOCATIONS[id] || LOCATIONS.home_living;
+    return anchorFor(id);
   },
 
   inBounds(x, z) {
@@ -126,6 +120,6 @@ export const worldSystem = {
   },
 
   snapshot() {
-    return { id: this.data?.id || 'none', discovered: [...this.discovered] };
+    return { id: this.data?.id || 'none', discovered: [...this.discovered], flags: { ...this.flags } };
   },
 };

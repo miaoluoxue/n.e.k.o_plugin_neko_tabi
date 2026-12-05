@@ -1,6 +1,13 @@
 // Versioned save data and localStorage persistence.
 const SAVE_KEY = 'nekotabi.save.v2';
+const BACKUP_PREFIX = 'nekotabi.save.corrupt.';
 const VERSION = 2;
+let corruptOnLoad = false;
+
+function section(base, raw) {
+  const value = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return { ...base, ...value };
+}
 
 export function defaultSave() {
   return {
@@ -13,32 +20,80 @@ export function defaultSave() {
     teleport: { unlocked: ['home_gate'] },
     homestead: { packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter' },
     economy: { coins: 30, inventory: {} },
-    world: { discovered: [] },
+    world: { discovered: [], flags: {} },
     settings: { timeScale: 1 },
   };
 }
 
 export function migrate(raw) {
   const base = defaultSave();
-  if (!raw || typeof raw !== 'object') return base;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
   const out = { ...base, ...raw };
   out.version = VERSION;
-  out.time = { ...base.time, ...(raw.time || {}) };
-  out.owner = { ...base.owner, ...(raw.owner || {}) };
-  out.teleport = { ...base.teleport, ...(raw.teleport || {}) };
-  out.homestead = { ...base.homestead, ...(raw.homestead || {}) };
-  out.economy = { ...base.economy, ...(raw.economy || {}) };
-  out.world = { ...base.world, ...(raw.world || {}) };
-  out.settings = { ...base.settings, ...(raw.settings || {}) };
+  out.time = section(base.time, raw.time);
+  out.owner = section(base.owner, raw.owner);
+  out.teleport = section(base.teleport, raw.teleport);
+  out.teleport.unlocked = Array.isArray(raw.teleport?.unlocked)
+    ? raw.teleport.unlocked.filter((id) => typeof id === 'string')
+    : [...base.teleport.unlocked];
+  out.homestead = section(base.homestead, raw.homestead);
+  out.homestead.site = section(base.homestead.site, raw.homestead?.site);
+  out.economy = section(base.economy, raw.economy);
+  out.economy.inventory = section({}, raw.economy?.inventory);
+  const coins = Number(out.economy.coins);
+  out.economy.coins = Number.isFinite(coins) ? coins : base.economy.coins;
+  out.world = section(base.world, raw.world);
+  out.world.discovered = Array.isArray(raw.world?.discovered)
+    ? raw.world.discovered.filter((id) => typeof id === 'string')
+    : [];
+  out.world.flags = section(base.world.flags, raw.world?.flags);
+  out.settings = section(base.settings, raw.settings);
+  out.catgirl = raw.catgirl && typeof raw.catgirl === 'object' ? { ...raw.catgirl } : null;
   return out;
 }
 
 export function loadSave() {
+  let raw = null;
   try {
-    return migrate(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'));
+    raw = localStorage.getItem(SAVE_KEY);
   } catch {
     return defaultSave();
   }
+  if (!raw) {
+    corruptOnLoad = false;
+    return defaultSave();
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid save');
+    corruptOnLoad = false;
+    return migrate(parsed);
+  } catch {
+    backupCorrupt(raw);
+    corruptOnLoad = true;
+    return defaultSave();
+  }
+}
+
+export function consumeCorruptNotice() {
+  const value = corruptOnLoad;
+  corruptOnLoad = false;
+  return value;
+}
+
+function backupCorrupt(raw) {
+  try {
+    localStorage.setItem(`${BACKUP_PREFIX}${Date.now()}`, raw);
+  } catch { /* storage may be full or blocked */ }
+}
+
+export function hasCorruptSave() {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      if (String(localStorage.key(i) || '').startsWith(BACKUP_PREFIX)) return true;
+    }
+  } catch { /* ignore */ }
+  return false;
 }
 
 export function hasSave() {

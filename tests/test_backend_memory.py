@@ -96,6 +96,15 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(store.load("chat:u2", {"fallback": True}), {"fallback": True})
             self.assertTrue(store.path_for("chat:u1").name.endswith(".json"))
 
+    def test_corrupt_state_is_backed_up(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JsonStateStore(tmp)
+            path = store.path_for("chat:u1")
+            path.write_text("{broken", encoding="utf-8")
+            self.assertEqual(store.load("chat:u1", {"fallback": True}), {"fallback": True})
+            self.assertTrue(list(Path(tmp).glob(f"{path.stem}.corrupt-*{path.suffix}")))
+            self.assertFalse(path.exists())
+
 
 class SessionTests(unittest.TestCase):
     def test_session_id(self) -> None:

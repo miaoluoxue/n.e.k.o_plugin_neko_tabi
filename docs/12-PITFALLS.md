@@ -164,3 +164,22 @@
 - 现象：参考世界能初始化，场景里有地形、植被和建筑，但画面接近全黑，HUD 正常；`G.sky.info` 里的 `exposure` / `shaftK` 变成 `null`（NaN）。
 - 原因：参考天空的签名是 `update(dt, rdt)`，`st.time`、`st.rain`、曝光和太阳光柱都用第二个参数 `rdt`。只传 `dt` 时 `rdt` 是 `undefined`，`st.time += undefined` 变成 NaN，后续 damp 一直保持 NaN，后期色调映射输出黑屏。
 - 处理：无论验证页还是游戏适配层，都调用 `skySystem.update(dt, dt)`（游戏里两个时间相同）；暖机首帧也要传两个参数。参考主循环按 `pausable` 决定第一个参数，天空是 `pausable:false`，所以第一个也是 rdt。
+
+## 28. 启动耗时会被当成离线时间再算一次
+
+- 现象：每次进入游戏，手记都会刷出「你离开了 N 秒」，时间往前跳，低配机器上尤其明显。
+- 原因：`time.init` 把 `lastReal` 设成初始化的时刻；参考世界初始化可能要十几秒，`applyOffline` 又已经按 `lastSeen` 补算过这段时间。第一帧 `time.update` 再把初始化耗时算一遍。
+- 处理：`applyOffline` 结束后调用 `time.rebased()`，把 `lastReal` 重置到当前；`time.update` 遇到 0 或 NaN 的 `lastReal` 只重设基准、不推进。不要在 `init` 里额外 `advance`。
+
+## 29. 存档损坏不能静默覆盖
+
+- 现象：JSON 解析失败时直接返回默认存档，下一次自动保存就把原档覆盖掉，玩家没有找回的机会。
+- 原因：`loadSave` / `JsonStateStore.load` 只 catch 异常返回默认值，没有备份原文件。
+- 处理：解析失败时把原始内容写到 `nekotabi.save.corrupt.<时间戳>`（localStorage），后端把文件改名为 `<name>.corrupt-<纳秒>.json`，再返回默认值；下一次保存写新文件，不碰备份。
+
+## 30. `/runs` 是写请求，要看结果并重试
+
+- 现象：宿主面板里事件偶尔丢失；开了 CSRF 校验的部署返回 403，前端却当成成功。
+- 原因：`reportHostEvent` 只 `fetch` 后 `.catch(() => {})`，没有检查 `res.ok`，也没有重试。
+- 处理：事件进小队列，串行发送，最多 3 次、按次数退避；403 时清空 `csrfPromise` 再取一次 token；队列上限 20，避免离线时堆积。失败也不阻塞游戏主循环。
+

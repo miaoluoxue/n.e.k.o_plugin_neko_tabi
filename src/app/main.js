@@ -3,7 +3,7 @@ import { G } from '../core/game.js';
 import { loadLocale } from '../core/i18n.js';
 import { loadSystems } from '../core/systems.js';
 import { startLoop } from '../core/loop.js';
-import { loadSave, writeSave, captureState } from '../core/save.js';
+import { loadSave, writeSave, captureState, clearSave, consumeCorruptNotice } from '../core/save.js';
 import { createInput } from '../core/input.js';
 import { createMockHost } from '../plugin/host-bridge.js';
 import { createModes } from './mode.js';
@@ -12,10 +12,17 @@ import { initTitle } from '../ui/title.js';
 import { applyOffline } from '../catgirl/offline.js';
 import { reportHostEvent } from '../plugin/host-events.js';
 
+let saveWarned = false;
+
 function saveGame(game) {
+  if (game.resetting) return;
   const state = captureState(game);
   game.state = state;
-  writeSave(state);
+  const ok = writeSave(state);
+  if (!ok && !saveWarned) {
+    saveWarned = true;
+    game.log?.(game.t('log.saveFailed'));
+  }
 }
 
 async function boot() {
@@ -28,6 +35,7 @@ async function boot() {
   G.modes = createModes(G);
   G.modes.set(G.state.mode || 'observation', true);
   G.log(G.t('log.ready'));
+  if (consumeCorruptNotice()) G.log(G.t('log.saveBackedUp'));
   const offline = applyOffline(G);
   if (offline) {
     const names = (offline.activities || []).slice(0, 4)
@@ -38,11 +46,19 @@ async function boot() {
       `主人离开了${Math.max(1, Math.round(offline.seconds / 60))}分钟，猫娘这段时间：${names || '安静地待着'}`,
     );
   }
+  G.time?.rebased?.();
+  G.state.lastSeen = Date.now();
   G.events.on('catgirl:pet', () => reportHostEvent('pet', '主人在游戏里摸了摸猫娘'));
   G.events.on('catgirl:feed', ({ name }) => reportHostEvent('shared_meal', `主人喂猫娘吃了${name}`));
   G.events.on('catgirl:gift', ({ name }) => reportHostEvent('gift', `主人送给猫娘${name}`));
+  G.events.on('catgirl:stage', ({ stage }) => {
+    reportHostEvent('relationship_stage', `猫娘与主人的关系进入第${stage + 1}阶段`);
+  });
   G.events.on('world:discovered', ({ name, reward }) => {
     reportHostEvent('discovery', `猫娘和主人第一次来到${name}，获得${reward}星屑`);
+  });
+  G.events.on('world:discoveredAll', () => {
+    reportHostEvent('achievement', '猫娘和主人走遍了大世界的所有地点');
   });
 
   const bootEl = document.getElementById('boot');
@@ -55,7 +71,13 @@ async function boot() {
     if (game.world3d?.ready) game.world3d.render(game);
     else draw(game);
   });
-  initTitle(G);
+  initTitle(G, {
+    onNewGame: () => {
+      G.resetting = true;
+      clearSave();
+      location.reload();
+    },
+  });
   setInterval(() => saveGame(G), 20000);
   window.addEventListener('beforeunload', () => saveGame(G));
   window.NEKOTABI = G;

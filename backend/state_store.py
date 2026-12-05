@@ -7,6 +7,7 @@ import json
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -32,10 +33,22 @@ class JsonStateStore:
         path = self.path_for(session_id)
         try:
             with self._lock, path.open("r", encoding="utf-8") as handle:
-                data = json.load(handle)
-            return data if isinstance(data, dict) else dict(default or {})
-        except (OSError, ValueError, TypeError):
+                raw = handle.read()
+        except OSError:
             return dict(default or {})
+        try:
+            data = json.loads(raw)
+        except (ValueError, TypeError):
+            self._backup_corrupt(path)
+            return dict(default or {})
+        return data if isinstance(data, dict) else dict(default or {})
+
+    def _backup_corrupt(self, path: Path) -> None:
+        target = path.with_name(f"{path.stem}.corrupt-{time.time_ns()}{path.suffix}")
+        try:
+            os.replace(path, target)
+        except OSError:
+            pass
 
     def save(self, session_id: str, data: dict[str, Any]) -> None:
         path = self.path_for(session_id)

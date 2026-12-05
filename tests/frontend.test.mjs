@@ -6,10 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { timeSystem as time } from '../src/time/time.js';
 import { catgirlSystem as catgirl } from '../src/catgirl/catgirl.js';
 import { economySystem as economy } from '../src/economy/economy.js';
-import { defaultSave, migrate } from '../src/core/save.js';
+import { teleportSystem as teleport } from '../src/teleport/teleport.js';
+import { locationOf } from '../src/world/locations.js';
+import { defaultSave, migrate, loadSave, hasCorruptSave } from '../src/core/save.js';
 
 const DAY = 86400;
 const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/seasons.json', import.meta.url)), 'utf8'));
+const teleports = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/teleports.json', import.meta.url)), 'utf8'));
+const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
 
 function fakeGame() {
   return {
@@ -121,10 +125,99 @@ test('catgirl prefers seasonal activities and avoids snow outdoors', () => {
   assert.ok(catgirl.score(garden, G) < spring);
 });
 
-test('save migration adds season/world fields without losing old data', () => {
+test('save migration deep-merges nested sections and keeps world flags', () => {
   const save = defaultSave();
-  assert.deepEqual(save.world, { discovered: [] });
-  const migrated = migrate({ economy: { coins: 12, inventory: { bread: 2 } }, world: { discovered: ['town'] } });
+  assert.deepEqual(save.world.discovered, []);
+  assert.deepEqual(save.world.flags, {});
+  const migrated = migrate({
+    economy: { coins: 12, inventory: { bread: 2 } },
+    world: { discovered: ['town'], flags: { first_home: true } },
+    homestead: { site: { x: 42 } },
+    teleport: { unlocked: ['town_gate', 7] },
+  });
   assert.equal(migrated.economy.coins, 12);
   assert.deepEqual(migrated.world.discovered, ['town']);
+  assert.equal(migrated.world.flags.first_home, true);
+  assert.equal(migrated.homestead.site.x, 42);
+  assert.equal(migrated.homestead.site.z, 292);
+  assert.deepEqual(migrated.teleport.unlocked, ['town_gate']);
+});
+
+test('corrupt saves are backed up instead of silently replaced', () => {
+  const store = new Map();
+  const previous = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)); },
+    removeItem: (key) => { store.delete(key); },
+    key: (index) => [...store.keys()][index] ?? null,
+    get length() { return store.size; },
+  };
+  try {
+    store.set('nekotabi.save.v2', '{broken');
+    const save = loadSave();
+    assert.equal(save.version, 2);
+    assert.equal(hasCorruptSave(), true);
+    assert.ok([...store.keys()].some((key) => key.startsWith('nekotabi.save.corrupt.')));
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previous;
+  }
+});
+
+test('clock rebasing stops boot time from being counted twice', () => {
+  const G = fakeGame();
+  time.calendar = calendar;
+  time.now = 1000;
+  time.scale = 1;
+  time.weather = 'sunny';
+  time.weatherUntil = 10 * DAY;
+  time.lastReal = Date.now() - 20000;
+  time.rebased();
+  time.update(G);
+  assert.ok(time.now - 1000 < 2);
+  time.lastReal = Number.NaN;
+  time.update(G);
+  assert.ok(time.lastReal > 0);
+});
+
+test('owner invitations interrupt a different activity', () => {
+  const G = fakeGame();
+  G.time = { now: 100, band: 'afternoon' };
+  catgirl.activities = [
+    { id: 'read', name: '读书', duration: 600, needs: {} },
+    { id: 'walk', name: '散步', duration: 600, needs: {} },
+  ];
+  catgirl.needs = { hunger: 70, energy: 70, mood: 70, hygiene: 70, social: 70 };
+  catgirl.activity = catgirl.activities[0];
+  catgirl.activityUntil = 700;
+  const result = catgirl.request(G, 'walk');
+  assert.equal(result.ok, true);
+  assert.equal(catgirl.activity.id, 'walk');
+
+  catgirl.activity = catgirl.activities[0];
+  catgirl.activityUntil = 700;
+  catgirl.activity.id = 'sleep';
+  catgirl.needs.energy = 10;
+  G.time.band = 'night';
+  assert.equal(catgirl.request(G, 'walk').ok, false);
+  assert.equal(catgirl.activity.id, 'sleep');
+});
+
+test('teleport network matches world regions and opens by discovery', () => {
+  assert.equal(teleports.length, 8);
+  const regions = new Set(worldSlice.regions.map((region) => region.id));
+  for (const node of teleports) assert.ok(regions.has(node.region), node.id);
+  assert.equal(teleports.filter((node) => node.unlocked).length, 1);
+
+  teleport.nodes = teleports.map((node) => ({ ...node }));
+  const G = fakeGame();
+  assert.equal(teleport.unlockByRegion(G, 'west_hills'), true);
+  assert.equal(teleport.nodes.find((node) => node.id === 'west_way').unlocked, true);
+  assert.equal(teleport.unlockByRegion(G, 'west_hills'), false);
+});
+
+test('catgirl and world share the same location anchors', () => {
+  assert.deepEqual(locationOf('home_living'), { x: 300, z: 298 });
+  assert.deepEqual(locationOf('missing'), locationOf('home_living'));
 });

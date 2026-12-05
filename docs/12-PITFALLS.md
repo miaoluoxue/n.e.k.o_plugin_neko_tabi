@@ -200,5 +200,11 @@
 
 - 现象：参考世界下古树、风车丘、农场、海岬灯塔附近出现两套重叠的模型，阴影和材质互相闪烁。
 - 原因：`data/world/landmarks.json` 为了轻量地图把参考项目的 `LANDMARKS` 坐标也抄了一份，`placeLandmarks` 在参考模式下仍然全部克隆。
-- 处理：给这些条目加 `ref`（对应参考 `LANDMARKS` id），`placeLandmarks` 在 `refMode` 下跳过它们；参考模式只摆放 Nekotabi 自建的小屋、灯镇、花甸凉亭、湖岸木台与传送阵。轻量地图 `?world=flat` 仍用完整列表补景。
+- 处理：给这些条目加 `ref`（对应参考 `LANDMARKS` id），参考模式整体跳过 `placeTown` / `placeLandmarks`，只保留小屋、两处商店小摊与传送阵；轻量地图 `?world=flat` 仍用完整列表补景。
 - 同时把区域、传送、商店坐标改成参考 `POI` / `ANCHORS`，`tests/frontend.test.mjs` 会检查节点是否落在自己的区域圆内。
+
+## 34. 参考世界的 `raw(id)` 是同步接口
+
+- 现象：接上 `assets/majo` 后，岩石、石灯笼和地标仍然退回程序化方块，或者控制台报 `Cannot read properties of null (reading 'scene')`。
+- 原因：参考建筑在 `init` 里同步调用 `G.assets.raw(id)` / `G.assets.texture(id)`，不会等待异步加载；如果素材还没进缓存，`sculptOn()` 会判为缺失。
+- 处理：`src/render/reference-assets.js` 在 `skySystem.init` 之前把所有世界雕塑 GLB 和神社贴图预加载完，再交给 `G.assets`；同时设置 `G.sculpt`，让 `sculptOn(type)` 返回真。角色、音频和字体不加载，缺失时原版构建器会自动退回程序化版本。

@@ -25,8 +25,13 @@ const SCULPT_TYPES = {
 };
 
 export async function createReferenceAssets() {
-  const res = await fetch(BASE + 'manifest.json');
-  const manifest = res.ok ? await res.json() : {};
+  let manifest = {};
+  try {
+    const res = await fetch(BASE + 'manifest.json');
+    if (res.ok) manifest = await res.json();
+  } catch (err) {
+    console.warn('[assets:majo] manifest unavailable', err?.message || err);
+  }
   const gltfs = new Map();
   const textures = new Map();
   const loader = new GLTFLoader();

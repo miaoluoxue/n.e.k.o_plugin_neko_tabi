@@ -22,6 +22,8 @@ test('reference bundle exports the world layer systems', () => {
     assert.match(core, new RegExp(`\\b${name}\\b`));
   }
   assert.match(core, /assets\/_terrain_cache\//);
+  assert.match(core, /createWater|trialLakeActive/);
+  assert.match(core, /RIVERS|eastbrook|westbrook/);
 });
 
 test('reference world sculpts and surface textures are vendored', () => {

@@ -20,6 +20,7 @@ export function defaultSave() {
     teleport: { unlocked: ['home_gate'] },
     homestead: { packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter' },
     economy: { coins: 30, inventory: {} },
+    city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
     settings: { timeScale: 1 },
   };
@@ -42,6 +43,9 @@ export function migrate(raw) {
   out.economy.inventory = section({}, raw.economy?.inventory);
   const coins = Number(out.economy.coins);
   out.economy.coins = Number.isFinite(coins) ? coins : base.economy.coins;
+  out.city = section(base.city, raw.city);
+  out.city.sold = section({}, raw.city?.sold);
+  out.city.day = Number(out.city.day) || 0;
   out.world = section(base.world, raw.world);
   out.world.discovered = Array.isArray(raw.world?.discovered)
     ? raw.world.discovered.filter((id) => typeof id === 'string')
@@ -125,6 +129,7 @@ export function captureState(G) {
     teleport: G.teleport?.snapshot?.() || G.state?.teleport,
     homestead: G.homestead?.snapshot?.() || G.state?.homestead,
     economy: G.economy?.snapshot?.() || G.state?.economy,
+    city: G.city?.snapshot?.() || G.state?.city,
     world: G.world?.snapshot?.() || G.state?.world,
   };
 }

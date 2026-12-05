@@ -37,15 +37,21 @@ export const economySystem = {
     return { ok: true, mode: result.mode, item };
   },
 
-  buyItem(G, itemId) {
+  buyItem(G, itemId, shopId) {
     const item = G.city?.item?.(itemId);
     if (!item) return { ok: false };
+    const shop = shopId ? G.city?.shops?.find((s) => s.id === shopId) : null;
+    if (shop && G.city?.remaining?.(shop, itemId) <= 0) {
+      G.log(G.t('shop.soldOut', { name: item.name }));
+      return { ok: false, reason: 'soldOut' };
+    }
     if (this.coins < item.price) {
       G.log(G.t('shop.noMoney'));
       return { ok: false };
     }
     this.coins -= item.price;
     this.inventory[itemId] = (this.inventory[itemId] || 0) + 1;
+    if (shop) G.city?.take?.(shop, itemId);
     G.log(G.t('shop.bought', { name: item.name, price: item.price }));
     G.events.emit('economy:buy', { id: itemId });
     return { ok: true };

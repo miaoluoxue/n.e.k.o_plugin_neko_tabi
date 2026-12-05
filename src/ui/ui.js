@@ -112,6 +112,7 @@ export const uiSystem = {
       const item = G.city?.item?.(id);
       if (!item) continue;
       const ownedCount = G.economy?.count?.(id) ?? 0;
+      const left = G.city?.remaining?.(shop, id) ?? Infinity;
       const li = document.createElement('li');
       li.className = 'shop-item';
       const info = document.createElement('div');
@@ -120,13 +121,19 @@ export const uiSystem = {
       const owned = document.createElement('span');
       owned.textContent = G.t('shop.owned', { n: ownedCount });
       info.append(name, owned);
+      if (Number.isFinite(left)) {
+        const rest = document.createElement('span');
+        rest.className = 'shop-left';
+        rest.textContent = left > 0 ? G.t('shop.left', { n: left }) : G.t('shop.soldOutShort');
+        info.append(rest);
+      }
       const actions = document.createElement('div');
       actions.className = 'shop-actions';
       const buy = document.createElement('button');
       buy.textContent = G.t('shop.buy', { price: item.price });
-      buy.disabled = (G.economy?.coins ?? 0) < item.price;
+      buy.disabled = left <= 0 || (G.economy?.coins ?? 0) < item.price;
       buy.addEventListener('click', () => {
-        const result = G.economy?.buyItem?.(G, id);
+        const result = G.economy?.buyItem?.(G, id, shop.id);
         if (result?.ok) reportHostEvent('purchase', `买到了${item.name}`, ['shop']);
         this.renderShop();
         this.updateCoins();

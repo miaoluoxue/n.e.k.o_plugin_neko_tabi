@@ -10,6 +10,7 @@ import { homesteadSystem as homestead } from '../src/homestead/homestead.js';
 import { teleportSystem as teleport } from '../src/teleport/teleport.js';
 import { locationOf } from '../src/world/locations.js';
 import { citySystem as city } from '../src/city/city.js';
+import { citySystem as shop } from '../src/city/city.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
 
 const DAY = 86400;
@@ -324,6 +325,41 @@ test('shops only trade inside their opening hours', () => {
   assert.equal(at(general, 20), false);
   assert.equal(at(stall, 2), false);
   assert.equal(at(stall, 6), true);
+});
+
+test('shop stock is limited per day and comes back on the next day', () => {
+  const G = fakeGame();
+  G.time = { day: 3 };
+  G.city = shop;
+  shop.shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/shops.json', import.meta.url)), 'utf8'));
+  shop.sold = {};
+  shop.day = G.time.day;
+  const general = shop.shops.find((s) => s.id === 'general');
+  assert.equal(shop.remaining(general, 'ribbon'), 1);
+  assert.equal(shop.take(general, 'ribbon'), true);
+  assert.equal(shop.remaining(general, 'ribbon'), 0);
+  assert.equal(shop.take(general, 'ribbon'), false);
+  assert.equal(shop.remaining(general, 'bread'), 6);
+  G.time.day = 4;
+  shop.update(G);
+  assert.equal(shop.remaining(general, 'ribbon'), 1);
+  assert.equal(shop.remaining(general, 'bread'), 6);
+});
+
+test('shop stock is saved with the city state', () => {
+  shop.shops = [{ id: 'general' }];
+  shop.sold = { general: { ribbon: 1 } };
+  shop.day = 3;
+  const state = captureState({
+    state: {},
+    mode: 'observation',
+    time: { lastReal: 1, snapshot: () => ({}) },
+    city: shop,
+  });
+  assert.deepEqual(state.city.sold.general, { ribbon: 1 });
+  assert.equal(state.city.day, 3);
+  const migrated = migrate(state);
+  assert.deepEqual(migrated.city.sold.general, { ribbon: 1 });
 });
 
 test('save migration deep-merges nested sections and keeps world flags', () => {

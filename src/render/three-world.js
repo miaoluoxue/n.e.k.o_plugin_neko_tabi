@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { BroomFX } from './broom-fx.js';
 
 const MODEL_IDS = {
   house: 'bld_house_fantasy',
@@ -168,66 +169,6 @@ function makeOwner() {
   return g;
 }
 
-class Wake {
-  constructor(scene) {
-    this.max = 420;
-    this.cursor = 0;
-    this.parts = Array.from({ length: this.max }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: new THREE.Color() }));
-    this.positions = new Float32Array(this.max * 3);
-    this.colors = new Float32Array(this.max * 3);
-    this.geometry = new THREE.BufferGeometry();
-    this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
-    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
-    this.material = new THREE.PointsMaterial({
-      size: 0.24, vertexColors: true, transparent: true, opacity: 0.9,
-      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
-    });
-    this.points = new THREE.Points(this.geometry, this.material);
-    this.points.frustumCulled = false;
-    scene.add(this.points);
-  }
-
-  spawn(x, y, z, color, power = 1) {
-    const p = this.parts[this.cursor];
-    this.cursor = (this.cursor + 1) % this.max;
-    p.life = 0.55 + Math.random() * 0.5;
-    p.maxLife = p.life;
-    p.x = x + (Math.random() - 0.5) * 0.4;
-    p.y = y + Math.random() * 0.25;
-    p.z = z + (Math.random() - 0.5) * 0.4;
-    p.vx = (Math.random() - 0.5) * 0.9 * power;
-    p.vy = (0.5 + Math.random() * 0.9) * power;
-    p.vz = (Math.random() - 0.5) * 0.9 * power;
-    p.color.setHex(color);
-  }
-
-  update(dt) {
-    for (let i = 0; i < this.max; i++) {
-      const p = this.parts[i];
-      const o = i * 3;
-      if (p.life > 0) {
-        p.life -= dt;
-        p.vy -= 1.6 * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.z += p.vz * dt;
-        const k = Math.max(0, p.life / (p.maxLife || 1));
-        this.positions[o] = p.x;
-        this.positions[o + 1] = p.y;
-        this.positions[o + 2] = p.z;
-        this.colors[o] = p.color.r * k;
-        this.colors[o + 1] = p.color.g * k;
-        this.colors[o + 2] = p.color.b * k;
-      } else {
-        this.positions[o + 1] = -1000;
-        this.colors[o] = this.colors[o + 1] = this.colors[o + 2] = 0;
-      }
-    }
-    this.geometry.attributes.position.needsUpdate = true;
-    this.geometry.attributes.color.needsUpdate = true;
-  }
-}
-
 export const world3dSystem = {
   name: 'world3d',
   ready: false,
@@ -280,7 +221,10 @@ export const world3dSystem = {
       this.buildStars();
     }
     this.buildAvatars();
-    this.wake = new Wake(this.scene);
+    this.broomFx = new BroomFX(this.scene);
+    this.broomHolder = new THREE.Object3D();
+    this.broomHolder.visible = false;
+    this.scene.add(this.broomHolder);
     this.projectiles = [];
     this.buildRain();
     this.buildSnow();
@@ -293,7 +237,7 @@ export const world3dSystem = {
     this.pitch = 0.38;
     this.dist = 15;
     this.camTarget = new THREE.Vector3(300, 36, 300);
-    this.lastPlayer = { x: G.player?.pos.x || 300, z: G.player?.pos.z || 314 };
+    this.lastPlayer = { x: G.player?.pos.x || 300, y: G.player?.pos.y || 0, z: G.player?.pos.z || 314 };
     this.lastCat = { x: G.companion?.pos.x || 300, z: G.companion?.pos.z || 298 };
     this.homeGroup = new THREE.Group();
     this.scene.add(this.homeGroup);
@@ -360,6 +304,7 @@ export const world3dSystem = {
       : quality === 'med'
         ? { pixelRatio: 1.25, shadowSize: 2048, bloom: true, viewDist: 1600 }
         : { pixelRatio: 1.5, shadowSize: 2048, bloom: true, viewDist: 2400 };
+    this.broomFx?.setQuality(quality);
     const explicit = s.pixelRatio && s.pixelRatio !== 'auto' ? Number(s.pixelRatio) : 0;
     const ratio = explicit > 0
       ? Math.min(2, Math.max(0.5, explicit))
@@ -896,6 +841,7 @@ export const world3dSystem = {
     this.updateNodes(G, dt);
     this.updateHome(G);
     this.updateWake(G, dt);
+    this.broomFx?.update(dt, G);
     this.updateWeather(G, dt);
     if (this.ref) {
       const focus = G.mode === 'avatar' ? G.player?.pos : G.companion?.pos;
@@ -1024,23 +970,51 @@ export const world3dSystem = {
   updateWake(G, dt) {
     const p = G.player?.pos;
     if (!p) return;
+    const step = Math.max(dt, 0.001);
     const dx = p.x - this.lastPlayer.x;
+    const dy = p.y - this.lastPlayer.y;
     const dz = p.z - this.lastPlayer.z;
     this.lastPlayer.x = p.x;
+    this.lastPlayer.y = p.y;
     this.lastPlayer.z = p.z;
-    const speed = Math.hypot(dx, dz) / Math.max(dt, 0.001);
+    const speed = Math.hypot(dx, dz) / step;
     this.playerSpeed = speed;
-    const ground = G.world.heightAt(p.x, p.z);
-    if (G.player.flying && p.y - ground < 8 && speed > 3) {
-      const surface = G.world.surfaceAt(p.x, p.z);
-      const color = surface === 'water' ? 0xbff2ff : surface === 'meadow' ? 0xffd0e6 : 0x9fe38a;
-      const power = Math.min(2.2, 0.8 + speed / 20);
-      const backX = p.x - (dx / Math.max(speed, 0.001)) * 1.2;
-      const backZ = p.z - (dz / Math.max(speed, 0.001)) * 1.2;
-      this.wake.spawn(backX, ground + 0.2, backZ, color, power);
-      if (G.input.held?.('sprint') && speed > 16) this.wake.spawn(backX, ground + 0.35, backZ, 0xffdd88, 1.4);
+
+    const flying = !!G.player.flying;
+    const yaw = G.player.yaw || 0;
+    const vel = G.player.vel || (G.player.vel = { x: 0, y: 0, z: 0 });
+    vel.x = dx / step;
+    vel.y = dy / step;
+    vel.z = dz / step;
+
+    const broom = G.player.broom || (G.player.broom = {
+      holder: this.broomHolder, airTrail: null, yawRate: 0, bank: 0,
+    });
+    broom.holder = this.broomHolder;
+    const lastYaw = this.lastYaw ?? yaw;
+    let dyaw = yaw - lastYaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    this.lastYaw = yaw;
+    broom.yawRate = dyaw / step;
+    const bankTarget = Math.max(-0.85, Math.min(0.85, -broom.yawRate * 0.22));
+    broom.bank += (bankTarget - broom.bank) * (1 - Math.exp(-6 * step));
+
+    G.player.onBroom = flying;
+    G.player.speed = speed;
+    this.broomHolder.position.set(p.x, p.y + 0.22, p.z);
+    this.broomHolder.rotation.set(0, yaw + Math.PI, 0);
+    this.broomHolder.visible = flying;
+    this.broomHolder.updateMatrixWorld(true);
+
+    const refPlayer = this.ref?.G?.player;
+    if (refPlayer) {
+      refPlayer.onBroom = flying;
+      refPlayer.speed = speed;
+      refPlayer.vel = vel;
+      refPlayer.broom = broom;
+      refPlayer.state = G.player.state;
     }
-    this.wake.update(dt);
   },
 
   updateSky(G) {

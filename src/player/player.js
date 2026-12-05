@@ -109,7 +109,8 @@ export const playerSystem = {
       else if (input.held('descend')) { this.pos.y -= 10 * dt; state = 'down'; }
       if (sprint && moving) state = 'boost';
       this.flightState = state;
-      this.pos.y = Math.max(ground + 0.9, Math.min(MAX_ALT, this.pos.y));
+      const floor = G.world?.isWater?.(this.pos.x, this.pos.z) ? Math.max(0, ground) : ground;
+      this.pos.y = Math.max(floor + 0.9, Math.min(MAX_ALT, this.pos.y));
       return;
     }
 

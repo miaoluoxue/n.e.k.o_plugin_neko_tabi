@@ -255,7 +255,7 @@ export const world3dSystem = {
     const worldMode = new URLSearchParams(location.search).get('world');
     this.refMode = worldMode !== 'flat' && worldMode !== 'light';
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.refMode, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.refMode ? 1.25 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.refMode ? 1.5 : 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -266,7 +266,7 @@ export const world3dSystem = {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xa9d6ee);
     this.scene.fog = new THREE.Fog(0xcfe2e8, 120, 1800);
-    this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 6000);
+    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, this.refMode ? 0.3 : 0.1, this.refMode ? 4000 : 6000);
     this.camera.position.set(300, 50, 340);
     this.scene.add(this.camera);
 
@@ -356,10 +356,10 @@ export const world3dSystem = {
     const s = G.state?.settings || {};
     const quality = s.quality === 'low' ? 'low' : s.quality === 'med' ? 'med' : 'high';
     const preset = quality === 'low'
-      ? { pixelRatio: 0.8, shadowSize: 1024, bloom: false, viewDist: 1100 }
+      ? { pixelRatio: 1, shadowSize: 1024, bloom: false, viewDist: 1100 }
       : quality === 'med'
-        ? { pixelRatio: 1, shadowSize: 2048, bloom: true, viewDist: 1600 }
-        : { pixelRatio: 1.25, shadowSize: 2048, bloom: true, viewDist: 2400 };
+        ? { pixelRatio: 1.25, shadowSize: 2048, bloom: true, viewDist: 1600 }
+        : { pixelRatio: 1.5, shadowSize: 2048, bloom: true, viewDist: 2400 };
     const explicit = s.pixelRatio && s.pixelRatio !== 'auto' ? Number(s.pixelRatio) : 0;
     const ratio = explicit > 0
       ? Math.min(2, Math.max(0.5, explicit))
@@ -386,6 +386,10 @@ export const world3dSystem = {
         bloom: s.bloom !== false && preset.bloom,
         viewDist: preset.viewDist,
       });
+    }
+    if (this.ref) {
+      this.ref.G?.post?.set?.('bloom', s.bloom !== false && preset.bloom);
+      this.ref.resize(window.innerWidth, window.innerHeight);
     }
   },
 

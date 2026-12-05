@@ -6,7 +6,7 @@ import {
 import { createReferenceAssets } from './reference-assets.js';
 
 const refQuality = {
-  name: 'high', pixelRatio: 1.25, shadowSize: 2048, bloom: true,
+  name: 'high', pixelRatio: 1.5, shadowSize: 2048, bloom: true,
   density: 1, particles: 1, viewDist: 2400,
 };
 
@@ -16,7 +16,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
   R.scene = scene;
   R.camera = camera;
   R.quality = refQuality;
-  R.settings = R.settings || {};
+  R.settings = { look: 'soft', postAO: true, postBloom: true, postShafts: true, cinematic: true };
   R.params = R.params || {};
   for (const [k, v] of new URLSearchParams(location.search)) R.params[k] = v;
   R.time.scale = 1;

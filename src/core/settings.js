@@ -12,7 +12,7 @@ export const SETTINGS_DEFAULTS = {
   shadows: true,
   pixelRatio: 'auto',
   bloom: true,
-  fov: 55,
+  fov: 60,
   showFps: false,
 };
 

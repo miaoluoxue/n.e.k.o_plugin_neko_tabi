@@ -118,7 +118,7 @@ export function captureState(G) {
     ...G.state,
     version: VERSION,
     mode: G.mode,
-    lastSeen: Date.now(),
+    lastSeen: Number(G.time?.lastReal) || Date.now(),
     time: G.time?.snapshot?.() || G.state?.time,
     owner: G.player?.snapshot?.() || G.state?.owner,
     catgirl: G.catgirl?.snapshot?.() || G.state?.catgirl,

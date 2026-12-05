@@ -62,9 +62,14 @@ async function boot() {
   });
 
   const bootEl = document.getElementById('boot');
-  if (bootEl) {
+  const worldOk = !G.world3d || G.world3d.ready;
+  if (bootEl && worldOk) {
     bootEl.classList.add('done');
     setTimeout(() => bootEl.remove(), 500);
+  } else if (bootEl) {
+    const status = document.getElementById('boot-status');
+    if (status) status.textContent = G.t('log.renderFailed');
+    bootEl.classList.remove('done');
   }
 
   startLoop(G, (game) => {
@@ -80,6 +85,9 @@ async function boot() {
   });
   setInterval(() => saveGame(G), 20000);
   window.addEventListener('beforeunload', () => saveGame(G));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveGame(G);
+  });
   window.NEKOTABI = G;
 }
 

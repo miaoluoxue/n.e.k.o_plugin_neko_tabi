@@ -8,7 +8,7 @@ import { catgirlSystem as catgirl } from '../src/catgirl/catgirl.js';
 import { economySystem as economy } from '../src/economy/economy.js';
 import { teleportSystem as teleport } from '../src/teleport/teleport.js';
 import { locationOf } from '../src/world/locations.js';
-import { defaultSave, migrate, loadSave, hasCorruptSave } from '../src/core/save.js';
+import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
 
 const DAY = 86400;
 const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/seasons.json', import.meta.url)), 'utf8'));
@@ -220,4 +220,14 @@ test('teleport network matches world regions and opens by discovery', () => {
 test('catgirl and world share the same location anchors', () => {
   assert.deepEqual(locationOf('home_living'), { x: 300, z: 298 });
   assert.deepEqual(locationOf('missing'), locationOf('home_living'));
+});
+
+test('save lastSeen follows the clock instead of a hidden-tab heartbeat', () => {
+  const stamp = Date.now() - 3600 * 1000;
+  const G = {
+    state: {},
+    mode: 'observation',
+    time: { lastReal: stamp, snapshot: () => ({}) },
+  };
+  assert.equal(captureState(G).lastSeen, stamp);
 });

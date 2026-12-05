@@ -25,6 +25,8 @@
 
 ---
 
+> 从源码运行：`npm install` 后执行 `npm run dev`；给宿主打包前先运行 `node build.mjs`，否则面板里的 `dist/` 仍是旧构建。
+
 ## 一起把 Nekotabi 做得更有趣
 
 Nekotabi 还在生长。地图、猫娘生活、家园建造、城镇经济和插件后端都在持续补齐，欢迎通过 [Issue](https://github.com/miaoluoxue/n.e.k.o_plugin_neko_tabi/issues) 或 Pull Request 一起参与。

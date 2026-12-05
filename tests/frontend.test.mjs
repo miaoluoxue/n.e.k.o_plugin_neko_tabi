@@ -444,6 +444,54 @@ test('outdoor activities can end with a small gift in the inventory', () => {
   }
 });
 
+test('time writes weather and season changes into the journal', () => {
+  const G = fakeGame();
+  const lines = [];
+  G.log = (text) => lines.push(text);
+  time.calendar = calendar;
+  time.scale = 1;
+  time.now = 6 * 3600;
+  time.weather = 'sunny';
+  time.weatherUntil = time.now + 2 * 3600;
+  delete time._weather;
+  delete time._season;
+  time.sync(G);
+  time.announce(G);
+  assert.deepEqual(lines, [], 'loading the game must not announce the starting weather');
+  time.advanceBy(3 * 3600, G);
+  assert.deepEqual(lines, ['log.weather'], 'a weather roll should be written once');
+  assert.notEqual(time.weather, 'sunny');
+  lines.length = 0;
+  time.weather = 'sunny';
+  time.weatherUntil = time.now + 10 * DAY;
+  time.sync(G);
+  time.announce(G);
+  lines.length = 0;
+  time.now = calendar.seasonDays * DAY - 60;
+  time.weatherUntil = time.now + 10 * DAY;
+  time.sync(G);
+  time.advanceBy(120, G);
+  assert.deepEqual(lines, ['log.season'], 'crossing a season boundary should be written once');
+  assert.equal(time.season, 'summer');
+});
+
+test('offline catch-up updates weather silently', () => {
+  const G = fakeGame();
+  const lines = [];
+  G.log = (text) => lines.push(text);
+  time.calendar = calendar;
+  time.now = 5 * DAY;
+  time.weather = 'sunny';
+  time._weather = 'sunny';
+  time._season = time.season;
+  time.muted = true;
+  time.weather = 'rain';
+  time.announce(G);
+  assert.deepEqual(lines, []);
+  assert.equal(time._weather, 'rain');
+  time.muted = false;
+});
+
 test('save migration deep-merges nested sections and keeps world flags', () => {
   const save = defaultSave();
   assert.deepEqual(save.world.discovered, []);

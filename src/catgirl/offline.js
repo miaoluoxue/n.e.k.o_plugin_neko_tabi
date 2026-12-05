@@ -33,17 +33,23 @@ export function applyOffline(G) {
 
   const done = new Map();
   let remaining = seconds;
-  while (remaining > 0) {
-    const step = Math.min(STEP, remaining);
-    remaining -= step;
-    time.advance(G, step);
-    cat.decay(step);
-    if (!cat.activity) cat.choose(G, true);
-    if (cat.activity && time.now >= cat.activityUntil) {
-      const activity = cat.activity;
-      cat.finish(G, true);
-      done.set(activity.name, (done.get(activity.name) || 0) + 1);
+  const wasMuted = time.muted;
+  time.muted = true;
+  try {
+    while (remaining > 0) {
+      const step = Math.min(STEP, remaining);
+      remaining -= step;
+      time.advance(G, step);
+      cat.decay(step);
+      if (!cat.activity) cat.choose(G, true);
+      if (cat.activity && time.now >= cat.activityUntil) {
+        const activity = cat.activity;
+        cat.finish(G, true);
+        done.set(activity.name, (done.get(activity.name) || 0) + 1);
+      }
     }
+  } finally {
+    time.muted = wasMuted;
   }
 
   G.state.lastSeen = Date.now();

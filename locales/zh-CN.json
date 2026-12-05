@@ -138,6 +138,8 @@
   "log.saveBackedUp": "检测到损坏的旧存档，已另存备份并从新的旅程开始。",
   "log.worldFallback": "参考世界暂时没能载入，已切回轻量地图；小屋与猫娘仍可正常游玩。",
   "log.renderFailed": "画面初始化失败，请刷新页面或查看控制台。",
+  "log.weather": "天气转{name}。",
+  "log.season": "季节换了：{name}。",
   "log.offlineAway": "你离开了{duration}。",
   "log.offlineDid": "猫娘这段时间：{list}。",
   "log.offlineNow": "她现在在{name}。",

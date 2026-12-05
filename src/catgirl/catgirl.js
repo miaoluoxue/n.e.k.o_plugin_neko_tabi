@@ -282,6 +282,7 @@ export const catgirlSystem = {
       this.needs.mood = this.clamp(this.needs.mood + 4);
       if (!silent) G.log(G.t('log.together', { name: a.name }));
     }
+    if (!silent) this.bringGift(G, a);
     this.activity = null;
     this.choose(G, silent);
   },
@@ -355,6 +356,18 @@ export const catgirlSystem = {
     G.log(G.t('log.ideaNo'));
     G.events.emit('catgirl:ideaDeclined');
     return { ok: true };
+  },
+
+  bringGift(G, activity) {
+    if (!activity?.tags?.includes('outdoor')) return null;
+    const giftId = { meadow: 'flower', lake: 'berry' }[activity.location];
+    const item = giftId ? G.city?.item?.(giftId) : null;
+    if (!item) return null;
+    if (Math.random() > 0.3 + this.relationshipStage() * 0.1) return null;
+    G.economy?.addItem?.(giftId, 1);
+    G.log(G.t('log.catgirlGift', { name: item.name }));
+    G.events.emit('catgirl:giftBack', { id: giftId, name: item.name });
+    return giftId;
   },
 
   request(G, id) {

@@ -119,6 +119,7 @@
   "log.buildExit": "退出建造模式",
   "log.activityDone": "{name}完成",
   "log.catgirlRain": "猫娘：{name}先放着，外面下起{weather}了，我回屋啦。",
+  "log.catgirlGift": "猫娘：路上捡到的{name}，给你。",
   "log.feed": "你把{name}喂给猫娘，她吃得很开心。",
   "log.gift": "你把{name}送给猫娘，她小心地收好了。",
   "log.discovery": "发现{name}，获得{reward}星屑。",

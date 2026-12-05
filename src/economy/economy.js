@@ -24,6 +24,13 @@ export const economySystem = {
     return this.coins;
   },
 
+  addItem(itemId, n = 1) {
+    const count = Math.max(0, Math.round(Number(n) || 0));
+    if (!itemId || !count) return 0;
+    this.inventory[itemId] = (this.inventory[itemId] || 0) + count;
+    return this.inventory[itemId];
+  },
+
   useItem(G, itemId) {
     const item = G.city?.item?.(itemId);
     if (!item) return { ok: false, reason: 'missing' };

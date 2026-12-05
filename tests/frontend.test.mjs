@@ -423,6 +423,27 @@ test('the minimap arrow points where the player looks', () => {
   assert.ok(down.left.x < mid - 3 && down.right.x > mid + 3, 'the arrow keeps a left and a right wing');
 });
 
+test('outdoor activities can end with a small gift in the inventory', () => {
+  const G = fakeGame();
+  G.city = { item: (id) => ({ flower: { id: 'flower', name: '小花' }, berry: { id: 'berry', name: '莓果' } })[id] || null };
+  G.economy = { addItem: (id, n) => { G.economy.added = [id, n]; return n; } };
+  catgirl.relationship = { trust: 10, intimacy: 5 };
+  catgirl.needs = { hunger: 70, energy: 70, mood: 70, hygiene: 70, social: 70 };
+
+  const rnd = Math.random;
+  try {
+    Math.random = () => 0.99;
+    assert.equal(catgirl.bringGift(G, { id: 'walk_meadow', location: 'meadow', tags: ['outdoor', 'day'] }), null);
+    Math.random = () => 0;
+    assert.equal(catgirl.bringGift(G, { id: 'read', location: 'home_living', tags: ['home'] }), null);
+    assert.deepEqual(G.economy.added, undefined);
+    assert.equal(catgirl.bringGift(G, { id: 'sit_lake', location: 'lake', tags: ['outdoor'] }), 'berry');
+    assert.deepEqual(G.economy.added, ['berry', 1]);
+  } finally {
+    Math.random = rnd;
+  }
+});
+
 test('save migration deep-merges nested sections and keeps world flags', () => {
   const save = defaultSave();
   assert.deepEqual(save.world.discovered, []);

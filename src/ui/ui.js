@@ -1,6 +1,26 @@
 // HUD, action buttons and journal log.
 import { reportHostEvent } from '../plugin/host-events.js';
 
+const KIND_ORDER = { food: 0, gift: 1 };
+const NEED_LABEL = { hunger: 'need.hunger', energy: 'need.energy', mood: 'need.mood', hygiene: 'need.hygiene', social: 'need.social' };
+
+export function bagRows(G) {
+  const inventory = G.economy?.inventory || {};
+  const shelf = G.city?.items || [];
+  const rows = [];
+  for (const [id, count] of Object.entries(inventory)) {
+    if (!count) continue;
+    const item = G.city?.item?.(id);
+    if (!item) continue;
+    const effect = Object.entries(item.needs || {})
+      .filter(([key]) => NEED_LABEL[key])
+      .map(([key, value]) => `${G.t(NEED_LABEL[key])}+${value}`)
+      .join(' ');
+    rows.push({ id, name: item.name, count, kind: item.kind || 'misc', effect, order: shelf.indexOf(item) });
+  }
+  return rows.sort((a, b) => (KIND_ORDER[a.kind] ?? 2) - (KIND_ORDER[b.kind] ?? 2) || a.order - b.order);
+}
+
 export const uiSystem = {
   name: 'ui',
   acc: 0,
@@ -31,6 +51,10 @@ export const uiSystem = {
       shopCoins: document.getElementById('shop-coins'),
       shopList: document.getElementById('shop-list'),
       shopClose: document.getElementById('shop-close'),
+      bag: document.getElementById('bag'),
+      bagCoins: document.getElementById('bag-coins'),
+      bagList: document.getElementById('bag-list'),
+      bagClose: document.getElementById('bag-close'),
       obs: document.getElementById('mode-observation'),
       ava: document.getElementById('mode-avatar'),
       idea: document.getElementById('idea'),
@@ -72,9 +96,80 @@ export const uiSystem = {
     document.getElementById('idea-yes')?.addEventListener('click', () => G.catgirl?.acceptIdea?.(G));
     document.getElementById('idea-no')?.addEventListener('click', () => G.catgirl?.declineIdea?.(G));
     this.el.shopClose?.addEventListener('click', () => this.closeShop());
+    document.getElementById('bag-open')?.addEventListener('click', () => this.openBag());
+    this.el.bagClose?.addEventListener('click', () => this.closeBag());
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && G.shopOpen) this.closeShop();
+      if (e.code === 'Escape' && G.bagOpen) this.closeBag();
+      if (e.code === 'KeyI' && !G.shopOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (G.bagOpen) this.closeBag();
+        else this.openBag();
+      }
     });
+  },
+
+  openBag() {
+    if (!this.el.bag) return false;
+    if (this.G.titleOpen || this.G.shopOpen) return false;
+    this.G.bagOpen = true;
+    this.G.input?.clear?.();
+    this.el.bag.hidden = false;
+    this.renderBag();
+    return true;
+  },
+
+  closeBag() {
+    this.G.bagOpen = false;
+    this.G.input?.clear?.();
+    if (this.el.bag) this.el.bag.hidden = true;
+  },
+
+  renderBag() {
+    const G = this.G;
+    if (!this.el.bagList) return;
+    if (this.el.bagCoins) this.el.bagCoins.textContent = String(Math.round(G.economy?.coins ?? 0));
+    this.el.bagList.textContent = '';
+    const rows = bagRows(G);
+    if (!rows.length) {
+      const li = document.createElement('li');
+      li.className = 'bag-empty';
+      li.textContent = G.t('bag.empty');
+      this.el.bagList.append(li);
+      return;
+    }
+    for (const row of rows) {
+      const li = document.createElement('li');
+      li.className = 'shop-item';
+      const info = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = row.name;
+      const owned = document.createElement('span');
+      owned.textContent = G.t('shop.owned', { n: row.count });
+      info.append(name, owned);
+      if (row.effect) {
+        const effect = document.createElement('span');
+        effect.className = 'bag-effect';
+        effect.textContent = row.effect;
+        info.append(effect);
+      }
+      const actions = document.createElement('div');
+      actions.className = 'shop-actions';
+      if (row.kind === 'food' || row.kind === 'gift') {
+        const use = document.createElement('button');
+        use.className = 'shop-use';
+        use.dataset.item = row.id;
+        use.textContent = G.t(row.kind === 'food' ? 'shop.feed' : 'shop.gift', { n: row.count });
+        use.addEventListener('click', () => {
+          const result = G.economy?.useItem?.(G, row.id);
+          if (result && !result.ok) G.log(G.t('bag.useFailed'));
+          this.renderBag();
+          this.updateCoins();
+        });
+        actions.append(use);
+      }
+      li.append(info, actions);
+      this.el.bagList.append(li);
+    }
   },
 
   openShop(shopId) {
@@ -86,6 +181,7 @@ export const uiSystem = {
       return false;
     }
     this.shopId = shopId;
+    if (G.bagOpen) this.closeBag();
     G.shopOpen = true;
     G.input?.clear?.();
     if (this.el.shop) this.el.shop.hidden = false;

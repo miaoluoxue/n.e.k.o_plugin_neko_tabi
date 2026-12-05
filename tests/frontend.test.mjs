@@ -11,6 +11,7 @@ import { teleportSystem as teleport } from '../src/teleport/teleport.js';
 import { locationOf } from '../src/world/locations.js';
 import { citySystem as city } from '../src/city/city.js';
 import { citySystem as shop } from '../src/city/city.js';
+import { bagRows } from '../src/ui/ui.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
 
 const DAY = 86400;
@@ -360,6 +361,24 @@ test('shop stock is saved with the city state', () => {
   assert.equal(state.city.day, 3);
   const migrated = migrate(state);
   assert.deepEqual(migrated.city.sold.general, { ribbon: 1 });
+});
+
+test('bag lists owned items in food-then-gift order with effects', () => {
+  const t = (key, vars) => (vars ? key + JSON.stringify(vars) : key);
+  const city = {
+    items: [
+      { id: 'bread', name: '面包', kind: 'food', needs: { hunger: 20 } },
+      { id: 'ribbon', name: '蓝丝带', kind: 'gift', needs: { mood: 10 } },
+      { id: 'flower', name: '小花', kind: 'gift', needs: { mood: 6 } },
+    ],
+    item: (id) => city.items.find((i) => i.id === id) || null,
+  };
+  const rows = bagRows({ t, economy: { inventory: { flower: 2, ribbon: 1, bread: 3, ghost: 2 } }, city });
+  assert.deepEqual(rows.map((r) => r.id), ['bread', 'ribbon', 'flower']);
+  assert.equal(rows[0].count, 3);
+  assert.equal(rows[0].effect, 'need.hunger+20');
+  assert.equal(rows[1].effect, 'need.mood+10');
+  assert.deepEqual(bagRows({ t, economy: { inventory: {} }, city }), []);
 });
 
 test('save migration deep-merges nested sections and keeps world flags', () => {

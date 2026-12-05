@@ -9,6 +9,7 @@ export const G = {
   mode: 'observation',
   titleOpen: false,
   shopOpen: false,
+  bagOpen: false,
   locale: 'zh-CN',
   localeData: {},
   t: (key) => key,

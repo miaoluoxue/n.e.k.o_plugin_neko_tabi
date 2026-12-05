@@ -58,7 +58,7 @@ export function createInput() {
   const blocked = (e) => {
     const target = e.target;
     return !!(target && typeof target.closest === 'function' &&
-      target.closest('button, a, input, textarea, select, #shop, #title, #boot'));
+      target.closest('button, a, input, textarea, select, #shop, #bag, #title, #boot'));
   };
 
   window.addEventListener('keydown', (e) => {

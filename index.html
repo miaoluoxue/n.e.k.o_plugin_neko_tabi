@@ -92,6 +92,7 @@
       <button id="request-walk" data-i18n="button.walk"></button>
       <button id="pet" data-i18n="button.pet"></button>
       <button id="guide" data-i18n="button.guide"></button>
+      <button id="bag-open" data-i18n="button.bag"></button>
       <button id="pack" data-i18n="button.pack"></button>
       <button id="unpack" data-i18n="button.unpack"></button>
       <button id="save" data-i18n="button.save"></button>
@@ -115,6 +116,21 @@
       <div class="shop-purse"><span data-i18n="shop.purse">星屑</span><b id="shop-coins">0</b></div>
       <ul class="shop-list" id="shop-list"></ul>
       <p class="shop-hint" data-i18n="shop.hint">按 Esc 或点右上角关闭</p>
+    </div>
+  </div>
+
+  <div id="bag" hidden>
+    <div class="shop-card" role="dialog" aria-modal="true" aria-labelledby="bag-title">
+      <header class="shop-head">
+        <div>
+          <div class="shop-kicker" data-i18n="bag.kicker">随身 · 行囊</div>
+          <h2 id="bag-title" data-i18n="bag.title">行囊</h2>
+        </div>
+        <button id="bag-close" class="shop-close" data-i18n="shop.close">关闭</button>
+      </header>
+      <div class="shop-purse"><span data-i18n="shop.purse">星屑</span><b id="bag-coins">0</b></div>
+      <ul class="shop-list" id="bag-list"></ul>
+      <p class="shop-hint" data-i18n="bag.hint">按 I 或 Esc 关闭</p>
     </div>
   </div>
 

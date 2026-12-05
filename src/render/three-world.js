@@ -248,7 +248,8 @@ export const world3dSystem = {
   async setup(G) {
     this.canvas = document.getElementById('view');
     if (!this.canvas) throw new Error('missing canvas');
-    this.refMode = new URLSearchParams(location.search).get('world') === 'ref';
+    const worldMode = new URLSearchParams(location.search).get('world');
+    this.refMode = worldMode !== 'flat' && worldMode !== 'light';
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.refMode, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.refMode ? 1.25 : 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);

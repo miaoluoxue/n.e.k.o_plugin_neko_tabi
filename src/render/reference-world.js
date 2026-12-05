@@ -88,7 +88,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
       R.time.t += dt;
       R.time.frame++;
 
-      skySystem.update(dt);
+      skySystem.update(dt, dt);
       terrainSystem.update(dt);
       floraSystem.update(dt);
       structuresSystem.update(dt);

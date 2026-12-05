@@ -20,7 +20,7 @@
 
 `ref-world.html` + `src/ref-world/main.js` 是独立验证页：只初始化参考世界层，提供环绕相机、加载状态与区域/日照信息，用来先确认地形、天空、水面、植被与建筑都能正常渲染。游戏自身的猫娘、UI、商店、小屋和插件后端仍由 `src/` 与 `backend/` 负责；两套 `G` 通过适配层对接，不把宿主逻辑写进参考包。
 
-主游戏用 `?world=ref` 打开参考世界层。`src/render/reference-world.js` 把参考 `G` 的 `renderer/scene/camera/quality/player/world/state` 指向游戏现有对象，按游戏时钟换算参考太阳相位（`secondsOfDay / 60 + 885` 对 1440 取模，使 06:00 日出、18:00 日落），并把游戏的天气转成参考的 `rain/cover`。参考层初始化失败时 `three-world.js` 会回退到原来的轻量地形与天空，保证游戏仍可进入。参考世界与游戏共用同一套 4900 m 坐标，高度烘焙误差在 0.5 m 内，所以小屋、商店、传送点无需改坐标。
+主游戏默认使用参考世界层；`?world=flat` 回到轻量地图调试。`src/render/reference-world.js` 把参考 `G` 的 `renderer/scene/camera/quality/player/world/state` 指向游戏现有对象，按游戏时钟换算参考太阳相位（`secondsOfDay / 60 + 885` 对 1440 取模，使 06:00 日出、18:00 日落），并把游戏的天气转成参考的 `rain/cover`。参考层初始化失败时 `three-world.js` 会回退到原来的轻量地形与天空，保证游戏仍可进入。参考世界与游戏共用同一套 4900 m 坐标，高度烘焙误差在 0.5 m 内，所以小屋、商店、传送点无需改坐标。
 
 ## 2. 技术栈
 

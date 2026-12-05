@@ -28,6 +28,8 @@ window.addEventListener('unhandledrejection', (e) => fail('promise', e.reason));
 
 const params = new URLSearchParams(location.search);
 for (const [k, v] of params) G.params[k] = v;
+window.__refG = G;
+window.__refSystems = { skySystem, terrainSystem, floraSystem, structuresSystem, world };
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Number(params.get('pr')) || 1.25));
@@ -127,7 +129,7 @@ function frame() {
   G.player.pos.copy(target);
 
   try {
-    skySystem.update(dt);
+    skySystem.update(dt, dt);
     terrainSystem.update(dt);
     floraSystem.update(dt);
     structuresSystem.update(dt);
@@ -176,7 +178,7 @@ async function boot() {
     G.events.emit('resize', { w: window.innerWidth, h: window.innerHeight });
     status('编译首帧着色器…');
     await new Promise((r) => requestAnimationFrame(r));
-    skySystem.update(0.016);
+    skySystem.update(0.016, 0.016);
     terrainSystem.update(0.016);
     floraSystem.update(0.016);
     structuresSystem.update(0.016);

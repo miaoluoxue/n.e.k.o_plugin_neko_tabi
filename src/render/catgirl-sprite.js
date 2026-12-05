@@ -25,7 +25,7 @@ export async function createCatgirlSprite({ scene, maxAnisotropy = 4 }) {
     metalness: 0,
     emissive: 0xffffff,
     emissiveMap: texture,
-    emissiveIntensity: 0.2,
+    emissiveIntensity: 0.14,
   });
   const geometry = new THREE.PlaneGeometry(width, height);
   geometry.translate(0, height / 2, 0);

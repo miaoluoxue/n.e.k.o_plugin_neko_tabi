@@ -155,6 +155,12 @@
 
 ## 26. 参考植被会吃掉自己的小镇
 
-- 现象：`?world=ref` 下小屋旁边干净，但灯镇杂货店、钟楼和传送阵被参考项目的大树、蕨类和蘑菇穿模。
+- 现象：参考世界下小屋旁边干净，但灯镇杂货店、钟楼和传送阵被参考项目的大树、蕨类和蘑菇穿模。
 - 原因：参考地图的城镇在 `(2220, 48)` 与 `(-2160, -520)`，Nekotabi 的灯镇在 `(205, -125)`；参考植被不知道这个后加的小镇。
 - 处理：初始化 `floraSystem` 之前，在 `reference-world.js` 包一层 `refWorld.isReserved`，把家、灯镇半径、商店、传送节点和 `landmarks.json` 的地标都加进保留区；参考 scatter 会跳过这些圆。保留区只清树石，不删 GPU 草。
+
+## 27. skySystem.update 必须传两个时间参数
+
+- 现象：参考世界能初始化，场景里有地形、植被和建筑，但画面接近全黑，HUD 正常；`G.sky.info` 里的 `exposure` / `shaftK` 变成 `null`（NaN）。
+- 原因：参考天空的签名是 `update(dt, rdt)`，`st.time`、`st.rain`、曝光和太阳光柱都用第二个参数 `rdt`。只传 `dt` 时 `rdt` 是 `undefined`，`st.time += undefined` 变成 NaN，后续 damp 一直保持 NaN，后期色调映射输出黑屏。
+- 处理：无论验证页还是游戏适配层，都调用 `skySystem.update(dt, dt)`（游戏里两个时间相同）；暖机首帧也要传两个参数。参考主循环按 `pausable` 决定第一个参数，天空是 `pausable:false`，所以第一个也是 rdt。

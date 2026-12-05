@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { BroomFX } from './broom-fx.js';
 import { BroomAirTrail } from './broom-air-trail.js';
+import { prepareCabinShell } from './cabin-shell.js';
 
 const MODEL_IDS = {
   house: 'bld_house_fantasy',
@@ -249,6 +250,7 @@ export const world3dSystem = {
     this.scene.add(this.nodeGroup);
 
     await this.loadModels(G);
+    await this.loadCabinHome(G);
     await this.loadCatgirlSprite(G);
     this.placeHome(G);
     this.placeMarket(G);
@@ -361,8 +363,8 @@ export const world3dSystem = {
 
   referenceReserved(G) {
     const sites = [];
-    const home = G.world?.data?.home;
-    if (home) sites.push({ x: home.x, z: home.z, r: 38 });
+    const home = G.homestead?.site || G.world?.data?.home;
+    if (home) sites.push({ x: home.x, z: home.z, r: 26 });
     const town = (G.world?.data?.regions || []).find((r) => r.kind === 'town');
     if (town) sites.push({ x: town.x, z: town.z, r: 82 });
     for (const shop of G.city?.shops || []) sites.push({ x: shop.x, z: shop.z, r: 16 });
@@ -578,26 +580,106 @@ export const world3dSystem = {
     return obj;
   },
 
+  async loadCabinHome(G) {
+    this.cabinShell = null;
+    try {
+      const gltf = await this.loader.loadAsync('assets/models/structures/cabin_shell.glb');
+      this.cabinShell = prepareCabinShell(gltf.scene);
+    } catch (err) {
+      G.reportError?.('world3d:cabin', err);
+    }
+  },
+
+  homeGround(G, site, hw, hd) {
+    let hi = -Infinity;
+    let lo = Infinity;
+    for (const [dx, dz] of [[0, 0], [-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd], [0, hd], [0, -hd], [hw, 0], [-hw, 0]]) {
+      const h = G.world.heightAt(site.x + dx, site.z + dz);
+      hi = Math.max(hi, h);
+      lo = Math.min(lo, h);
+    }
+    return { hi, lo };
+  },
+
+  addHomeFoundation(gap, hw, hd) {
+    if (gap < 0.12) return;
+    const h = gap + 0.4;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x9a8f7d, roughness: 0.95, metalness: 0 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.5, h, hd * 2 + 0.5), mat);
+    base.position.y = -h / 2 + 0.08;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    this.homeGroup.add(base);
+  },
+
+  clearGroundAt(G, x, z, r, key) {
+    const flora = this.ref?.G?.flora;
+    if (!flora) return;
+    this.clearedSites ||= new Map();
+    if (key && this.clearedSites.has(key)) return;
+    flora.grass?.clear?.(x, z, r, 1e9);
+    flora.removeInRadius?.(x, z, r, { regrow: 1e9 });
+    if (key) this.clearedSites.set(key, { x, z, r });
+  },
+
+  clearMarketGround(G) {
+    if (!this.ref || this.marketCleared) return;
+    this.marketCleared = true;
+    for (const shop of G.city?.shops || []) this.clearGroundAt(G, shop.x, shop.z, 5, `shop:${shop.id}`);
+  },
+
+  clearHomeGround(G) {
+    const s = G.homestead?.site;
+    if (!s || !this.ref) return;
+    const key = `${s.x.toFixed(1)},${s.z.toFixed(1)}`;
+    if (key === this.homeClearKey) return;
+    const flora = this.ref.G?.flora;
+    const prev = this.homeClear;
+    if (prev) {
+      flora?.grass?.restore?.(prev.x, prev.z, prev.r, 1.5);
+      flora?.regrowIn?.(prev.x, prev.z, prev.r, 1.5);
+    }
+    const cabin = this.cabinShell?.size;
+    const r = (cabin ? Math.max(cabin.x, cabin.z) / 2 : 5.5) + 5.3;
+    this.clearGroundAt(G, s.x, s.z, r, null);
+    this.homeClear = { x: s.x, z: s.z, r };
+    this.homeClearKey = key;
+  },
+
   placeHome(G) {
     const h = G.world.data.home;
     const y = G.world.heightAt(h.x, h.z);
     const site = G.homestead?.site || h;
-    this.homeGroup.position.set(site.x, y, site.z);
-    const houseScale = (this.models.house?.scale || 1.9) * 1.05;
-    this.addClone(this.homeGroup, 'house', 0, 0, 0, houseScale, Math.PI);
+    const size = this.cabinShell?.size || { x: 7.2, z: 5.6 };
+    const hw = Math.min(7.5, size.x / 2);
+    const hd = Math.min(7.0, size.z / 2);
+    const ground = this.homeGround(G, site, hw, hd);
+    this.homeBaseOffset = ground.hi - y;
+    this.homeGroup.position.set(site.x, ground.hi, site.z);
+    this.addHomeFoundation(ground.hi - ground.lo, hw, hd);
+    if (this.cabinShell) {
+      const cabin = this.cabinShell.model.clone(true);
+      cabin.rotation.y = 0;
+      this.homeGroup.add(cabin);
+    } else {
+      const houseScale = (this.models.house?.scale || 1.9) * 1.05;
+      this.addClone(this.homeGroup, 'house', 0, 0, 0, houseScale, Math.PI);
+    }
+    const ring = Math.max(hw, hd) + 7;
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
-      const fx = Math.cos(a) * 13;
-      const fz = Math.sin(a) * 13;
-      const fy = G.world.heightAt(site.x + fx, site.z + fz) - y;
+      const fx = Math.cos(a) * ring;
+      const fz = Math.sin(a) * ring;
+      const fy = G.world.heightAt(site.x + fx, site.z + fz) - ground.hi;
       const fence = this.addClone(this.homeGroup, 'fence', fx, fy, fz, this.models.fence?.scale || 1, -a + Math.PI / 2);
-      if (fence && i === 0) fence.visible = false;
+      if (fence && i === 2) fence.visible = false;
     }
-    this.addClone(this.homeGroup, 'bench', 5, G.world.heightAt(site.x + 5, site.z + 6) - y, 6, 0.6, 0.5);
-    this.addClone(this.homeGroup, 'lantern', -6, G.world.heightAt(site.x - 6, site.z + 6) - y, 6, 0.75, 0);
-    this.addClone(this.homeGroup, 'barrel', 8, G.world.heightAt(site.x + 8, site.z - 2) - y, -2, 0.7, 0.3);
-    this.addClone(this.homeGroup, 'crate', 7, G.world.heightAt(site.x + 7, site.z - 4) - y, -4, 1, 0.8);
-    this.addClone(this.homeGroup, 'barrel', 9, G.world.heightAt(site.x + 9, site.z - 4) - y, -4, 0.6, 1.2);
+    const front = hd + 0.8;
+    this.addClone(this.homeGroup, 'bench', hw - 1.2, G.world.heightAt(site.x + hw - 1.2, site.z + front) - ground.hi, front, 0.6, 0.5);
+    this.addClone(this.homeGroup, 'lantern', -(hw - 1.2), G.world.heightAt(site.x - hw + 1.2, site.z + front) - ground.hi, front, 0.75, 0);
+    this.addClone(this.homeGroup, 'barrel', hw + 1.8, G.world.heightAt(site.x + hw + 1.8, site.z - 2) - ground.hi, -2, 0.7, 0.3);
+    this.addClone(this.homeGroup, 'crate', hw + 1.2, G.world.heightAt(site.x + hw + 1.2, site.z - 4) - ground.hi, -4, 1, 0.8);
+    this.addClone(this.homeGroup, 'barrel', hw + 2.3, G.world.heightAt(site.x + hw + 2.3, site.z - 4) - ground.hi, -4, 0.6, 1.2);
     this.homeGroup.visible = !G.homestead?.packed;
   },
 
@@ -956,9 +1038,11 @@ export const world3dSystem = {
   updateHome(G) {
     if (!G.homestead) return;
     this.homeGroup.visible = !G.homestead.packed;
+    this.clearHomeGround(G);
+    this.clearMarketGround(G);
     if (!G.homestead.packed) {
       const s = G.homestead.site;
-      const y = G.world.heightAt(s.x, s.z);
+      const y = G.world.heightAt(s.x, s.z) + (this.homeBaseOffset || 0);
       this.homeGroup.position.set(s.x, y, s.z);
       const gate = this.rings?.find((r) => r.node?.id === 'home_gate');
       if (gate) {

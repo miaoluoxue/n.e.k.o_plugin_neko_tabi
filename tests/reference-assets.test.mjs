@@ -47,6 +47,15 @@ test('reference world sculpts and surface textures are vendored', () => {
   }
 });
 
+test('catgirl cabin shell is vendored and registered', () => {
+  const manifest = JSON.parse(readFileSync(path.join(root, 'assets/manifest.json'), 'utf8'));
+  const entry = manifest.cabin_shell;
+  assert.ok(entry, 'cabin_shell manifest entry');
+  const file = path.join(root, 'assets', entry.file);
+  assert.ok(existsSync(file), file);
+  assert.equal(readFileSync(file).subarray(0, 4).toString('utf8'), 'glTF');
+});
+
 test('reference post-processing addons are vendored', () => {
   for (const rel of [
     'vendor/three/addons/postprocessing/EffectComposer.js',

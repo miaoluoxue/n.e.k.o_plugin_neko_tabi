@@ -177,6 +177,23 @@
     "clips": [],
     "notes": "tall grass tuft. Staged in metres, y-up, base on y=0 (trees/willows: trunk at x/z origin; others bbox-centred). Colour class materials carry COLOR_0 grey shading ramp: set material.color to re-colour."
   },
+  "cabin_shell": {
+    "file": "models/structures/cabin_shell.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "miaoluoxue",
+    "source": "Exported from the owner's catgirl cabin project",
+    "scale": 1,
+    "size": [
+      7.2,
+      5.1,
+      5.6
+    ],
+    "tris": 0,
+    "materials": [],
+    "clips": [],
+    "notes": "two-storey cabin shell; 600+ modelled parts merged by material on load, base centred on y=0, door faces +Z"
+  },
   "bld_house_fantasy": {
     "type": "model",
     "file": "models/structures/bld_house_fantasy.glb",

@@ -89,6 +89,10 @@ button.primary { background: linear-gradient(135deg, var(--blue), var(--deep)); 
 .panel { pointer-events: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; backdrop-filter: blur(10px); align-self: start; }
 .cat { grid-column: 1; }
 .owner { grid-column: 3; }
+.map { grid-column: 3; padding: 8px 8px 6px; width: max-content; justify-self: end; }
+.map[hidden] { display: none; }
+.map-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; letter-spacing: .16em; margin-bottom: 6px; }
+#map-canvas { display: block; width: 168px; height: 168px; border-radius: 10px; }
 .row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .row span { color: var(--muted); }
 .actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-self: end; justify-self: center; margin-bottom: 54px; }

@@ -12,6 +12,7 @@ import { locationOf } from '../src/world/locations.js';
 import { citySystem as city } from '../src/city/city.js';
 import { citySystem as shop } from '../src/city/city.js';
 import { bagRows } from '../src/ui/ui.js';
+import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
 
 const DAY = 86400;
@@ -379,6 +380,47 @@ test('bag lists owned items in food-then-gift order with effects', () => {
   assert.equal(rows[0].effect, 'need.hunger+20');
   assert.equal(rows[1].effect, 'need.mood+10');
   assert.deepEqual(bagRows({ t, economy: { inventory: {} }, city }), []);
+});
+
+test('minimap centres on the player and keeps nearby marks in view', () => {
+  const size = 168;
+  const center = { x: 300, z: 292 };
+  const mid = project(300, 292, center, size);
+  assert.equal(Math.round(mid.x), size / 2);
+  assert.equal(Math.round(mid.y), size / 2);
+  const ahead = project(300, 292 + 100, center, size);
+  assert.ok(ahead.y > mid.y, 'larger z must draw lower on the map');
+  const side = project(300 + 280, 292, center, size);
+  assert.ok(Math.abs(side.x - size) < 1, 'half a span reaches the right edge');
+  assert.equal(inWindow(300, 292, center), true);
+  assert.equal(inWindow(300, 292 + 400, center), false);
+  const G = {
+    mode: 'avatar',
+    player: { pos: { x: 205, z: -125 } },
+    world: { data: { home: { x: 300, z: 292 }, regions: [
+      { id: 'town', name: '灯镇', x: 205, z: -125, r: 80, kind: 'town' },
+      { id: 'east_shore', name: '东岸', x: 1900, z: 60, r: 520, kind: 'grass' },
+    ] } },
+    teleport: { nodes: [{ id: 'town_gate', x: 205, z: -110, unlocked: true }] },
+    city: { shops: [{ id: 'general', x: 196, z: -104 }], isOpen: () => true },
+  };
+  assert.deepEqual(mapCenter(G), { x: 205, z: -125 });
+  assert.deepEqual(nearbyRegions(G, { x: 205, z: -125 }).map((r) => r.id), ['town']);
+  assert.deepEqual(nearbyMarks(G, { x: 205, z: -125 }).map((m) => m.kind), ['gate', 'shop']);
+  assert.deepEqual(mapCenter({ mode: 'observation', catgirl: { position: () => ({ x: 10, z: 20 }) } }), { x: 10, z: 20 });
+});
+
+test('the minimap arrow points where the player looks', () => {
+  const size = 168;
+  const mid = size / 2;
+  const down = arrowPoints(0, size);
+  assert.ok(down.tip.y > mid + 5, 'yaw 0 looks toward +z, which is down on the map');
+  assert.ok(Math.abs(down.tip.x - mid) < 1e-9);
+  const right = arrowPoints(Math.PI / 2, size);
+  assert.ok(right.tip.x > mid + 5, 'yaw +90° looks toward +x, which is right on the map');
+  const up = arrowPoints(Math.PI, size);
+  assert.ok(up.tip.y < mid - 5, 'yaw 180° looks toward -z, which is up on the map');
+  assert.ok(down.left.x < mid - 3 && down.right.x > mid + 3, 'the arrow keeps a left and a right wing');
 });
 
 test('save migration deep-merges nested sections and keeps world flags', () => {

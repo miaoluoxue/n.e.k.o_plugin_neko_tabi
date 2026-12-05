@@ -951,6 +951,7 @@ export class BroomFX {
     this.time += dt;
     this.world = G.world || null;
     this.vortex.world = this.world;
+    this.refAssist = !!G.world3d?.ref;
     this.updateLook(G);
 
     const cam = G.world3d?.camera;
@@ -1090,7 +1091,8 @@ export class BroomFX {
       const wakeK = this.vortex.strength || 13 * speedK;
       const coreH = Math.max(agl - 0.15, 0.3);
       const reach = 1.2 * (0.4 + 0.42 * Math.sqrt(Math.max(wakeK, 0)) + 0.2 * coreH);
-      let n = this._count(0, 900 * reach * (k / Math.sqrt(speedK)) * pulse, dt);
+      const landScale = this.refAssist ? 0.55 : 1;
+      let n = this._count(0, 900 * reach * (k / Math.sqrt(speedK)) * pulse * landScale, dt);
       if ((this._tuftT -= dt) <= 0 || !this._tuft) {
         this._tuftT = rand(0.05, 0.22);
         this._tuft = pick(reach * 0.7, 4.5, 1.2);
@@ -1187,7 +1189,7 @@ export class BroomFX {
     const vw = this.vortex;
     if (vw.count > 4) {
       const span = Math.min(vw.count - 1, 110);
-      const m = this._count(13, 2.0 * span, dt);
+      const m = this._count(13, 2.0 * span * (this.refAssist ? 0.5 : 1), dt);
       const c = this._c || (this._c = new THREE.Vector3());
       for (let j = 0; j < m; j++) {
         const r = 2 + ((Math.random() * (span - 2)) | 0);

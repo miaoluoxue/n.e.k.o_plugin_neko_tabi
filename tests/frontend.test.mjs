@@ -15,6 +15,7 @@ import { bagRows } from '../src/ui/ui.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
 import { SETTINGS_DEFAULTS, settingsOf } from '../src/core/settings.js';
+import { BroomAirTrail } from '../src/render/broom-air-trail.js';
 
 const DAY = 86400;
 const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/seasons.json', import.meta.url)), 'utf8'));
@@ -632,4 +633,23 @@ test('save lastSeen follows the clock instead of a hidden-tab heartbeat', () => 
     time: { lastReal: stamp, snapshot: () => ({}) },
   };
   assert.equal(captureState(G).lastSeen, stamp);
+});
+
+test('broom air trail records meadow wake sections and samples them', () => {
+  const trail = new BroomAirTrail();
+  const world = { heightAt: () => 0, isReserved: () => false };
+  const broom = { yawRate: 0.3, bank: 0.1 };
+  for (let i = 0; i < 12; i++) {
+    trail.record({ x: 0, y: 1.4, z: i * 2 }, { x: 0, z: 10 }, broom, 0, false, i * 0.2, world);
+  }
+  assert.ok(trail.count > 4);
+  const section = trail.sections[(trail.next + trail.sections.length - 1) % trail.sections.length];
+  assert.equal(section.drive > 0, true);
+  assert.equal(section.dx, 0);
+  assert.equal(section.dz, 1);
+  const out = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } };
+  trail.sample({ x: 0, y: 1.0, z: 20 }, 2.2, out);
+  assert.ok(Math.hypot(out.x, out.y, out.z) > 0);
+  trail.record({ x: 0, y: 1.4, z: 21 }, { x: 0, z: 10 }, broom, 0, false, 0.1, world);
+  assert.equal(trail.count, 1);
 });

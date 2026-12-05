@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { BroomFX } from './broom-fx.js';
+import { BroomAirTrail } from './broom-air-trail.js';
 
 const MODEL_IDS = {
   house: 'bld_house_fantasy',
@@ -222,6 +223,7 @@ export const world3dSystem = {
     }
     this.buildAvatars();
     this.broomFx = new BroomFX(this.scene);
+    this.airTrail = new BroomAirTrail();
     this.broomHolder = new THREE.Object3D();
     this.broomHolder.visible = false;
     this.scene.add(this.broomHolder);
@@ -1007,13 +1009,24 @@ export const world3dSystem = {
     this.broomHolder.visible = flying;
     this.broomHolder.updateMatrixWorld(true);
 
+    const ground = G.world.heightAt(p.x, p.z);
+    const water = G.world.isWater?.(p.x, p.z) ?? ground < 0.35;
+    const surfaceY = water ? 0 : ground;
+    broom.airTrail = this.airTrail;
+    if (flying) {
+      const t = this.ref?.G?.time?.t ?? this.elapsed;
+      this.airTrail.record(p, vel, broom, surfaceY, water, t, G.world);
+    } else {
+      this.airTrail.clear();
+    }
+
     const refPlayer = this.ref?.G?.player;
     if (refPlayer) {
       refPlayer.onBroom = flying;
       refPlayer.speed = speed;
       refPlayer.vel = vel;
       refPlayer.broom = broom;
-      refPlayer.state = G.player.state;
+      refPlayer.state = flying ? 'broom' : 'ground';
     }
   },
 

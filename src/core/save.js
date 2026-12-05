@@ -1,4 +1,6 @@
 // Versioned save data and localStorage persistence.
+import { SETTINGS_DEFAULTS } from './settings.js';
+
 const SAVE_KEY = 'nekotabi.save.v2';
 const BACKUP_PREFIX = 'nekotabi.save.corrupt.';
 const VERSION = 2;
@@ -22,7 +24,7 @@ export function defaultSave() {
     economy: { coins: 30, inventory: {} },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
-    settings: { timeScale: 1 },
+    settings: { ...SETTINGS_DEFAULTS },
   };
 }
 

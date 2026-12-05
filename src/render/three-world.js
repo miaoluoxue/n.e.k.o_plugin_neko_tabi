@@ -239,6 +239,7 @@ export const world3dSystem = {
     G.world3d = this;
     try {
       await this.setup(G);
+      this.applySettings(G);
       this.ready = true;
     } catch (err) {
       G.reportError('world3d', err);
@@ -345,6 +346,44 @@ export const world3dSystem = {
     this.sun.shadow.bias = -0.0004;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
+  },
+
+  applySettings(G) {
+    if (!this.renderer || !this.camera) return;
+    const s = G.state?.settings || {};
+    const quality = s.quality === 'low' ? 'low' : s.quality === 'med' ? 'med' : 'high';
+    const preset = quality === 'low'
+      ? { pixelRatio: 0.8, shadowSize: 1024, bloom: false, viewDist: 1100 }
+      : quality === 'med'
+        ? { pixelRatio: 1, shadowSize: 2048, bloom: true, viewDist: 1600 }
+        : { pixelRatio: 1.25, shadowSize: 2048, bloom: true, viewDist: 2400 };
+    const explicit = s.pixelRatio && s.pixelRatio !== 'auto' ? Number(s.pixelRatio) : 0;
+    const ratio = explicit > 0
+      ? Math.min(2, Math.max(0.5, explicit))
+      : Math.min(Math.max(window.devicePixelRatio || 1, 1), preset.pixelRatio);
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    const shadows = s.shadows !== false;
+    this.renderer.shadowMap.enabled = shadows;
+    if (this.sun) {
+      this.sun.castShadow = shadows;
+      this.sun.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
+      if (this.sun.shadow.map) {
+        this.sun.shadow.map.dispose();
+        this.sun.shadow.map = null;
+      }
+    }
+    this.camera.fov = Math.min(90, Math.max(30, Number(s.fov) || 55));
+    this.camera.updateProjectionMatrix();
+    if (this.ref?.G?.quality) {
+      Object.assign(this.ref.G.quality, {
+        name: quality,
+        pixelRatio: ratio,
+        shadowSize: preset.shadowSize,
+        bloom: s.bloom !== false && preset.bloom,
+        viewDist: preset.viewDist,
+      });
+    }
   },
 
   async setupReferenceWorld(G) {
@@ -837,7 +876,7 @@ export const world3dSystem = {
     if (!this.ready) return;
     if (G.titleOpen) { this.updateSky(G); return; }
     this.elapsed += dt;
-    if (!G.shopOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
+    if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
     if (G.mode === 'avatar') G.player.moveYaw = this.yaw;
 
     this.updateCamera(G, dt);
@@ -1093,7 +1132,7 @@ export const world3dSystem = {
   },
 
   updateInteraction(G) {
-    if (G.mode !== 'avatar' || G.shopOpen) { this.prompt = null; this._promptKey = null; return; }
+    if (G.mode !== 'avatar' || G.shopOpen || G.bagOpen || G.settingsOpen) { this.prompt = null; this._promptKey = null; return; }
     const p = G.player?.pos;
     if (!p) return;
     let best = null;

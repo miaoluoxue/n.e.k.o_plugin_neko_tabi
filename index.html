@@ -54,6 +54,7 @@
         <button id="mode-avatar" data-i18n="mode.avatar"></button>
       </div>
       <div class="clock" id="clock">--:--</div>
+      <div class="fps" id="fps" hidden>60</div>
       <div class="coins" id="coins">0 ✦</div>
     </header>
 
@@ -136,6 +137,20 @@
       <div class="shop-purse"><span data-i18n="shop.purse">星屑</span><b id="bag-coins">0</b></div>
       <ul class="shop-list" id="bag-list"></ul>
       <p class="shop-hint" data-i18n="bag.hint">按 I 或 Esc 关闭</p>
+    </div>
+  </div>
+
+  <div id="settings" hidden>
+    <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <header class="shop-head">
+        <div>
+          <div class="shop-kicker" data-i18n="settings.kicker">旅途 · 设置</div>
+          <h2 id="settings-title" data-i18n="settings.title">设置</h2>
+        </div>
+        <button id="settings-close" class="shop-close" data-i18n="shop.close">关闭</button>
+      </header>
+      <div id="settings-body"></div>
+      <p class="shop-hint" data-i18n="settings.hint">修改会立即生效并自动保存；按 Esc 关闭。</p>
     </div>
   </div>
 

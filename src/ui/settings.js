@@ -1,0 +1,153 @@
+// Esc settings panel: display, picture and game options.
+import { SETTINGS_DEFAULTS, settingsOf } from '../core/settings.js';
+
+const QUALITY = {
+  low: { pixelRatio: 0.8, shadowSize: 1024, bloom: false, viewDist: 1100 },
+  med: { pixelRatio: 1, shadowSize: 2048, bloom: true, viewDist: 1600 },
+  high: { pixelRatio: 1.25, shadowSize: 2048, bloom: true, viewDist: 2400 },
+};
+
+export function applySettings(G) {
+  const s = settingsOf(G);
+  const hud = document.getElementById('hud');
+  if (hud) {
+    hud.style.setProperty('--hud-opacity', String(s.hudOpacity));
+    if (!s.autoFade) hud.classList.remove('rest');
+  }
+  for (const [selector, key] of [['.cat', 'showCatPanel'], ['.owner', 'showOwnerPanel'], ['.log', 'showLog']]) {
+    const node = document.querySelector(selector);
+    if (node) node.hidden = !s[key];
+  }
+  const map = document.getElementById('map');
+  if (map) map.hidden = !s.showMinimap;
+  const hint = document.getElementById('hint');
+  if (hint) hint.style.display = s.showHints ? '' : 'none';
+  const fps = document.getElementById('fps');
+  if (fps) fps.hidden = !s.showFps;
+  if (G.time) G.time.scale = Number(s.timeScale) || 1;
+  G.world3d?.applySettings?.(G);
+  G.events?.emit?.('settings:applied', s);
+}
+
+export function qualityPreset(name) {
+  return QUALITY[name] || QUALITY.high;
+}
+
+export function renderSettings(G, root, onChange) {
+  const s = settingsOf(G);
+  root.textContent = '';
+
+  const change = (key, value) => {
+    s[key] = value;
+    G.state.settings = s;
+    applySettings(G);
+    onChange?.();
+  };
+
+  const section = (titleKey) => {
+    const box = document.createElement('section');
+    box.className = 'settings-sec';
+    const head = document.createElement('h3');
+    head.textContent = G.t(titleKey);
+    box.append(head);
+    root.append(box);
+    return box;
+  };
+
+  const row = (parent, labelKey, control) => {
+    const line = document.createElement('label');
+    line.className = 'settings-row';
+    const text = document.createElement('span');
+    text.textContent = G.t(labelKey);
+    line.append(text, control);
+    parent.append(line);
+    return line;
+  };
+
+  const checkbox = (key) => {
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = !!s[key];
+    input.addEventListener('change', () => change(key, input.checked));
+    return input;
+  };
+
+  const select = (key, options) => {
+    const el = document.createElement('select');
+    for (const opt of options) {
+      const node = document.createElement('option');
+      node.value = String(opt.value);
+      node.textContent = G.t(opt.label);
+      if (String(s[key]) === String(opt.value)) node.selected = true;
+      el.append(node);
+    }
+    el.addEventListener('change', () => change(key, el.value));
+    return el;
+  };
+
+  const range = (key, min, max, step, format) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'settings-range';
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = String(min);
+    input.max = String(max);
+    input.step = String(step);
+    input.value = String(s[key]);
+    const value = document.createElement('b');
+    value.textContent = format(Number(s[key]));
+    input.addEventListener('input', () => {
+      const v = Number(input.value);
+      value.textContent = format(v);
+      change(key, v);
+    });
+    wrap.append(input, value);
+    return wrap;
+  };
+
+  const display = section('settings.display');
+  row(display, 'settings.hudOpacity', range('hudOpacity', 0.4, 1, 0.05, (v) => `${Math.round(v * 100)}%`));
+  row(display, 'settings.autoFade', checkbox('autoFade'));
+  row(display, 'settings.minimap', checkbox('showMinimap'));
+  row(display, 'settings.hints', checkbox('showHints'));
+  row(display, 'settings.log', checkbox('showLog'));
+  row(display, 'settings.catPanel', checkbox('showCatPanel'));
+  row(display, 'settings.ownerPanel', checkbox('showOwnerPanel'));
+
+  const picture = section('settings.picture');
+  row(picture, 'settings.quality', select('quality', [
+    { value: 'low', label: 'settings.quality.low' },
+    { value: 'med', label: 'settings.quality.med' },
+    { value: 'high', label: 'settings.quality.high' },
+  ]));
+  row(picture, 'settings.shadows', checkbox('shadows'));
+  row(picture, 'settings.pixelRatio', select('pixelRatio', [
+    { value: 'auto', label: 'settings.pixelRatio.auto' },
+    { value: '1', label: 'settings.pixelRatio.1' },
+    { value: '1.25', label: 'settings.pixelRatio.1.25' },
+    { value: '1.5', label: 'settings.pixelRatio.1.5' },
+  ]));
+  row(picture, 'settings.bloom', checkbox('bloom'));
+  row(picture, 'settings.fov', range('fov', 45, 75, 1, (v) => `${Math.round(v)}°`));
+
+  const game = section('settings.game');
+  row(game, 'settings.timeScale', select('timeScale', [
+    { value: '0.5', label: 'settings.timeScale.half' },
+    { value: '1', label: 'settings.timeScale.one' },
+    { value: '2', label: 'settings.timeScale.two' },
+    { value: '4', label: 'settings.timeScale.four' },
+  ]));
+  row(game, 'settings.fps', checkbox('showFps'));
+
+  const reset = document.createElement('button');
+  reset.className = 'settings-reset';
+  reset.textContent = G.t('settings.reset');
+  reset.addEventListener('click', () => {
+    Object.assign(s, SETTINGS_DEFAULTS);
+    G.state.settings = s;
+    applySettings(G);
+    onChange?.();
+    renderSettings(G, root, onChange);
+  });
+  root.append(reset);
+}

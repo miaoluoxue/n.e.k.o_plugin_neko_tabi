@@ -72,6 +72,11 @@ export const timeSystem = {
 
   update(G) {
     const real = Date.now();
+    if (G.settingsOpen) {
+      this.lastReal = real;
+      this.sync(G);
+      return;
+    }
     if (!Number.isFinite(this.lastReal) || this.lastReal <= 0) {
       this.lastReal = real;
       this.sync(G);

@@ -14,6 +14,7 @@ import { citySystem as shop } from '../src/city/city.js';
 import { bagRows } from '../src/ui/ui.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
+import { SETTINGS_DEFAULTS, settingsOf } from '../src/core/settings.js';
 
 const DAY = 86400;
 const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/seasons.json', import.meta.url)), 'utf8'));
@@ -490,6 +491,19 @@ test('offline catch-up updates weather silently', () => {
   assert.deepEqual(lines, []);
   assert.equal(time._weather, 'rain');
   time.muted = false;
+});
+
+test('settings defaults merge with saved display and picture options', () => {
+  const G = { state: { settings: { quality: 'low', autoFade: true } } };
+  const settings = settingsOf(G);
+  assert.equal(settings.quality, 'low');
+  assert.equal(settings.autoFade, true);
+  assert.equal(settings.hudOpacity, SETTINGS_DEFAULTS.hudOpacity);
+  assert.equal(settings.fov, SETTINGS_DEFAULTS.fov);
+  const migrated = migrate({ settings: { quality: 'med', shadows: false } });
+  assert.equal(migrated.settings.quality, 'med');
+  assert.equal(migrated.settings.shadows, false);
+  assert.equal(migrated.settings.timeScale, 1);
 });
 
 test('save migration deep-merges nested sections and keeps world flags', () => {

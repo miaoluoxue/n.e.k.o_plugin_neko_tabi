@@ -1,6 +1,7 @@
 // HUD, action buttons and journal log.
 import { reportHostEvent } from '../plugin/host-events.js';
 import { MAP_SPAN, mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from './minimap.js';
+import { renderSettings } from './settings.js';
 
 const REGION_FILL = {
   water: 'rgba(120, 180, 214, .55)',
@@ -14,6 +15,10 @@ const REGION_FILL = {
 
 const KIND_ORDER = { food: 0, gift: 1 };
 const NEED_LABEL = { hunger: 'need.hunger', energy: 'need.energy', mood: 'need.mood', hygiene: 'need.hygiene', social: 'need.social' };
+
+function saveSettings(G) {
+  G.saveNow?.();
+}
 
 export function bagRows(G) {
   const inventory = G.economy?.inventory || {};
@@ -72,6 +77,10 @@ export const uiSystem = {
       ava: document.getElementById('mode-avatar'),
       idea: document.getElementById('idea'),
       ideaText: document.getElementById('idea-text'),
+      settings: document.getElementById('settings'),
+      settingsBody: document.getElementById('settings-body'),
+      settingsClose: document.getElementById('settings-close'),
+      fps: document.getElementById('fps'),
     };
     for (const el of document.querySelectorAll('[data-i18n]')) {
       el.textContent = G.t(el.dataset.i18n);
@@ -111,14 +120,26 @@ export const uiSystem = {
     this.el.shopClose?.addEventListener('click', () => this.closeShop());
     document.getElementById('bag-open')?.addEventListener('click', () => this.openBag());
     this.el.bagClose?.addEventListener('click', () => this.closeBag());
+    this.el.settingsClose?.addEventListener('click', () => this.closeSettings());
+    const wake = () => {
+      this.idle = 0;
+      document.getElementById('hud')?.classList.remove('rest');
+    };
+    window.addEventListener('pointermove', wake, { passive: true });
+    window.addEventListener('keydown', wake);
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' && G.shopOpen) this.closeShop();
-      if (e.code === 'Escape' && G.bagOpen) this.closeBag();
-      if (e.code === 'KeyI' && !G.shopOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.code === 'Escape' && !e.repeat) {
+        if (G.settingsOpen) { this.closeSettings(); return; }
+        if (G.shopOpen) { this.closeShop(); return; }
+        if (G.bagOpen) { this.closeBag(); return; }
+        if (!G.titleOpen) this.openSettings();
+        return;
+      }
+      if (e.code === 'KeyI' && !G.shopOpen && !G.settingsOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (G.bagOpen) this.closeBag();
         else this.openBag();
       }
-      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleMap();
+      if (e.code === 'KeyM' && !G.settingsOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleMap();
     });
   },
 
@@ -126,8 +147,31 @@ export const uiSystem = {
     const el = this.el.map;
     if (!el) return false;
     el.hidden = !el.hidden;
+    if (this.G.state?.settings) this.G.state.settings.showMinimap = !el.hidden;
+    saveSettings(this.G);
     if (!el.hidden) this.renderMap();
     return !el.hidden;
+  },
+
+  openSettings() {
+    const G = this.G;
+    if (!this.el.settings || !this.el.settingsBody || G.settingsOpen || G.titleOpen) return false;
+    if (G.shopOpen) this.closeShop();
+    if (G.bagOpen) this.closeBag();
+    G.settingsOpen = true;
+    G.input?.clear?.();
+    this.el.settings.hidden = false;
+    document.getElementById('hud')?.classList.remove('rest');
+    renderSettings(G, this.el.settingsBody, () => saveSettings(G));
+    return true;
+  },
+
+  closeSettings() {
+    const G = this.G;
+    G.settingsOpen = false;
+    G.input?.clear?.();
+    if (this.el.settings) this.el.settings.hidden = true;
+    saveSettings(G);
   },
 
   openBag() {
@@ -288,6 +332,22 @@ export const uiSystem = {
   },
 
   update(G, dt) {
+    const settings = G.state?.settings || {};
+    this.idle = (this.idle || 0) + dt;
+    const hud = document.getElementById('hud');
+    if (settings.autoFade && !G.settingsOpen && !G.titleOpen && !G.shopOpen && !G.bagOpen) {
+      if (this.idle > 6) hud?.classList.add('rest');
+    } else {
+      hud?.classList.remove('rest');
+    }
+    this.fpsAcc = (this.fpsAcc || 0) + dt;
+    this.fpsFrames = (this.fpsFrames || 0) + 1;
+    if (this.fpsAcc >= 0.5) {
+      const fps = Math.round(this.fpsFrames / this.fpsAcc);
+      if (this.el?.fps) this.el.fps.textContent = String(fps);
+      this.fpsAcc = 0;
+      this.fpsFrames = 0;
+    }
     this.mapAcc = (this.mapAcc || 0) + dt;
     if (this.mapAcc >= 0.08) {
       this.mapAcc = 0;

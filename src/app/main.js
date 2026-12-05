@@ -11,6 +11,7 @@ import { draw } from '../render/placeholder.js';
 import { initTitle } from '../ui/title.js';
 import { applyOffline } from '../catgirl/offline.js';
 import { reportHostEvent } from '../plugin/host-events.js';
+import { applySettings } from '../ui/settings.js';
 
 let saveWarned = false;
 
@@ -31,6 +32,8 @@ async function boot() {
   document.title = G.t('title');
   G.input = createInput();
   await loadSystems(G);
+  G.saveNow = () => saveGame(G);
+  applySettings(G);
   G.host = createMockHost(G);
   G.modes = createModes(G);
   G.modes.set(G.state.mode || 'observation', true);

@@ -99,7 +99,9 @@ Nekotabi 还在生长。地图、猫娘生活、家园建造、城镇经济和�
 | 飞行加速 / 悬停 | 按住 <kbd>Shift</kbd> 加速，松开悬停 |
 | 交互 | <kbd>E</kbd> |
 | 摸摸猫娘 | <kbd>R</kbd> |
-| 行囊 | <kbd>I</kbd> |
+| 打开圆盘 | 鼠标右键 / <kbd>T</kbd> |
+| 圆盘切换 / 进出子级 | <kbd>←</kbd> <kbd>→</kbd>（<kbd>A</kbd> <kbd>D</kbd>）/ <kbd>↓</kbd> <kbd>↑</kbd>（<kbd>S</kbd> <kbd>W</kbd>）、滚轮 |
+| 行囊 | 圆盘「行囊」或 <kbd>I</kbd> |
 | 附近地图 | <kbd>M</kbd> |
 | 设置 / 暂停 | <kbd>Esc</kbd> |
 | 灵符 | 鼠标左键 |

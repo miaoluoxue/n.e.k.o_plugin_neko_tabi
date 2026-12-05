@@ -112,7 +112,7 @@ HostBridge {
 | `city` | 商店/摊位/NPC/房产锚点 |
 | `economy` | 货币、库存、买卖、特价 |
 | `save` | schema、迁移、离线摘要 |
-| `ui` | HUD、请求/邀请、建造、商店、手记 |
+| `ui` | HUD、圆盘、请求/邀请、建造、商店、手记、设置 |
 | `world3d` | Three.js 地形/水面/天空/房屋/植被/角色占位、相机、扫帚飞行、尾迹、传送实景 |
 
 ### 保留的 majo 系统
@@ -157,7 +157,7 @@ src/
   city/         商店、NPC、房产锚点
   economy/      货币、库存、买卖
   save/         schema、迁移、摘要
-  ui/           HUD、面板、请求、建造、商店、手记
+  ui/           HUD、圆盘、面板、请求、建造、商店、手记、设置
   plugin/       HostBridge、mock 后端、宿主适配
 backend/
   plugin.py     宿主 SDK 入口、entry、UI context、message

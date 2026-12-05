@@ -2,6 +2,13 @@
 import { locationOf } from '../world/locations.js';
 
 const NEED_KEYS = ['hunger', 'energy', 'mood', 'hygiene', 'social'];
+const HOME_OFFSETS = {
+  home_kitchen: { x: 5, z: 0 },
+  home_living: { x: 0, z: 6 },
+  home_bed: { x: -5, z: -2 },
+  home_bath: { x: 8, z: -6 },
+  yard: { x: 0, z: 14 },
+};
 
 export const catgirlSystem = {
   name: 'catgirl',
@@ -38,9 +45,19 @@ export const catgirlSystem = {
     }
     if (this.activity?.id) this.activity = this.activities.find((a) => a.id === this.activity.id) || null;
     this._stage = this.relationshipStage();
+    const site = G.state?.homestead?.site;
+    this.homeSite = Number.isFinite(site?.x) && Number.isFinite(site?.z)
+      ? { x: site.x, z: site.z }
+      : (this.homeSite || { x: 300, z: 292 });
     G.catgirl = this;
     G.events.on('time:jump', ({ seconds }) => this.catchUp(G, seconds));
     if (!this.activity || (G.time?.now ?? 0) >= this.activityUntil) this.choose(G);
+  },
+
+  moveHome(G, site) {
+    if (!Number.isFinite(site?.x) || !Number.isFinite(site?.z)) return;
+    this.homeSite = { x: site.x, z: site.z };
+    G.events.emit('catgirl:homeMoved', { x: site.x, z: site.z });
   },
 
   clamp(v) {
@@ -240,6 +257,9 @@ export const catgirlSystem = {
   },
 
   position() {
+    const home = this.homeSite || { x: 300, z: 292 };
+    const offset = HOME_OFFSETS[this.location];
+    if (offset) return { x: home.x + offset.x, z: home.z + offset.z };
     return locationOf(this.location);
   },
 

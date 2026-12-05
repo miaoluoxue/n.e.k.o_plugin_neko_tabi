@@ -35,16 +35,19 @@ export function createMockHost(G) {
           reportHostEvent('homestead_pack', '主人打包了小屋');
           return { ok: true };
         case 'homestead.unpack': {
-          const home = G.world?.data?.home || { x: 300, z: 292 };
-          G.homestead?.unpack(G, home.x, home.z);
-          G.log(G.t('log.unpack'));
-          const flags = G.world?.flags || (G.world ? (G.world.flags = {}) : {});
-          if (flags.first_home) reportHostEvent('homestead_unpack', '主人重新展开了小屋');
-          else {
-            flags.first_home = true;
-            reportHostEvent('first_home', '主人和猫娘第一次把小屋展开在湖边');
+          const p = G.mode === 'avatar' ? G.player?.pos : null;
+          const res = p
+            ? G.homestead?.unpack?.(G, p.x, p.z)
+            : G.homestead?.unpack?.(G);
+          if (res?.ok) {
+            const flags = G.world?.flags || (G.world ? (G.world.flags = {}) : {});
+            if (flags.first_home) reportHostEvent('homestead_unpack', '主人重新展开了小屋');
+            else {
+              flags.first_home = true;
+              reportHostEvent('first_home', '主人和猫娘第一次把小屋展开在新的地方');
+            }
           }
-          return { ok: true };
+          return res || { ok: false };
         }
         case 'teleport.unlock': {
           const ok = G.teleport?.unlock(G, action.id) ?? false;

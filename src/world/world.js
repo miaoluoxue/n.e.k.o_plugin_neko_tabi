@@ -33,6 +33,8 @@ export const worldSystem = {
     const saved = G.state?.world?.discovered;
     this.discovered = new Set(Array.isArray(saved) ? saved : []);
     this.flags = { ...(G.state?.world?.flags || {}) };
+    const site = G.state?.homestead?.site;
+    if (Number.isFinite(site?.x) && Number.isFinite(site?.z)) this.homeSite = { x: site.x, z: site.z };
     G.world = this;
   },
 
@@ -106,7 +108,7 @@ export const worldSystem = {
   },
 
   isHome(x, z) {
-    const h = this.data?.home;
+    const h = this.homeSite || this.data?.home;
     return !!h && Math.hypot(x - h.x, z - h.z) < 42;
   },
 

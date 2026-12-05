@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { timeSystem as time } from '../src/time/time.js';
 import { catgirlSystem as catgirl } from '../src/catgirl/catgirl.js';
 import { economySystem as economy } from '../src/economy/economy.js';
+import { homesteadSystem as homestead } from '../src/homestead/homestead.js';
 import { teleportSystem as teleport } from '../src/teleport/teleport.js';
 import { locationOf } from '../src/world/locations.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
@@ -195,6 +196,63 @@ test('rain brings her back inside and favors window activities', () => {
   catgirl.activity = { id: 'garden', name: '浇花', location: 'yard', tags: ['outdoor'], needs: {} };
   assert.equal(catgirl.checkWeather(G), false);
   assert.ok(catgirl.activity);
+});
+
+test('unpacking the cabin moves catgirl home spots and the home gate', () => {
+  const G = fakeGame();
+  const gate = [];
+  G.world = { heightAt: () => 0, isWater: () => false, inBounds: () => true, regionAt: () => ({ name: '花甸' }) };
+  G.teleport = { moveHomeGate: (g, x, z) => gate.push([x, z]) };
+  G.catgirl = catgirl;
+  catgirl.location = 'home_living';
+  catgirl.homeSite = { x: 300, z: 292 };
+  homestead.site = { x: 300, z: 292, yaw: 0 };
+  homestead.packed = true;
+
+  assert.equal(homestead.unpack(G, 140, 300).ok, true);
+  assert.deepEqual(homestead.site, { x: 140, z: 300, yaw: 0 });
+  assert.deepEqual(catgirl.position(), { x: 140, z: 306 });
+  assert.deepEqual(gate, [[140, 300]]);
+
+  G.world.isWater = (x) => x < 150;
+  assert.equal(homestead.unpack(G, 120, 400).ok, false);
+  assert.deepEqual(homestead.site, { x: 140, z: 300, yaw: 0 });
+  assert.deepEqual(gate, [[140, 300]]);
+});
+
+test('the home gate follows the cabin across a save and reload', async () => {
+  const nodes = [
+    { id: 'home_gate', name: '家门', x: 312, z: 312 },
+    { id: 'town_gate', name: '灯镇', x: 205, z: -110 },
+  ];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(nodes)) });
+  try {
+    await teleport.init({ state: { homestead: { packed: false, site: { x: 140, z: 300, yaw: 0 } } } });
+    const gate = teleport.nodes.find((n) => n.id === 'home_gate');
+    assert.deepEqual([gate.x, gate.z], [152, 320]);
+    assert.deepEqual(
+      [teleport.nodes.find((n) => n.id === 'town_gate').x, teleport.nodes.find((n) => n.id === 'town_gate').z],
+      [205, -110],
+      'other nodes stay where the data puts them',
+    );
+
+    await teleport.init({ state: { homestead: { packed: true, site: { x: 140, z: 300, yaw: 0 } } } });
+    assert.deepEqual(
+      [teleport.nodes.find((n) => n.id === 'home_gate').x, teleport.nodes.find((n) => n.id === 'home_gate').z],
+      [312, 312],
+      'a packed cabin leaves the gate at its data position',
+    );
+
+    await teleport.init({ state: { homestead: { packed: false, site: { x: 300, z: 292, yaw: 0 } } } });
+    assert.deepEqual(
+      [teleport.nodes.find((n) => n.id === 'home_gate').x, teleport.nodes.find((n) => n.id === 'home_gate').z],
+      [312, 312],
+      'the starter site matches the data position',
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 test('save migration deep-merges nested sections and keeps world flags', () => {

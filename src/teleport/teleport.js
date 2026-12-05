@@ -1,4 +1,6 @@
 // Teleport nodes, unlock and fast travel.
+const HOME_GATE_OFFSET = { dx: 12, dz: 20 };
+
 export const teleportSystem = {
   name: 'teleport',
   nodes: [],
@@ -9,7 +11,26 @@ export const teleportSystem = {
     this.nodes = await res.json();
     const unlocked = new Set(G.state?.teleport?.unlocked || []);
     for (const n of this.nodes) n.unlocked = n.unlocked || unlocked.has(n.id);
+    this.restoreHomeGate(G);
     G.teleport = this;
+  },
+
+  moveHomeGate(G, x, z) {
+    const node = this.nodes.find((n) => n.id === 'home_gate');
+    if (!node) return;
+    node.x = x + HOME_GATE_OFFSET.dx;
+    node.z = z + HOME_GATE_OFFSET.dz;
+  },
+
+  // The gate lives beside the cabin, so a moved cabin has to move it again on load.
+  restoreHomeGate(G) {
+    const h = G.state?.homestead;
+    if (!h || h.packed) return false;
+    const site = h.site;
+    if (!Number.isFinite(site?.x) || !Number.isFinite(site?.z)) return false;
+    if (!this.nodes.some((n) => n.id === 'home_gate')) return false;
+    this.moveHomeGate(G, site.x, site.z);
+    return true;
   },
 
   unlock(G, id) {

@@ -19,8 +19,31 @@ export const homesteadSystem = {
   },
 
   unpack(G, x = this.site.x, z = this.site.z) {
+    if (!this.canPlace(G, x, z)) {
+      G.log(G.t('log.unpackBlocked'));
+      return { ok: false, reason: 'blocked' };
+    }
     this.site = { x, z, yaw: this.site.yaw || 0 };
     this.packed = false;
+    if (G.world) G.world.homeSite = { x, z };
+    G.teleport?.moveHomeGate?.(G, x, z);
+    G.catgirl?.moveHome?.(G, this.site);
+    G.log(G.t('log.unpackAt', { name: G.world?.regionAt?.(x, z)?.name || G.t('hud.wilds') }));
+    G.events.emit('homestead:unpacked', { x, z });
+    return { ok: true, site: this.site };
+  },
+
+  canPlace(G, x, z) {
+    const world = G.world;
+    if (!world?.heightAt) return true;
+    if (!world.inBounds?.(x, z)) return false;
+    if (world.isWater?.(x, z)) return false;
+    const base = world.heightAt(x, z);
+    for (const [dx, dz] of [[8, 0], [-8, 0], [0, 8], [0, -8]]) {
+      if (world.isWater?.(x + dx, z + dz)) return false;
+      if (Math.abs(world.heightAt(x + dx, z + dz) - base) > 3) return false;
+    }
+    return true;
   },
 
   isHomeArea(G, x, z) {

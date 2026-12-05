@@ -961,6 +961,12 @@ export const world3dSystem = {
       const s = G.homestead.site;
       const y = G.world.heightAt(s.x, s.z);
       this.homeGroup.position.set(s.x, y, s.z);
+      const gate = this.rings?.find((r) => r.node?.id === 'home_gate');
+      if (gate) {
+        const gy = G.world.heightAt(gate.node.x, gate.node.z);
+        gate.ring.position.set(gate.node.x, gy + 0.18, gate.node.z);
+        gate.beam.position.set(gate.node.x, gy + 2.8, gate.node.z);
+      }
     }
   },
 

@@ -146,6 +146,20 @@ test('catgirl does not pick again the activity she just finished', () => {
   catgirl.recent = [];
 });
 
+test('breakfast only wins inside the morning band', () => {
+  const G = fakeGame();
+  const activities = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/catgirl/activities.json', import.meta.url)), 'utf8'));
+  const breakfast = activities.find((a) => a.id === 'breakfast');
+  const snack = activities.find((a) => a.id === 'snack');
+  assert.ok(breakfast && snack, 'breakfast and the daytime meal both exist');
+  G.time = { season: 'spring', weather: 'sunny', band: 'morning' };
+  const morning = catgirl.score(breakfast, G);
+  G.time = { season: 'spring', weather: 'sunny', band: 'noon' };
+  const noon = catgirl.score(breakfast, G);
+  assert.ok(morning - noon > 20, 'leaving the morning band costs more than a full meal of hunger');
+  assert.equal(snack.tags.includes('day'), true, 'the daytime meal is available outside the morning');
+});
+
 test('save migration deep-merges nested sections and keeps world flags', () => {
   const save = defaultSave();
   assert.deepEqual(save.world.discovered, []);

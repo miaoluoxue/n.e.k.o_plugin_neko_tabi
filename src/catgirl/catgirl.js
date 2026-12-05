@@ -91,10 +91,11 @@ export const catgirlSystem = {
     if (bandTag && tags.includes(bandTag)) s += 8;
     if (tags.includes('night') && band !== 'night') s -= 18;
     if (tags.includes('evening') && band !== 'evening' && band !== 'night') s -= 6;
-    if (tags.includes('morning') && band !== 'morning') s -= 4;
+    if (tags.includes('morning') && band !== 'morning') s -= 20;
     if (tags.includes('day') && band === 'night') s -= 10;
     if (activity.id === 'sleep' && band === 'night') s += 12;
     if (activity.id === 'sleep' && band !== 'night' && this.needs.energy > 35) s -= 25;
+    if (this.needs.hunger < 25 && (n.hunger || 0) >= 20) s += 12;
     const season = G.time?.season || 'spring';
     if (activity.seasons && !activity.seasons.includes(season)) s -= 14;
     const weather = G.time?.weather;

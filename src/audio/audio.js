@@ -37,6 +37,7 @@ export const audioSystem = {
   stepAcc: 0,
   flightTime: 0,
   speed: 0,
+  boosting: false,
   lastPos: null,
   currentMood: null,
   pendingMood: null,
@@ -74,6 +75,7 @@ export const audioSystem = {
     this.stepAcc = 0;
     this.flightTime = 0;
     this.speed = 0;
+    this.boosting = false;
     this.currentMood = null;
     this.pendingMood = null;
     this.pendingSince = 0;
@@ -170,6 +172,9 @@ export const audioSystem = {
       setTimeout(() => this.preload(), 1200);
     } catch (err) {
       this.supported = false;
+      try { this.ctx?.close(); } catch { /* already closed */ }
+      this.ctx = null;
+      this.nodes = null;
       this.G?.reportError?.('audio:unlock', err);
     }
   },
@@ -503,7 +508,7 @@ export const audioSystem = {
   },
 
   setMusic(id, fade = 2.5) {
-    if (!this.ctx || !id || this.muted) return;
+    if (!this.ctx || !this.nodes || !id || this.muted) return;
     let live = null;
     for (const deck of this.decks) {
       if (deck.id === id && !deck.dead) {
@@ -524,7 +529,7 @@ export const audioSystem = {
   },
 
   attachDeck(deck) {
-    if (!this.ctx || deck.src || deck.waiting || deck.dead) return;
+    if (!this.ctx || !this.nodes || deck.src || deck.waiting || deck.dead) return;
     deck.waiting = true;
     this.ensure(deck.id).then((buf) => {
       deck.waiting = false;
@@ -625,7 +630,12 @@ export const audioSystem = {
       const level = flying && this.speed > 2.5 ? clamp(this.speed / 26, 0.1, 0.9) : 0;
       broom.setVolume(level);
     }
-    if (flying && G.player.flightState === 'boost' && this.speed > 20) this.play('broom_tailwind');
+    if (flying && G.player.flightState === 'boost' && this.speed > 20) {
+      if (!this.boosting) this.play('broom_tailwind');
+      this.boosting = true;
+    } else {
+      this.boosting = false;
+    }
     const paused = G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.radialOpen;
     if (paused || G.mode !== 'avatar' || flying || !G.player.grounded) {
       this.stepAcc = 0;

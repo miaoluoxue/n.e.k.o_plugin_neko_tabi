@@ -15,7 +15,7 @@ import { bagRows } from '../src/ui/ui.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
 import { SETTINGS_DEFAULTS, settingsOf } from '../src/core/settings.js';
-import { BroomAirTrail } from '../src/render/broom-air-trail.js';
+import { BroomAirTrail, wakeDrive } from '../src/render/broom-air-trail.js';
 
 const DAY = 86400;
 const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/seasons.json', import.meta.url)), 'utf8'));
@@ -652,4 +652,11 @@ test('broom air trail records meadow wake sections and samples them', () => {
   assert.ok(Math.hypot(out.x, out.y, out.z) > 0);
   trail.record({ x: 0, y: 1.4, z: 21 }, { x: 0, z: 10 }, broom, 0, false, 0.1, world);
   assert.equal(trail.count, 1);
+});
+
+test('broom wake drive is zero when the player is standing still', () => {
+  assert.equal(wakeDrive(0), 0);
+  assert.equal(wakeDrive(1.9), 0);
+  assert.ok(wakeDrive(15) > 0.3);
+  assert.ok(wakeDrive(26) > 0.99);
 });

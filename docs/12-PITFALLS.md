@@ -208,3 +208,9 @@
 - 现象：接上 `assets/majo` 后，岩石、石灯笼和地标仍然退回程序化方块，或者控制台报 `Cannot read properties of null (reading 'scene')`。
 - 原因：参考建筑在 `init` 里同步调用 `G.assets.raw(id)` / `G.assets.texture(id)`，不会等待异步加载；如果素材还没进缓存，`sculptOn()` 会判为缺失。
 - 处理：`src/render/reference-assets.js` 在 `skySystem.init` 之前把所有世界雕塑 GLB 和神社贴图预加载完，再交给 `G.assets`；同时设置 `G.sculpt`，让 `sculptOn(type)` 返回真。角色、音频和字体不加载，缺失时原版构建器会自动退回程序化版本。
+
+## 35. 扫帚尾迹必须用 `wakeDrive` 归零，不能用 `clamp` 的底数
+
+- 现象：骑上扫帚悬停不动，脚下仍不断冒花瓣、草叶和尘土；停下后粒子只增不减，像在原地扫地。
+- 原因：`BroomFX.emit` 用 `clamp(speed / 24, 0.35, 2.2)` 算 `speedK`，零速时仍有 0.35 的底数；只要 `flying` 为真，`emit` 就会持续生成粒子。参考项目不是这样。
+- 处理：参考 `broom-wake.js` 的 `wakeDrive(speed)` 在 0–2 m/s 为 0，2–15 m/s 渐入，15–26 m/s 到 1；`BroomAirTrail.record` 在 `drive < .025` 时直接返回。`BroomFX.emit` 现在也先算 `drive`，低于阈值直接 return，并让粒子数量乘 `drive`。实测悬停时 `flakes = 0`，14 m/s 飞行约 73，松开按键后不再新增。

@@ -1,5 +1,6 @@
 // Broom wake, petals and spray for Nekotabi.
 import * as THREE from 'three';
+import { wakeDrive } from './broom-air-trail.js';
 
 const KIND = { PETAL: 0, LEAF: 1, PEBBLE: 2 };
 const SPR = { BLOB: 0, DROP: 1, PUFF: 2, STREAK: 3 };
@@ -1068,6 +1069,8 @@ export class BroomFX {
     const rl = Math.hypot(f.x, f.z) || 1;
     const rx = -f.z / rl, rz = f.x / rl;
     const speed = flight.speed;
+    const drive = wakeDrive(speed);
+    if (drive < 0.025) return;
     const speedK = clamp(speed / 24, 0.35, 2.2);
     const sun = this._sun();
     const season = G.time?.season || 'spring';
@@ -1077,7 +1080,7 @@ export class BroomFX {
     const agl = Math.max(0, p.y - surfY);
     const below = this.classify(p.x, p.z);
     const near = clamp(1 - (agl - 0.9) / 7.5, 0, 1);
-    const k = Math.pow(near, 1.5) * speedK;
+    const k = Math.pow(near, 1.5) * speedK * drive;
     if (k <= 0.01) return;
 
     const pick = (lat, back, lead = 0) => {
@@ -1088,7 +1091,7 @@ export class BroomFX {
 
     if (below === SURF.FLOWERS || below === SURF.GRASS) {
       const pulse = 0.4 + 1.2 * (0.5 + 0.5 * Math.sin(this.time * 6.3 + 3 * Math.sin(this.time * 1.7))) * (0.6 + 0.4 * Math.sin(this.time * 2.9 + 1));
-      const wakeK = this.vortex.strength || 13 * speedK;
+      const wakeK = this.vortex.strength || 13 * speedK * drive;
       const coreH = Math.max(agl - 0.15, 0.3);
       const reach = 1.2 * (0.4 + 0.42 * Math.sqrt(Math.max(wakeK, 0)) + 0.2 * coreH);
       const landScale = this.refAssist ? 0.55 : 1;

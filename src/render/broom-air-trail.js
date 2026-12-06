@@ -6,7 +6,7 @@ function smooth(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-function wakeDrive(speed) {
+export function wakeDrive(speed) {
   return 0.38 * smooth(2, 15, speed) + 0.62 * smooth(15, 26, speed);
 }
 

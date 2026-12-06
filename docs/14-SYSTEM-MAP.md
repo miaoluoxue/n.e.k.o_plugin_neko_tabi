@@ -16,6 +16,7 @@
 |---|---|---|---|---|---|
 | 基础运行层 | 生命周期、事件、输入、循环、语言、设置、宿主桥 | `src/core/`、`src/app/`、`systems.manifest.json` | `game.js`、`systems.js`、`loop.js`、`input.js`、`i18n.js`、`settings.js`、`save.js`、`plugin/` | 可用 | 无正式 `lateUpdate` 阶段、无系统依赖图、无统一命令总线 |
 | 世界与环境 | 地形、水面、天空、天气、季节、植被、地标、区域、发现 | `src/world/world.js`、`data/world/` | 17 区域、17 传送点、22 地标、参考世界完整地形与植被 | 成熟 | 区域内容偏背景；缺通用地面/障碍/楼层查询 |
+| 模型碰撞与实体化 | 模型碰撞规格、静态碰撞体、平台、分组、参考世界代理 | `src/physics/collision.js`、`data/physics/model-colliders.json` | 盒/圆柱/平台/立柱、8 m 网格、小屋 110+ 局部碰撞、参考世界 69k 碰撞代理 | 可用 | 家具动态碰撞待接；斜坡屋顶用 AABB；后门暂不可通行 |
 | 主人移动与相机 | 步行、跑步、跳跃、缓降、闪避、扫帚、飞行、攻击、相机 | `src/player/player.js` | 移动/飞行/相机/扫帚姿态/水面最低高度 | 可用 | 无建筑与家具碰撞；无室内模式、楼梯、相机防穿墙 |
 | 猫娘 AI | 需求、情绪、活动、决策、关系、想法、带路、离线补算 | `src/catgirl/catgirl.js`、`data/catgirl/activities.json` | 13 个活动、评分决策、关系阶段、主动邀请、带路、离线摘要 | 可用但抽象 | 位置是抽象偏移；活动不依赖家具/房间；无真实寻路 |
 | 陪伴与 Q 版 | 跟随、Q 版形态、呼唤/留下、协助接口 | `src/companion/companion.js` | 跟随插值、Q 版形态、跟随/留下命令 | 基础 | 无寻路、碰撞、门、楼梯；Q 版判定用 42m 家半径 |

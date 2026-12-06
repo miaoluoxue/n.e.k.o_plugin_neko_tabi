@@ -17,6 +17,9 @@ import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '..
 import { SETTINGS_DEFAULTS, settingsOf } from '../src/core/settings.js';
 import { BroomAirTrail, wakeDrive } from '../src/render/broom-air-trail.js';
 import { SOUNDS, LOOPS, MUSIC, pickVariant, stepSoundFor, moodFor, ambienceTargets } from '../src/audio/sounds.js';
+import { collisionSystem as collision } from '../src/physics/collision.js';
+import { prepareCabinShell } from '../src/render/cabin-shell.js';
+import * as THREE from 'three';
 
 const DAY = 86400;
 const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/seasons.json', import.meta.url)), 'utf8'));
@@ -25,6 +28,7 @@ const discoveries = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/wo
 const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/shops.json', import.meta.url)), 'utf8'));
 const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
 const manifest = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../assets/manifest.json', import.meta.url)), 'utf8'));
+const modelColliders = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/physics/model-colliders.json', import.meta.url)), 'utf8'));
 
 function fakeGame() {
   return {
@@ -724,4 +728,80 @@ test('audio settings default to audible levels and can be muted', () => {
   assert.equal(s.master, 0.3);
   assert.equal(s.mute, true);
   assert.equal(s.sfx, SETTINGS_DEFAULTS.sfx);
+});
+
+test('every model has an explicit collision rule', () => {
+  const models = Object.entries(manifest).filter(([, entry]) => entry.type === 'model');
+  assert.ok(models.length > 0);
+  for (const [id] of models) {
+    assert.ok(modelColliders[id], `missing collider spec for ${id}`);
+    assert.ok(['box', 'cylinder', 'platform', 'posts', 'none', 'compound'].includes(modelColliders[id].shape), `bad shape for ${id}`);
+  }
+});
+
+test('box colliders push a walker out and rotated boxes keep their footprint', () => {
+  collision.G = { world: { heightAt: () => 0 }, reportError: () => {} };
+  collision.reset();
+  collision.addCollider({ box: true, x: 0, z: 0, hw: 1, hd: 1, rot: 0, y0: 0, y1: 2 });
+  const p = { x: 0.2, y: 0, z: 0 };
+  assert.equal(collision.resolve(p, 0.35, 1.6), true);
+  assert.ok(Math.abs(p.x) >= 1.35 - 1e-6);
+  const outside = { x: 4, y: 0, z: 0 };
+  assert.equal(collision.resolve(outside, 0.35, 1.6), false);
+  assert.equal(outside.x, 4);
+  collision.reset();
+  collision.addCollider({ box: true, x: 0, z: 0, hw: 1, hd: 1, rot: Math.PI / 4, y0: 0, y1: 2 });
+  const r = { x: 0.1, y: 0, z: 0.1 };
+  assert.equal(collision.resolve(r, 0.35, 1.6), true);
+  assert.ok(Math.hypot(r.x, r.z) > 1.1);
+});
+
+test('platforms support floors and stair steps without lifting past the step limit', () => {
+  collision.G = { world: { heightAt: () => 0 }, reportError: () => {} };
+  collision.reset();
+  collision.addPlatform({ box: true, x: 0, z: 0, hw: 2, hd: 2, top: 1.6, thick: 0.2 });
+  collision.addPlatform({ box: true, x: 0, z: 0, hw: 0.6, hd: 0.2, top: 1.8, thick: 0.2 });
+  assert.equal(collision.groundAt(0, 0, 2.2, 0.7), 1.8);
+  assert.equal(collision.groundAt(0, 0, 0.5, 0.7), 0);
+  assert.equal(collision.groundAt(3, 0, 2.2, 0.7), 0);
+  assert.ok(Math.abs(collision.ceilingAt(0, 0, 0.5) - 1.4) < 1e-9);
+});
+
+test('collision groups move with the cabin and can be cleared when packed', () => {
+  collision.G = { world: { heightAt: () => 0 }, reportError: () => {} };
+  collision.reset();
+  const group = collision.group('home:test');
+  group.setItems([{ shape: 'box', x: 0, z: 0, hw: 1, hd: 1, y0: 0, y1: 2 }]);
+  group.setTransform(10, 0, 5, 0);
+  const p = { x: 10.2, y: 0, z: 5 };
+  assert.equal(collision.resolve(p, 0.35, 1.6), true);
+  group.clear();
+  const q = { x: 10.2, y: 0, z: 5 };
+  assert.equal(collision.resolve(q, 0.35, 1.6), false);
+  assert.equal(q.x, 10.2);
+});
+
+test('cabin shell turns named floors, walls, stairs and rails into colliders', () => {
+  const root = new THREE.Group();
+  const add = (name, w, h, d, x, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial());
+    mesh.name = name;
+    mesh.position.set(x, y, z);
+    root.add(mesh);
+  };
+  add('SM_Ground', 40, 0.01, 36, 0, -0.4, 0);
+  add('SM_Floor_1F', 10, 0.22, 8, 0, 0.11, 0);
+  add('SM_Floor_2F', 10, 0.22, 8, 0, 2.81, 0);
+  add('SM_Stair_00', 1.25, 0.16, 0.3, 3.4, 0.08, 3);
+  add('SM_Wall_Front_1F_Pier_0.68_2.83', 2.15, 2.7, 0.22, 1.75, 1.35, 4);
+  add('SM_Win_F1_R_Glass', 1.15, 1.45, 0.04, 3.4, 1.55, 3.98);
+  add('SM_GlassRail_Top', 9.8, 0.06, 0.06, 0, 3.9, 6.9);
+  add('SM_PorchColumn_4.12', 0.16, 2.88, 0.16, 4.12, 1.44, 6.07);
+  const result = prepareCabinShell(root);
+  assert.ok(result.colliders.length >= 6);
+  assert.ok(result.colliders.some((c) => c.shape === 'platform' && c.top > 2.5));
+  assert.ok(result.colliders.some((c) => c.shape === 'box' && c.y1 > 2));
+  assert.ok(result.colliders.some((c) => c.shape === 'cylinder'));
+  assert.ok(!result.colliders.some((c) => c.hw === 20 || c.hd === 18));
+  assert.ok(Number.isFinite(result.doorDist));
 });

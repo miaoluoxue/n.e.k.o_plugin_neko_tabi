@@ -20,6 +20,7 @@ export const G = {
   state: null,
   host: null,
   world: null,
+  collision: null,
   player: null,
   catgirl: null,
   companion: null,

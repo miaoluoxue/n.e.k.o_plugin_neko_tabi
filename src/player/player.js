@@ -98,8 +98,10 @@ export const playerSystem = {
       this.pos.x = Math.max(b.x0 + 2, Math.min(b.x1 - 2, this.pos.x));
       this.pos.z = Math.max(b.z0 + 2, Math.min(b.z1 - 2, this.pos.z));
     }
+    G.collision?.resolve?.(this.pos, 0.35, 1.6);
 
-    const ground = G.world?.heightAt(this.pos.x, this.pos.z) ?? 0;
+    const baseGround = G.world?.heightAt(this.pos.x, this.pos.z) ?? 0;
+    const ground = this.flying ? baseGround : (G.collision?.groundAt?.(this.pos.x, this.pos.z, this.pos.y + 0.75) ?? baseGround);
     if (this.flying) {
       input.pressed('jump');
       this.grounded = false;
@@ -109,8 +111,11 @@ export const playerSystem = {
       else if (input.held('descend')) { this.pos.y -= 10 * dt; state = 'down'; }
       if (sprint && moving) state = 'boost';
       this.flightState = state;
-      const floor = G.world?.isWater?.(this.pos.x, this.pos.z) ? Math.max(0, ground) : ground;
+      const flightGround = G.collision?.groundAt?.(this.pos.x, this.pos.z, this.pos.y, 0.25) ?? baseGround;
+      const floor = G.world?.isWater?.(this.pos.x, this.pos.z) ? Math.max(0, flightGround) : flightGround;
       this.pos.y = Math.max(floor + 0.9, Math.min(MAX_ALT, this.pos.y));
+      const ceiling = G.collision?.ceilingAt?.(this.pos.x, this.pos.z, this.pos.y + 0.1) ?? Infinity;
+      if (ceiling < Infinity && this.pos.y + 1.6 > ceiling) this.pos.y = ceiling - 1.6;
       return;
     }
 
@@ -129,6 +134,11 @@ export const playerSystem = {
       }
       this.vy -= GRAVITY * dt;
       this.pos.y += this.vy * dt;
+      const ceiling = G.collision?.ceilingAt?.(this.pos.x, this.pos.z, this.pos.y + 0.1) ?? Infinity;
+      if (ceiling < Infinity && this.pos.y + 1.6 > ceiling) {
+        this.pos.y = ceiling - 1.6;
+        this.vy = Math.min(0, this.vy);
+      }
       if (this.pos.y <= ground) {
         this.pos.y = ground;
         this.vy = 0;
@@ -136,8 +146,14 @@ export const playerSystem = {
         this.flightState = 'hover';
       }
     } else {
-      this.pos.y = ground;
-      this.flightState = 'hover';
+      if (this.pos.y - ground > 0.65) {
+        this.grounded = false;
+        this.vy = 0;
+        this.flightState = 'air';
+      } else {
+        this.pos.y = ground;
+        this.flightState = 'hover';
+      }
     }
   },
 

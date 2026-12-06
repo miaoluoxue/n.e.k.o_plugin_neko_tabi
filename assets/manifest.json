@@ -185,14 +185,14 @@
     "source": "Exported from the owner's catgirl cabin project",
     "scale": 1,
     "size": [
-      7.2,
-      5.1,
-      5.6
+      11.3,
+      10.35,
+      13.45
     ],
     "tris": 0,
     "materials": [],
     "clips": [],
-    "notes": "two-storey cabin shell; 600+ modelled parts merged by material on load, base centred on y=0, door faces +Z"
+    "notes": "two-storey cabin shell; 600+ modelled parts merged by material on load, ground plane removed, base and footprint recentred, door faces +Z; colliders are generated from named floor, stair, wall, window, rail and roof parts"
   },
   "bld_house_fantasy": {
     "type": "model",

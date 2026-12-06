@@ -214,3 +214,10 @@
 - 现象：骑上扫帚悬停不动，脚下仍不断冒花瓣、草叶和尘土；停下后粒子只增不减，像在原地扫地。
 - 原因：`BroomFX.emit` 用 `clamp(speed / 24, 0.35, 2.2)` 算 `speedK`，零速时仍有 0.35 的底数；只要 `flying` 为真，`emit` 就会持续生成粒子。参考项目不是这样。
 - 处理：参考 `broom-wake.js` 的 `wakeDrive(speed)` 在 0–2 m/s 为 0，2–15 m/s 渐入，15–26 m/s 到 1；`BroomAirTrail.record` 在 `drive < .025` 时直接返回。`BroomFX.emit` 现在也先算 `drive`，低于阈值直接 return，并让粒子数量乘 `drive`。实测悬停时 `flakes = 0`，14 m/s 飞行约 73，松开按键后不再新增。
+
+## 36. 模型碰撞不能直接用 `Box3.setFromObject`
+
+- 现象：小屋的包围盒是 40 × 36 m，因为 GLB 里带一块 `SM_Ground` 地面片；按整模型做碰撞会把整片草地变成实心，按网格三角面做又会把门洞、楼梯和阳台全部封死。
+- 原因：视觉模型包含地面、裙边、门窗装饰和合并后的多个材质桶，模型包围盒不等于可站立/可阻挡区域；合并网格后也拿不到单个墙段。
+- 处理：碰撞规格与视觉分离。普通模型在 `data/physics/model-colliders.json` 写盒/圆柱/平台/立柱；小屋在合并前按节点名读 `SM_Floor_*`、`SM_Stair_*`、`SM_Wall_*`、`SM_GlassRail_*` 等生成局部碰撞体。门洞由原始墙段之间的空隙保留，不额外从整面墙里挖。
+- 旋转盒的 `rot` 必须和 `Object3D.rotation.y` 同向；参考项目用 `probeRotSense()` 运行时探测，我们的注册表直接按同一约定变换。

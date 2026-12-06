@@ -1,5 +1,6 @@
 [
   { "name": "world", "path": "src/world/world.js", "export": "worldSystem" },
+  { "name": "collision", "path": "src/physics/collision.js", "export": "collisionSystem" },
   { "name": "player", "path": "src/player/player.js", "export": "playerSystem" },
   { "name": "time", "path": "src/time/time.js", "export": "timeSystem" },
   { "name": "catgirl", "path": "src/catgirl/catgirl.js", "export": "catgirlSystem" },

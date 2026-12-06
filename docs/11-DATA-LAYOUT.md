@@ -27,6 +27,8 @@ data/
   home/
     furniture.json
     parts.json
+  physics/
+    model-colliders.json
   text/
     title-lines.zh-CN.json
 ```
@@ -36,6 +38,7 @@ data/
 - `catgirl/`：猫娘活动目录与后续行为数据。
 - `economy/`：商品、商店与价格数据。
 - `home/`：房屋模块、家具与摆放数据。
+- `physics/`：每个模型的碰撞形状、尺寸与可站立面；新增模型必须同时登记 `model-colliders.json`。
 - `text/`：可轮换的内容文案；后续可以加 `loading-lines.*.json`、`catgirl-lines.*.json`。
 
 `data/world/discoveries.json` 每项字段：

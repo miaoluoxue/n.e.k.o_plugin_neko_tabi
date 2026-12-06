@@ -62,8 +62,6 @@ button.primary { background: linear-gradient(135deg, var(--blue), var(--deep)); 
 #title .title-actions button { padding: 10px 22px; font-size: 15px; letter-spacing: .06em; border-color: rgba(36, 151, 217, .28); background: rgba(255, 255, 255, .74); color: #25658d; }
 #title .title-actions button.primary { background: linear-gradient(135deg, var(--blue), var(--deep)); border: none; color: #fff; box-shadow: 0 8px 22px rgba(36, 151, 217, .28); }
 #title .title-actions button:disabled { opacity: .45; cursor: default; }
-#title .title-actions .title-preview { display: inline-flex; align-items: center; padding: 11px 20px; border-radius: 999px; color: #25658d; background: rgba(255, 255, 255, .55); border: 1px dashed rgba(36, 151, 217, .34); font-size: 13px; letter-spacing: .06em; text-decoration: none; }
-#title .title-actions .title-preview:hover { background: rgba(255, 255, 255, .82); }
 #title .title-footer { position: absolute; left: 7%; bottom: 16px; z-index: 3; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: #7fa3b7; font-size: 11px; letter-spacing: .05em; }
 #boot { z-index: 100; }
 #shop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(20, 40, 55, .36); backdrop-filter: blur(6px); }

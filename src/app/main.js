@@ -3,7 +3,7 @@ import { G } from '../core/game.js';
 import { loadLocale } from '../core/i18n.js';
 import { loadSystems } from '../core/systems.js';
 import { startLoop } from '../core/loop.js';
-import { captureState, loadSave, writeSave, clearSave, consumeCorruptNotice } from '../core/save.js';
+import { captureState, loadSave, writeSave, consumeCorruptNotice } from '../core/save.js';
 import { createCommands } from '../core/commands.js';
 import { createInput } from '../core/input.js';
 import { createMockHost } from '../plugin/host-bridge.js';
@@ -90,13 +90,7 @@ async function boot() {
     if (game.world3d?.ready) game.world3d.render(game);
     else draw(game);
   });
-  initTitle(G, {
-    onNewGame: () => {
-      G.resetting = true;
-      clearSave();
-      location.reload();
-    },
-  });
+  initTitle(G);
   setInterval(() => saveGame(G), 20000);
   window.addEventListener('beforeunload', () => saveGame(G));
   document.addEventListener('visibilitychange', () => {

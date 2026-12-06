@@ -233,3 +233,9 @@
 - 现象：把 `nekotabi.save.v2` 改成 `v3` 后，老玩家一进来就是新档，旧进度像丢了。
 - 原因：`loadSave` 只读新 key，没有回退；`clearSave` / `hasSave` 也只认一个 key。
 - 处理：先读 v3，没有就读 `nekotabi.save.v2`；v3 损坏时备份后还可以尝试 v2；`clearSave` 两个 key 都删。存档版本升到 3，系统通过 `registerSaveProvider` 自己提供快照，不再改 `captureState` 的字段表。
+
+## 39. 标题页「开始旅行」不能在有存档时直接重载
+
+- 现象：打开游戏先看到一次标题页，点「开始旅行」后页面刷新，又回到标题页；第一次没音乐，第二次有，看起来像载入了两回。
+- 原因：`initTitle` 的 `startNew` 在 `hasSave()` 为真时调用 `onNewGame`，清档并 `location.reload()`，整页重新走 boot 和标题页。
+- 处理：有存档时隐藏「开始旅行」，只显示主按钮「继续上次」，标题页不再触发刷新；无存档时只显示「开始旅行」。标题页的「UI / 玩法大纲」开发入口也已移除，静态页只保留 URL 直开。

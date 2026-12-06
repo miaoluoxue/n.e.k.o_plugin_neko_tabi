@@ -55,7 +55,7 @@ async function startTitleLines(G, root) {
   };
 }
 
-export function initTitle(G, options = {}) {
+export function initTitle(G) {
   const root = document.getElementById('title');
   if (!root) return () => {};
   const art = root.querySelector('.title-art');
@@ -65,7 +65,12 @@ export function initTitle(G, options = {}) {
   const ctx = canvas?.getContext('2d');
   const start = document.getElementById('title-start');
   const cont = document.getElementById('title-continue');
-  if (cont) cont.hidden = !hasSave();
+  const saved = hasSave();
+  if (cont) {
+    cont.hidden = !saved;
+    if (saved) cont.classList.add('primary');
+  }
+  if (start) start.hidden = saved;
   G.titleOpen = true;
 
   let running = true;
@@ -165,10 +170,6 @@ export function initTitle(G, options = {}) {
   }
 
   function startNew() {
-    if (hasSave() && typeof options.onNewGame === 'function') {
-      options.onNewGame();
-      return;
-    }
     hide();
   }
 

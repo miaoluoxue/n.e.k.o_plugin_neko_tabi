@@ -11,8 +11,11 @@ const HIT_ROOT_OUT = 198;
 const HIT_CHILD_IN = 190;
 const HIT_CHILD_OUT = 277;
 const HIT_MAX = 280;
+const ROOT_ICON = 28;
+const REVEAL_DELAY = 22;
+const REVEAL_DURATION = 360;
 const TAU = Math.PI * 2;
-const FONT = 'system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif';
+const FONT = 'system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
 
 const rgba = (hex, a = 1) => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
 const cssHex = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
@@ -36,6 +39,85 @@ function rootAngle(i, n) {
   return -Math.PI / 2 + (i * TAU) / n;
 }
 
+function childAngle(active, i, n, kids) {
+  return rootAngle(active, n) + (i - (kids - 1) / 2) * stepFor(kids);
+}
+
+function polar(r, a) {
+  return [r * Math.cos(a), r * Math.sin(a)];
+}
+
+function reveal(now, started, i) {
+  const elapsed = now - started - i * REVEAL_DELAY;
+  const t = clamp(elapsed / REVEAL_DURATION, 0, 1);
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function tintColors(tint) {
+  if (tint === 1) return [0x6ec2ff, 0x54aeff, 0x1e82f0];
+  if (tint === 2) return [0xff97be, 0xf77daa, 0xe34882];
+  if (tint === 3) return [0xff6960, 0xff453a, 0xd10014];
+  return [0xffffff, 0xf6f9ff, 0xeef3fc];
+}
+
+function pathNew() {
+  return { pts: [], rimStart: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 };
+}
+
+function pathPoint(p, x, y) {
+  const n = p.pts.length;
+  if (n && Math.hypot(x - p.pts[n - 1][0], y - p.pts[n - 1][1]) < 0.001) return;
+  if (n < 160) p.pts.push([x, y]);
+}
+
+function pathQuad(p, p0, p1, p2) {
+  for (let i = 1; i <= 7; i++) {
+    const t = i / 7;
+    const u = 1 - t;
+    pathPoint(
+      p,
+      u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
+      u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1],
+    );
+  }
+}
+
+function pathArc(p, r, a0, a1) {
+  const steps = Math.max(1, Math.ceil((Math.abs(a1 - a0) * r) / 3));
+  for (let i = 1; i <= steps; i++) {
+    const a = a0 + ((a1 - a0) * i) / steps;
+    pathPoint(p, Math.cos(a) * r, Math.sin(a) * r);
+  }
+}
+
+function sectorPath(inner, outer, start, end) {
+  const p = pathNew();
+  const corner = 12;
+  const a = start + 0.024;
+  const b = end - 0.024;
+  const ci = corner / inner;
+  const co = corner / outer;
+  let q = polar(outer - corner, b);
+  pathPoint(p, q[0], q[1]);
+  pathQuad(p, polar(inner + corner, b), polar(inner, b), polar(inner, b - ci));
+  pathArc(p, inner, b - ci, a + ci);
+  pathQuad(p, polar(inner, a + ci), polar(inner, a), polar(inner + corner, a));
+  p.rimStart = p.pts.length;
+  pathQuad(p, polar(outer - corner, a), polar(outer, a), polar(outer, a + co));
+  pathArc(p, outer, a + co, b - co);
+  pathQuad(p, polar(outer, b - co), polar(outer, b), polar(outer - corner, b));
+  if (p.pts.length > 1) p.pts.pop();
+  p.minX = p.minY = 1000;
+  p.maxX = p.maxY = -1000;
+  for (const v of p.pts) {
+    if (v[0] < p.minX) p.minX = v[0];
+    if (v[0] > p.maxX) p.maxX = v[0];
+    if (v[1] < p.minY) p.minY = v[1];
+    if (v[1] > p.maxY) p.maxY = v[1];
+  }
+  return p;
+}
+
 export function createRadialMenu(G) {
   const canvas = document.getElementById('radial');
   if (!canvas) return null;
@@ -47,16 +129,15 @@ export function createRadialMenu(G) {
     active: -1,
     child: -1,
     childFocus: false,
-    pressed: -1,
     roots: [],
     lift: [],
-    spin: 0,
     cx: 0,
     cy: 0,
     scale: 1,
     dpr: 1,
     opening: 0.85,
     openedAt: 0,
+    changedAt: 0,
     last: 0,
     raf: 0,
   };
@@ -66,25 +147,15 @@ export function createRadialMenu(G) {
   function buildRoots() {
     const packed = G.homestead?.packed !== false;
     return [
-      {
-        id: 'companion', label: G.t('radial.companion'), icon: 'paw', color: 0x54aeff,
-        children: [
-          { id: 'eat', label: G.t('button.eat'), icon: 'bowl' },
-          { id: 'walk', label: G.t('button.walk'), icon: 'foot' },
-          { id: 'pet', label: G.t('button.pet'), icon: 'heart' },
-          { id: 'guide', label: G.t('button.guide'), icon: 'compass' },
-        ],
-      },
+      { id: 'eat', label: G.t('button.eat'), icon: 'bowl', color: 0xfbbf24 },
+      { id: 'walk', label: G.t('button.walk'), icon: 'walk', color: 0x34d399 },
+      { id: 'guide', label: G.t('button.guide'), icon: 'compass', color: 0x54aeff },
+      { id: 'pet', label: G.t('button.pet'), icon: 'heart', color: 0xf472b6 },
       { id: 'journal', label: G.t('radial.journal'), icon: 'scroll', color: 0xe0a72e },
-      { id: 'bag', label: G.t('radial.bag'), icon: 'bag', color: 0x34d399 },
-      {
-        id: 'home', label: G.t('radial.home'), icon: 'house', color: 0xc98a5a,
-        children: [packed
-          ? { id: 'unpack', label: G.t('button.unpack'), icon: 'house' }
-          : { id: 'pack', label: G.t('button.pack'), icon: 'house' }],
-      },
-      { id: 'map', label: G.t('radial.map'), icon: 'map', color: 0x8b7cf0 },
-      { id: 'settings', label: G.t('radial.settings'), icon: 'gear', color: 0x4f9fe8 },
+      { id: 'bag', label: G.t('radial.bag'), icon: 'bag', color: 0x4ade80 },
+      { id: 'home', label: packed ? G.t('button.unpack') : G.t('button.pack'), icon: 'house', color: 0xc98a5a },
+      { id: 'map', label: G.t('radial.map'), icon: 'map', color: 0xa78bfa },
+      { id: 'settings', label: G.t('radial.settings'), icon: 'gear', color: 0x60a5fa },
       { id: 'save', label: G.t('radial.save'), icon: 'save', color: 0xff97be },
     ];
   }
@@ -113,10 +184,9 @@ export function createRadialMenu(G) {
     state.active = -1;
     state.child = -1;
     state.childFocus = false;
-    state.pressed = -1;
-    state.spin = 0;
     state.opening = 0.85;
     state.openedAt = performance.now();
+    state.changedAt = state.openedAt;
     state.last = state.openedAt;
     resize();
     place(px, py);
@@ -145,22 +215,32 @@ export function createRadialMenu(G) {
     return !!root?.children?.length;
   }
 
+  function select(root, child) {
+    const changed = state.active !== root;
+    state.active = root;
+    state.child = child;
+    if (changed) state.childFocus = false;
+    if (child >= 0) state.childFocus = true;
+    if (changed) state.changedAt = performance.now();
+  }
+
   function pick(mx, my) {
-    const scale = state.scale * state.opening;
-    const x = (mx - state.cx) / scale;
-    const y = (my - state.cy) / scale;
+    const s = state.scale * state.opening;
+    const x = (mx - state.cx) / s;
+    const y = (my - state.cy) / s;
     const r = Math.hypot(x, y);
     const a = Math.atan2(y, x);
     const n = state.roots.length;
     if (state.active >= 0 && rootHasChildren(state.roots[state.active])) {
       const kids = state.roots[state.active].children;
-      const step = stepFor(kids.length);
       if (r >= HIT_CHILD_IN && r <= HIT_CHILD_OUT) {
         for (let i = 0; i < kids.length; i++) {
-          const ca = rootAngle(state.active, n) + (i - (kids.length - 1) / 2) * step;
-          if (Math.abs(angleDist(a, ca)) <= step / 2) return { root: state.active, child: i, r };
+          const ca = childAngle(state.active, i, n, kids.length);
+          if (Math.abs(angleDist(a, ca)) <= stepFor(kids.length) / 2) {
+            return { root: state.active, child: i, r };
+          }
         }
-        return { root: state.active, child: -1, r, keep: true };
+        return { root: state.active, child: -1, r, gap: true };
       }
     }
     if (r >= HIT_CENTER && r <= HIT_ROOT_OUT) {
@@ -169,25 +249,28 @@ export function createRadialMenu(G) {
         if (Math.abs(angleDist(a, rootAngle(i, n))) <= Math.PI / n) return { root: i, child: -1, r };
       }
     }
-    if (r <= HIT_MAX) return { root: state.active, child: -1, r, keep: true };
+    if (r <= HIT_MAX) return { root: state.active, child: -1, r, gap: true };
     return { root: -1, child: -1, r };
   }
 
   function hover(mx, my) {
     if (!state.open) return;
     const hit = pick(mx, my);
-    if (hit.keep) return;
-    if (hit.root !== state.active) {
-      state.active = hit.root;
-      state.child = -1;
-      state.childFocus = hit.root >= 0 && rootHasChildren(state.roots[hit.root]);
-    } else if (hit.child >= 0) {
-      state.child = hit.child;
-      state.childFocus = true;
-    } else {
-      state.child = -1;
-      state.childFocus = state.active >= 0 && rootHasChildren(state.roots[state.active]) && hit.r >= HIT_CHILD_IN;
+    if (hit.root < 0) {
+      if (state.active >= 0) select(-1, -1);
+      return;
     }
+    if (hit.child >= 0) {
+      select(hit.root, hit.child);
+      return;
+    }
+    if (hit.root !== state.active) {
+      select(hit.root, -1);
+      return;
+    }
+    if (state.child >= 0) select(state.active, -1);
+    if (hit.r < HIT_CHILD_IN || !rootHasChildren(state.roots[state.active])) state.childFocus = false;
+    else if (hit.gap) state.childFocus = true;
   }
 
   function run(id) {
@@ -198,6 +281,9 @@ export function createRadialMenu(G) {
       case 'guide': document.getElementById('guide')?.click(); break;
       case 'journal': G.ui?.openJournal?.(); break;
       case 'bag': G.ui?.openBag?.(); break;
+      case 'home':
+        (G.homestead?.packed !== false ? document.getElementById('unpack') : document.getElementById('pack'))?.click();
+        break;
       case 'pack': document.getElementById('pack')?.click(); break;
       case 'unpack': document.getElementById('unpack')?.click(); break;
       case 'map': G.ui?.toggleMap?.(); break;
@@ -211,21 +297,13 @@ export function createRadialMenu(G) {
     if (!state.open) return;
     const n = state.roots.length;
     if (!n) return;
-    if (state.active < 0) {
-      state.active = 0;
-      state.child = -1;
-      state.childFocus = rootHasChildren(state.roots[0]);
-      return;
-    }
     const root = state.roots[state.active];
-    if (state.childFocus && rootHasChildren(root)) {
+    if (state.child >= 0 && rootHasChildren(root)) {
       const kids = root.children.length;
-      state.child = (state.child + dir + kids) % kids;
+      select(state.active, (state.child + dir + kids) % kids);
       return;
     }
-    state.active = (state.active + dir + n) % n;
-    state.child = -1;
-    state.childFocus = rootHasChildren(state.roots[state.active]);
+    select(state.active < 0 ? (0 + dir + n) % n : (state.active + dir + n) % n, -1);
   }
 
   function activate() {
@@ -239,8 +317,7 @@ export function createRadialMenu(G) {
       return;
     }
     if (rootHasChildren(root)) {
-      state.childFocus = true;
-      state.child = 0;
+      select(state.active, 0);
       return;
     }
     close();
@@ -249,69 +326,73 @@ export function createRadialMenu(G) {
 
   function click(mx, my) {
     if (!state.open) return;
-    const scale = state.scale * state.opening;
-    const r = Math.hypot((mx - state.cx) / scale, (my - state.cy) / scale);
+    const s = state.scale * state.opening;
+    const r = Math.hypot((mx - state.cx) / s, (my - state.cy) / s);
     if (r < HIT_CENTER || r > HIT_MAX) { close(); return; }
     const hit = pick(mx, my);
-    if (hit.root < 0 || hit.keep) { close(); return; }
-    state.active = hit.root;
-    state.child = hit.child;
-    if (hit.child >= 0) { activate(); return; }
-    if (rootHasChildren(state.roots[hit.root])) {
-      state.childFocus = true;
-      state.child = 0;
+    if (hit.root < 0 || hit.gap) { close(); return; }
+    if (hit.child >= 0) {
+      select(hit.root, hit.child);
+      activate();
       return;
     }
-    if (r > HIT_ROOT_OUT) { close(); return; }
+    if (rootHasChildren(state.roots[hit.root])) {
+      select(hit.root, 0);
+      return;
+    }
+    select(hit.root, -1);
     activate();
   }
 
-  function drawSector(inner, outer, a0, a1, colors, alpha, lit) {
-    const g = 0.024;
-    const start = a0 + g;
-    const end = a1 - g;
-    if (end <= start) return;
-    const corner = Math.min(11, (outer - inner) * 0.42, (end - start) * inner * 0.3);
-    const ci = corner / inner;
-    const co = corner / outer;
-    const px = (r, a) => Math.cos(a) * r;
-    const py = (r, a) => Math.sin(a) * r;
+  function trace(path) {
     ctx.beginPath();
-    ctx.arc(0, 0, outer, start + co, end - co);
-    ctx.quadraticCurveTo(px(outer, end), py(outer, end), px(inner, end - ci), py(inner, end - ci));
-    ctx.arc(0, 0, inner, end - ci, start + ci, true);
-    ctx.quadraticCurveTo(px(inner, start), py(inner, start), px(outer, start + co), py(outer, start + co));
-    ctx.closePath();
-    if (lit) {
-      for (let i = 6; i > 0; i--) {
-        ctx.lineWidth = i * 5;
-        ctx.strokeStyle = rgba(colors[1], 0.026);
-        ctx.stroke();
-      }
+    for (let i = 0; i < path.pts.length; i++) {
+      if (i === 0) ctx.moveTo(path.pts[i][0], path.pts[i][1]);
+      else ctx.lineTo(path.pts[i][0], path.pts[i][1]);
     }
-    const grad = ctx.createLinearGradient(-outer, -outer, outer, outer);
-    grad.addColorStop(0, rgba(colors[0], alpha));
-    grad.addColorStop(0.5, rgba(colors[1], alpha));
-    grad.addColorStop(1, rgba(colors[2], alpha));
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.lineWidth = 1.1;
-    ctx.strokeStyle = rgba(0xffffff, 0.85 * alpha);
-    ctx.stroke();
+    ctx.closePath();
+  }
+
+  function strokePts(pts, width, style, close) {
+    if (pts.length < 2 || width <= 0) return;
     ctx.beginPath();
-    ctx.arc(0, 0, outer - 0.6, start + co, end - co);
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = rgba(0xffffff, 0.75 * alpha);
+    for (let i = 0; i < pts.length; i++) {
+      if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
+      else ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    if (close) ctx.closePath();
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = style;
     ctx.stroke();
   }
 
-  function icon(kind, x, y, size, color) {
+  function drawSector(inner, outer, a0, a1, colors, alpha, tint) {
+    const path = sectorPath(inner, outer, a0, a1);
+    if (!path.pts.length) return;
+    const closed = path.pts.concat([path.pts[0]]);
+    const glow = tint ? rgba(colors[1], alpha * 0.024) : rgba(colors[1], alpha * 0.012);
+    for (let i = 6; i > 0; i--) strokePts(closed, i * 5, glow, true);
+    const grad = ctx.createLinearGradient(path.minX, path.minY, path.maxX, path.maxY);
+    grad.addColorStop(0, rgba(colors[0], alpha));
+    grad.addColorStop(0.5, rgba(colors[1], alpha));
+    grad.addColorStop(1, rgba(colors[2], alpha));
+    trace(path);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    strokePts(closed, 1.1, rgba(0xfaffffff, alpha * 0.98), false);
+    strokePts(path.pts.slice(path.rimStart), 1.4, rgba(0xebffffff, alpha * 0.92), false);
+  }
+
+  function icon(kind, x, y, size, color, alpha = 1) {
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.translate(x, y);
     ctx.scale(size / 24, size / 24);
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.95;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     switch (kind) {
@@ -386,23 +467,6 @@ export function createRadialMenu(G) {
         ctx.lineTo(15, 21);
         ctx.stroke();
         break;
-      case 'gear':
-        ctx.lineWidth = 2.6;
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * TAU;
-          ctx.beginPath();
-          ctx.moveTo(12 + Math.cos(a) * 6.2, 12 + Math.sin(a) * 6.2);
-          ctx.lineTo(12 + Math.cos(a) * 9.2, 12 + Math.sin(a) * 9.2);
-          ctx.stroke();
-        }
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        ctx.arc(12, 12, 6.2, 0, TAU);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(12, 12, 3.2, 0, TAU);
-        ctx.stroke();
-        break;
       case 'save':
         ctx.beginPath();
         ctx.roundRect(4, 4, 16, 16, 2);
@@ -420,26 +484,21 @@ export function createRadialMenu(G) {
         break;
       case 'bowl':
         ctx.beginPath();
-        ctx.moveTo(4, 12);
-        ctx.quadraticCurveTo(12, 21, 20, 12);
+        ctx.moveTo(4, 11);
+        ctx.lineTo(20, 11);
+        ctx.lineTo(17, 20);
+        ctx.lineTo(7, 20);
         ctx.closePath();
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(8, 5);
-        ctx.quadraticCurveTo(6, 8, 8, 10);
-        ctx.moveTo(12, 4);
-        ctx.quadraticCurveTo(10, 7, 12, 10);
-        ctx.moveTo(16, 5);
-        ctx.quadraticCurveTo(14, 8, 16, 10);
+        ctx.arc(12, 11, 4.6, Math.PI, 0);
         ctx.stroke();
-        break;
-      case 'foot':
         ctx.beginPath();
-        ctx.ellipse(8, 14, 3, 4.5, -0.25, 0, TAU);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(16, 9, 3, 4.5, 0.25, 0, TAU);
-        ctx.fill();
+        ctx.moveTo(13.4, 3.2);
+        ctx.lineTo(17.2, 8.4);
+        ctx.moveTo(15.8, 2.8);
+        ctx.lineTo(19.6, 8);
+        ctx.stroke();
         break;
       case 'heart':
         ctx.beginPath();
@@ -462,6 +521,61 @@ export function createRadialMenu(G) {
         ctx.closePath();
         ctx.fill();
         break;
+      case 'gear': {
+        const r0 = 7.1;
+        const r1 = 9.6;
+        const half = 0.17;
+        const gap = 0.29;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * TAU - Math.PI / 2;
+          const pts = [
+            [r0, a - gap], [r1, a - half], [r1, a + half], [r0, a + gap],
+          ];
+          for (let j = 0; j < pts.length; j++) {
+            const px = 12 + Math.cos(pts[j][1]) * pts[j][0];
+            const py = 12 + Math.sin(pts[j][1]) * pts[j][0];
+            if (i === 0 && j === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          const na = ((i + 1) / 8) * TAU - Math.PI / 2;
+          for (const t of [0.33, 0.66]) {
+            const aa = a + gap + (na - gap - (a + gap)) * t;
+            ctx.lineTo(12 + Math.cos(aa) * r0, 12 + Math.sin(aa) * r0);
+          }
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(12, 12, 3.3, 0, TAU);
+        ctx.stroke();
+        break;
+      }
+      case 'walk':
+        ctx.beginPath();
+        ctx.arc(14, 4.7, 2.2, 0, TAU);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(13.3, 7.4);
+        ctx.lineTo(10.7, 12.7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(12.2, 9.4);
+        ctx.lineTo(17.7, 11.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(12.5, 10.3);
+        ctx.lineTo(6.8, 8.8);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(10.7, 12.7);
+        ctx.lineTo(6.1, 19.6);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(10.7, 12.7);
+        ctx.lineTo(15.4, 19.1);
+        ctx.stroke();
+        break;
       default:
         ctx.beginPath();
         ctx.arc(12, 12, 5, 0, TAU);
@@ -470,112 +584,139 @@ export function createRadialMenu(G) {
     ctx.restore();
   }
 
-  function text(str, x, y, size, color, weight = '600', max = 0) {
-    let px = size;
+  function textLine(str, x, y, width, size, color, weight = '500', zoom = 1, ox = 0, oy = 0) {
+    if (!str) return;
+    const s = state.scale * state.opening;
+    const devX = (state.cx + (x * zoom + ox) * s) * state.dpr;
+    const devY = (state.cy + (y * zoom + oy) * s) * state.dpr;
+    const px = size * s * state.dpr;
+    if (px <= 0.2) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.font = `${weight} ${px}px ${FONT}`;
-    if (max) {
-      const w = ctx.measureText(str).width;
-      if (w > max) {
-        px *= max / w;
-        ctx.font = `${weight} ${px}px ${FONT}`;
-      }
+    const measured = ctx.measureText(str).width;
+    const limit = width * s * state.dpr;
+    if (measured > limit && measured > 0) {
+      ctx.font = `${weight} ${(px * limit) / measured}px ${FONT}`;
     }
-    ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(str, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(str, devX, devY);
+    ctx.restore();
+  }
+
+  function drawCenterBackground(strength, radius) {
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    for (let ring = 0; ring <= 16; ring++) {
+      const t = ring / 16;
+      const a = 0.9 * strength * (1 - t * t * (3 - 2 * t));
+      g.addColorStop(t, `rgba(246,249,255,${a.toFixed(4)})`);
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, TAU);
+    ctx.fillStyle = g;
+    ctx.fill();
+  }
+
+  function drawPaw(x, y, size, alpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (paw.complete && paw.naturalWidth) {
+      ctx.drawImage(paw, x - size / 2, y - size / 2, size, size);
+    } else {
+      icon('paw', x, y, size * 0.8, '#f5a3c7', 1);
+    }
+    ctx.restore();
+  }
+
+  function drawRoot(i, now) {
+    const n = state.roots.length;
+    const root = state.roots[i];
+    let ease = reveal(now, state.openedAt, i);
+    if (i === 0) ease = Math.max(0.15, ease);
+    if (ease <= 0) return;
+    const active = state.active === i;
+    if (state.childFocus && !active) return;
+    const a = rootAngle(i, n);
+    const lift = state.lift[i] || 0;
+    const zoom = 0.72 + 0.28 * ease + 0.055 * lift;
+    const pull = -26 * (1 - ease) + 7.5 * lift;
+    const cx = Math.cos(a) * ROOT_R;
+    const cy = Math.sin(a) * ROOT_R;
+    const ox = cx * (1 - zoom) + Math.cos(a) * pull;
+    const oy = cy * (1 - zoom) + Math.sin(a) * pull;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(zoom, zoom);
+    drawSector(ROOT_IN, ROOT_OUT, a - Math.PI / n, a + Math.PI / n, tintColors(active ? 1 : 0), ease, active ? 1 : 0);
+    icon(root.icon, cx, cy, ROOT_ICON * (1 + 0.15 * lift), active ? '#ffffff' : cssHex(root.color), ease);
+    ctx.restore();
+  }
+
+  function drawCenter() {
+    ctx.setTransform(
+      state.scale * state.opening * state.dpr, 0, 0, state.scale * state.opening * state.dpr,
+      state.cx * state.dpr, state.cy * state.dpr,
+    );
+    if (state.active < 0) {
+      drawCenterBackground(0.78, 68);
+      drawPaw(0, 0, 44, 0.95);
+      return;
+    }
+    const root = state.roots[state.active];
+    if (!root) return;
+    const hovered = state.child >= 0 ? root.children?.[state.child] : null;
+    drawCenterBackground(1, 80);
+    if (!hovered) drawPaw(0, -5, 38, 1);
+    textLine(hovered ? hovered.label : root.label, 0, hovered ? 0 : 30, 140, 19, hovered ? '#f77daa' : '#52a9f8', '500');
+    if ((root.children?.length || 0) > 16) {
+      textLine(`${1} / ${Math.ceil(root.children.length / 16)}`, 0, 58, 80, 14, hovered ? '#f77daa' : '#52a9f8', '500');
+    }
+  }
+
+  function drawChildren(now) {
+    if (state.active < 0) return;
+    const root = state.roots[state.active];
+    if (!rootHasChildren(root)) return;
+    const n = state.roots.length;
+    const kids = root.children;
+    const step = stepFor(kids.length);
+    const started = state.changedAt || state.openedAt;
+    for (let i = 0; i < kids.length; i++) {
+      const ease = reveal(now, started, i);
+      if (ease <= 0) continue;
+      const a = childAngle(state.active, i, n, kids.length);
+      const hover = state.child === i;
+      const zoom = 0.72 + 0.28 * ease + (hover ? 0.06 : 0);
+      const pull = -26 * (1 - ease) + (hover ? 6 : 0);
+      const cx = Math.cos(a) * CHILD_R;
+      const cy = Math.sin(a) * CHILD_R;
+      const ox = cx * (1 - zoom) + Math.cos(a) * pull;
+      const oy = cy * (1 - zoom) + Math.sin(a) * pull;
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(zoom, zoom);
+      drawSector(CHILD_IN, CHILD_OUT, a - step / 2, a + step / 2, tintColors(hover ? 1 : 0), ease, hover ? 1 : 0);
+      textLine(kids[i].label, cx, cy, step > 0.4 ? 92 : 62, 14, hover ? '#ffffff' : '#181c28', '500', zoom, ox, oy);
+      ctx.restore();
+    }
   }
 
   function draw(now) {
     const W = canvas.width;
     const H = canvas.height;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, W, H);
     const openU = Math.min(1, (now - state.openedAt) / 700);
     state.opening = 0.85 + 0.15 * (1 - Math.pow(1 - openU, 4));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
     const s = state.scale * state.opening * state.dpr;
     ctx.setTransform(s, 0, 0, s, state.cx * state.dpr, state.cy * state.dpr);
     const n = state.roots.length;
     if (!n) return;
-    const half = Math.PI / n;
-
-    for (let i = 0; i < n; i++) {
-      const root = state.roots[i];
-      const ease = clamp((now - state.openedAt - i * 22) / 360, 0, 1);
-      const shown = 1 - Math.pow(1 - ease, 3);
-      if (shown <= 0) continue;
-      const active = state.active === i;
-      if (state.childFocus && !active) continue;
-      const a = rootAngle(i, n);
-      const lift = state.lift[i] || 0;
-      const radius = ROOT_R + 7.5 * lift;
-      const ix = Math.cos(a) * radius;
-      const iy = Math.sin(a) * radius;
-      const colors = active ? [0x6ec2ff, 0x54aeff, 0x1e82f0] : [0xffffff, 0xf8fbff, 0xf1f6ff];
-      drawSector(ROOT_IN, ROOT_OUT, a - half, a + half, colors, 0.97 * shown, active);
-      ctx.globalAlpha = shown;
-      const color = active ? '#ffffff' : cssHex(root.color);
-      icon(root.icon, ix, iy, 38, color);
-      ctx.globalAlpha = 1;
-    }
-
-    if (state.active >= 0) {
-      const a = state.spin;
-      ctx.beginPath();
-      ctx.arc(0, 0, ROOT_OUT + 12, a - half, a + half);
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = 'rgba(84,174,255,.92)';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, ROOT_OUT + 12, a, a + 0.001);
-      ctx.strokeStyle = 'rgba(255,255,255,.95)';
-      ctx.lineWidth = 5;
-      ctx.stroke();
-    }
-
-    const activeRoot = state.active >= 0 ? state.roots[state.active] : null;
-    if (activeRoot && rootHasChildren(activeRoot)) {
-      const kids = activeRoot.children;
-      const step = stepFor(kids.length);
-      const base = rootAngle(state.active, n);
-      const halfChild = step / 2;
-      for (let i = 0; i < kids.length; i++) {
-        const ca = base + (i - (kids.length - 1) / 2) * step;
-        const hot = state.child === i;
-        const radius = CHILD_R + (hot ? 6 : 0);
-        const ix = Math.cos(ca) * radius;
-        const iy = Math.sin(ca) * radius;
-        const colors = hot ? [0xff97be, 0xf77daa, 0xe34882] : [0xffffff, 0xf8fbff, 0xf1f6ff];
-        drawSector(CHILD_IN, CHILD_OUT, ca - halfChild, ca + halfChild, colors, 0.97, hot);
-        text(kids[i].label, ix, iy, 16, hot ? '#ffffff' : '#1d3a4d', '700', 96);
-      }
-    }
-
-    const rg = ctx.createRadialGradient(0, 0, 8, 0, 0, 80);
-    rg.addColorStop(0, 'rgba(255,253,247,.98)');
-    rg.addColorStop(0.7, 'rgba(247,251,254,.92)');
-    rg.addColorStop(1, 'rgba(247,251,254,0)');
-    ctx.beginPath();
-    ctx.arc(0, 0, 80, 0, TAU);
-    ctx.fillStyle = rg;
-    ctx.fill();
-    const picked = state.child >= 0 && activeRoot?.children?.[state.child] ? activeRoot.children[state.child].label : '';
-    const title = picked || (activeRoot ? activeRoot.label : G.t('action.trip'));
-    let sub = '右键 / T 关闭';
-    if (activeRoot) sub = rootHasChildren(activeRoot) ? '1 / 1' : '';
-    if (paw.complete && paw.naturalWidth) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, 35, 0, TAU);
-      ctx.clip();
-      ctx.drawImage(paw, -27, -44, 54, 54);
-      ctx.restore();
-    } else {
-      icon('paw', 0, -18, 30, '#54aeff');
-    }
-    text(title, 0, 30, picked ? 22 : 20, picked ? '#f77daa' : '#25658d', '700', 148);
-    if (sub) text(sub, 0, 57, 14, '#7d99ab', '500', 148);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < n; i++) drawRoot(i, now);
+    drawCenter();
+    drawChildren(now);
   }
 
   function frame(now) {
@@ -586,10 +727,6 @@ export function createRadialMenu(G) {
       const target = state.active === i ? 1 : 0;
       state.lift[i] += (target - state.lift[i]) * (1 - Math.exp(-17 * dt));
     }
-    if (state.active >= 0) {
-      const target = rootAngle(state.active, state.roots.length);
-      state.spin += angleDist(target, state.spin) * (1 - Math.exp(-12 * dt));
-    }
     draw(now);
     state.raf = requestAnimationFrame(frame);
   }
@@ -598,44 +735,28 @@ export function createRadialMenu(G) {
     if (!state.open) return false;
     const n = state.roots.length;
     if (e.code === 'Escape') {
-      if (state.active >= 0) {
-        state.active = -1;
-        state.child = -1;
-        state.childFocus = false;
-      } else close();
+      if (state.active >= 0 && rootHasChildren(state.roots[state.active])) select(-1, -1);
+      else close();
       return true;
     }
     if (e.code === 'ArrowRight' || e.code === 'KeyD' || (e.code === 'Tab' && !e.shiftKey)) {
-      if (state.childFocus && state.child >= 0 && state.roots[state.active]?.children?.length) {
-        const kids = state.roots[state.active].children.length;
-        state.child = (state.child - 1 + kids) % kids;
-      } else {
-        state.active = state.active < 0 ? 0 : (state.active - 1 + n) % n;
-        state.child = -1;
-        state.childFocus = !!state.roots[state.active]?.children?.length;
-      }
+      const kids = state.roots[state.active]?.children?.length || 0;
+      if (state.child >= 0 && kids) select(state.active, (state.child - 1 + kids) % kids);
+      else select(state.active < 0 ? (n - 1) % n : (state.active - 1 + n) % n, -1);
       return true;
     }
     if (e.code === 'ArrowLeft' || e.code === 'KeyA' || (e.code === 'Tab' && e.shiftKey)) {
-      if (state.childFocus && state.child >= 0 && state.roots[state.active]?.children?.length) {
-        const kids = state.roots[state.active].children.length;
-        state.child = (state.child + 1) % kids;
-      } else {
-        state.active = state.active < 0 ? 0 : (state.active + 1) % n;
-        state.child = -1;
-        state.childFocus = !!state.roots[state.active]?.children?.length;
-      }
+      const kids = state.roots[state.active]?.children?.length || 0;
+      if (state.child >= 0 && kids) select(state.active, (state.child + 1) % kids);
+      else select(state.active < 0 ? 0 : (state.active + 1) % n, -1);
       return true;
     }
     if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-      if (rootHasChildren(state.roots[state.active])) {
-        state.childFocus = true;
-        state.child = 0;
-      }
+      if (state.child < 0 && rootHasChildren(state.roots[state.active])) select(state.active, 0);
       return true;
     }
     if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Backspace') {
-      state.child = -1;
+      select(state.active, -1);
       state.childFocus = false;
       return true;
     }

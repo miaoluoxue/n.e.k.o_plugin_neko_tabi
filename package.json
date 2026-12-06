@@ -3,14 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Nekotabi — catgirl open-world companion plugin",
+  "description": "Nekotabi \u2014 catgirl open-world companion plugin",
   "scripts": {
     "dev": "python tools/dev_server.py --port 5190",
     "build": "node build.mjs",
     "test:frontend": "node --test tests/frontend.test.mjs",
     "test:reference": "node --test tests/reference-assets.test.mjs",
     "test:sprite": "node --test tests/catgirl-sprite.test.mjs",
-    "release": "node build.mjs --release"
+    "release": "node build.mjs --release",
+    "test:furniture": "node --test tests/furniture-catalog.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

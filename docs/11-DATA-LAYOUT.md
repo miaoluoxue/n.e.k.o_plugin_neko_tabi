@@ -36,6 +36,7 @@ data/
 - `catgirl/`：猫娘活动目录与后续行为数据。
 - `economy/`：商品、商店与价格数据。
 - `home/`：房屋模块、家具与摆放数据。
+  - `furniture.json`：家具目录。`id`、`name`、`model`（`assets/manifest.json` 的 key）、`category`、`size` [宽, 高, 深]（m）、`place`（`floor` 或 `rug`，地毯可垫在家具下）、`wall`（靠墙摆放的家具）、`use`（`type` + `slots[]`：`at` [x, y, z]、`yaw`、`pose`、`approach` [x, z]，均为家具本地坐标、正面 `+Z`；`catgirlOnly` 只给猫娘）、`light`（`at`、`color`、`intensity`、`range`）。
 - `text/`：可轮换的内容文案；后续可以加 `loading-lines.*.json`、`catgirl-lines.*.json`。
 
 `data/world/discoveries.json` 每项字段：

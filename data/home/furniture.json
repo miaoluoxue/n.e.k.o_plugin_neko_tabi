@@ -1,7 +1,36 @@
 [
-  { "id": "bed", "name": "床", "size": [1.4, 0.6, 2], "interaction": "sleep" },
-  { "id": "table", "name": "桌子", "size": [1.2, 0.75, 0.8], "interaction": "eat" },
-  { "id": "sofa", "name": "沙发", "size": [2, 0.8, 0.9], "interaction": "sit" },
-  { "id": "tv", "name": "电视", "size": [1.2, 0.9, 0.2], "interaction": "watch" },
-  { "id": "tub", "name": "浴缸", "size": [1.6, 0.6, 0.8], "interaction": "bath" }
+  { "id": "bed", "name": "双人床", "model": "furn_bed", "category": "bedroom", "size": [1.54, 1.0, 2.17], "place": "floor", "wall": true,
+    "use": { "type": "sleep", "slots": [
+      { "at": [-0.36, 0.55, -0.2], "yaw": 0, "pose": "lie", "approach": [-1.05, 0.2] },
+      { "at": [0.36, 0.55, -0.2], "yaw": 0, "pose": "lie", "approach": [1.05, 0.2] } ] } },
+  { "id": "nightstand", "name": "床头柜", "model": "furn_nightstand", "category": "bedroom", "size": [0.48, 0.86, 0.45], "place": "floor", "wall": true,
+    "light": { "at": [0.1, 0.78, -0.04], "color": "#ffd9a0", "intensity": 0.8, "range": 4 } },
+  { "id": "wardrobe", "name": "衣柜", "model": "furn_wardrobe", "category": "bedroom", "size": [1.26, 2.03, 0.68], "place": "floor", "wall": true },
+  { "id": "desk", "name": "书桌", "model": "furn_desk", "category": "study", "size": [1.2, 0.81, 0.6], "place": "floor", "wall": true,
+    "use": { "type": "study", "slots": [ { "at": [0, 0, 0.62], "yaw": 3.1416, "pose": "stand", "approach": [0, 0.9] } ] } },
+  { "id": "chair", "name": "椅子", "model": "furn_chair", "category": "study", "size": [0.45, 0.96, 0.46], "place": "floor", "wall": false,
+    "use": { "type": "sit", "slots": [ { "at": [0, 0.48, 0.02], "yaw": 0, "pose": "sit", "approach": [0, 0.62] } ] } },
+  { "id": "dining_table", "name": "餐桌", "model": "furn_dining_table", "category": "kitchen", "size": [1.2, 0.97, 0.8], "place": "floor", "wall": false,
+    "use": { "type": "eat", "slots": [
+      { "at": [0, 0, 0.72], "yaw": 3.1416, "pose": "stand", "approach": [0, 1.0] },
+      { "at": [0, 0, -0.72], "yaw": 0, "pose": "stand", "approach": [0, -1.0] } ] } },
+  { "id": "sofa", "name": "沙发", "model": "furn_sofa", "category": "living", "size": [1.9, 0.81, 0.85], "place": "floor", "wall": true,
+    "use": { "type": "sit", "slots": [
+      { "at": [-0.42, 0.45, 0.08], "yaw": 0, "pose": "sit", "approach": [-0.42, 0.8] },
+      { "at": [0.42, 0.45, 0.08], "yaw": 0, "pose": "sit", "approach": [0.42, 0.8] } ] } },
+  { "id": "coffee_table", "name": "茶几", "model": "furn_coffee_table", "category": "living", "size": [1.0, 0.5, 0.55], "place": "floor", "wall": false },
+  { "id": "tv_stand", "name": "电视柜", "model": "furn_tv_stand", "category": "living", "size": [1.4, 1.3, 0.46], "place": "floor", "wall": true,
+    "use": { "type": "watch", "slots": [ { "at": [0, 0, 2.2], "yaw": 3.1416, "pose": "stand", "approach": [0, 2.2] } ] } },
+  { "id": "bookshelf", "name": "书架", "model": "furn_bookshelf", "category": "study", "size": [0.9, 1.8, 0.35], "place": "floor", "wall": true,
+    "use": { "type": "read", "slots": [ { "at": [0, 0, 0.6], "yaw": 3.1416, "pose": "stand", "approach": [0, 0.75] } ] } },
+  { "id": "stove", "name": "灶台", "model": "furn_stove", "category": "kitchen", "size": [1.22, 1.5, 0.64], "place": "floor", "wall": true,
+    "use": { "type": "cook", "slots": [ { "at": [0, 0, 0.62], "yaw": 3.1416, "pose": "stand", "approach": [0, 0.8] } ] } },
+  { "id": "bathtub", "name": "浴缸", "model": "furn_bathtub", "category": "bath", "size": [1.6, 0.88, 0.8], "place": "floor", "wall": true,
+    "use": { "type": "bath", "slots": [ { "at": [0, 0.3, 0], "yaw": 1.5708, "pose": "lie", "approach": [0, 0.75] } ] } },
+  { "id": "floor_lamp", "name": "落地灯", "model": "furn_floor_lamp", "category": "light", "size": [0.41, 1.58, 0.4], "place": "floor", "wall": false,
+    "light": { "at": [0, 1.42, 0], "color": "#ffd9a0", "intensity": 1.2, "range": 6 } },
+  { "id": "rug", "name": "地毯", "model": "furn_rug", "category": "decor", "size": [2.0, 0.02, 1.4], "place": "rug", "wall": false },
+  { "id": "plant", "name": "盆栽", "model": "furn_plant", "category": "decor", "size": [0.56, 1.09, 0.56], "place": "floor", "wall": false },
+  { "id": "cat_bed", "name": "猫窝", "model": "furn_cat_bed", "category": "bedroom", "size": [0.7, 0.24, 0.6], "place": "floor", "wall": false,
+    "use": { "type": "nap", "catgirlOnly": true, "slots": [ { "at": [0, 0.1, 0], "yaw": 0, "pose": "curl", "approach": [0, 0.65] } ] } }
 ]

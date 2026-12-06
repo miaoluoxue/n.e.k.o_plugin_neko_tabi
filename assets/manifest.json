@@ -756,5 +756,355 @@
     "license": "MIT",
     "source": "Reference terrain data texture (majo-no-tabitabi 2.1.0, MIT)",
     "notes": "gzip of a 2560 x 2560 RGBA half-float height / road / river DataTexture used by the reference render layer"
+  },
+  "furn_bed": {
+    "file": "models/furniture/furn_bed.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.54,
+      1.0,
+      2.17
+    ],
+    "tris": 528,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Trim_White",
+      "M_Fabric_Blue",
+      "M_Fabric_Cream"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_nightstand": {
+    "file": "models/furniture/furn_nightstand.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      0.48,
+      0.86,
+      0.45
+    ],
+    "tris": 488,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Wood_Light",
+      "M_Brass",
+      "M_WarmLight"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_wardrobe": {
+    "file": "models/furniture/furn_wardrobe.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.26,
+      2.03,
+      0.68
+    ],
+    "tris": 396,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Door_Blue",
+      "M_Trim_White",
+      "M_Brass"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_desk": {
+    "file": "models/furniture/furn_desk.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.2,
+      0.81,
+      0.6
+    ],
+    "tris": 396,
+    "materials": [
+      "M_Wood_Light",
+      "M_Wood_Warm",
+      "M_Brass",
+      "M_Book_A",
+      "M_Book_B"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_chair": {
+    "file": "models/furniture/furn_chair.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      0.45,
+      0.96,
+      0.46
+    ],
+    "tris": 396,
+    "materials": [
+      "M_Wood_Light",
+      "M_Fabric_Cream",
+      "M_Wood_Warm"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_dining_table": {
+    "file": "models/furniture/furn_dining_table.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.2,
+      0.97,
+      0.8
+    ],
+    "tris": 328,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Fabric_Cream",
+      "M_Glass",
+      "M_Leaf"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_sofa": {
+    "file": "models/furniture/furn_sofa.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.9,
+      0.81,
+      0.85
+    ],
+    "tris": 420,
+    "materials": [
+      "M_Fabric_Blue",
+      "M_Wood_Warm",
+      "M_Fabric_Cream",
+      "M_Fabric_Pink"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_coffee_table": {
+    "file": "models/furniture/furn_coffee_table.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.0,
+      0.5,
+      0.55
+    ],
+    "tris": 236,
+    "materials": [
+      "M_Wood_Light",
+      "M_Wood_Warm",
+      "M_Trim_White"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_tv_stand": {
+    "file": "models/furniture/furn_tv_stand.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.4,
+      1.3,
+      0.46
+    ],
+    "tris": 484,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Trim_White",
+      "M_Metal_Dark",
+      "M_Screen"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_bookshelf": {
+    "file": "models/furniture/furn_bookshelf.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      0.9,
+      1.8,
+      0.35
+    ],
+    "tris": 2904,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Wood_Light",
+      "M_Fabric_Cream",
+      "M_Door_Blue",
+      "M_Book_B",
+      "M_Book_A"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_stove": {
+    "file": "models/furniture/furn_stove.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.22,
+      1.5,
+      0.64
+    ],
+    "tris": 636,
+    "materials": [
+      "M_Trim_White",
+      "M_Wood_Warm",
+      "M_Tile_Cream",
+      "M_Door_Blue",
+      "M_Brass",
+      "M_Metal_Dark"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_bathtub": {
+    "file": "models/furniture/furn_bathtub.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      1.6,
+      0.88,
+      0.8
+    ],
+    "tris": 448,
+    "materials": [
+      "M_Trim_White",
+      "M_Water",
+      "M_Brass"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_floor_lamp": {
+    "file": "models/furniture/furn_floor_lamp.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      0.41,
+      1.58,
+      0.4
+    ],
+    "tris": 184,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Brass",
+      "M_WarmLight",
+      "M_Trim_White"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_rug": {
+    "file": "models/furniture/furn_rug.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      2.0,
+      0.02,
+      1.4
+    ],
+    "tris": 132,
+    "materials": [
+      "M_Fabric_Cream",
+      "M_Fabric_Blue"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_plant": {
+    "file": "models/furniture/furn_plant.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      0.56,
+      1.09,
+      0.56
+    ],
+    "tris": 240,
+    "materials": [
+      "M_Clay",
+      "M_Wood_Warm",
+      "M_Leaf"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "furn_cat_bed": {
+    "file": "models/furniture/furn_cat_bed.glb",
+    "type": "model",
+    "license": "CC0 (original work)",
+    "author": "Nekotabi contributors",
+    "source": "Generated for Nekotabi in the cabin_shell style (bevelled boxes, cabin palette)",
+    "scale": 1,
+    "size": [
+      0.7,
+      0.24,
+      0.6
+    ],
+    "tris": 264,
+    "materials": [
+      "M_Fabric_Pink",
+      "M_Fabric_Cream",
+      "M_Fabric_Blue"
+    ],
+    "clips": [],
+    "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
   }
 }

@@ -21,6 +21,7 @@
 | [14-SYSTEM-MAP.md](14-SYSTEM-MAP.md) | 大功能系统地图、家园子分项、切片顺序与接口约定 |
 | [15-AUDIO.md](15-AUDIO.md) | 音频总线、音效映射、音乐与环境声导演、音量设置与素材授权 |
 | [16-COLLISION.md](16-COLLISION.md) | 模型碰撞规格、参考世界代理、小屋自动碰撞、玩家与平台接入 |
+| [16-ACTOR-INTERACT-HOME.md](16-ACTOR-INTERACT-HOME.md) | 角色位置、交互、家产状态三份契约 |
 | [GIT-WORKFLOW.md](GIT-WORKFLOW.md) | 作者署名、分支、提交、推送与令牌安全 |
 | [DEVELOPMENT-REQUIREMENTS.md](DEVELOPMENT-REQUIREMENTS.md) | 开发要求、仓库纪律、测试与提交规则 |
 

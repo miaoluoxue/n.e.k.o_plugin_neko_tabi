@@ -447,7 +447,7 @@ export const uiSystem = {
     const packed = G.homestead?.packed !== false;
     if (this.el.pack) this.el.pack.hidden = packed;
     if (this.el.unpack) this.el.unpack.hidden = !packed;
-    const prompt = G.world3d?.prompt || '';
+    const prompt = G.interact?.prompt || '';
     if (this.el.prompt) {
       this.el.prompt.textContent = prompt;
       this.el.prompt.classList.toggle('on', !!prompt);

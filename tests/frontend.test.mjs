@@ -11,6 +11,8 @@ import { teleportSystem as teleport } from '../src/teleport/teleport.js';
 import { locationOf } from '../src/world/locations.js';
 import { citySystem as city } from '../src/city/city.js';
 import { citySystem as shop } from '../src/city/city.js';
+import { interactSystem as interact } from '../src/interact/interact.js';
+import { createEvents } from '../src/core/events.js';
 import { bagRows } from '../src/ui/ui.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState, registerSaveProvider, resetSaveProviders } from '../src/core/save.js';
@@ -31,6 +33,7 @@ const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/
 const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
 const manifest = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../assets/manifest.json', import.meta.url)), 'utf8'));
 const modelColliders = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/physics/model-colliders.json', import.meta.url)), 'utf8'));
+const localeZh = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../locales/zh-CN.json', import.meta.url)), 'utf8'));
 
 function fakeGame() {
   return {
@@ -901,4 +904,254 @@ test('every event emitted or listened to is declared in the contract', () => {
   }
   const missing = [...used].filter((name) => !declared.has(name));
   assert.deepEqual(missing, []);
+});
+
+function interactHarness(overrides = {}) {
+  const logs = [];
+  const emitted = [];
+  let pendingPress = false;
+  let openedShop = null;
+  const events = createEvents();
+  const rawEmit = events.emit.bind(events);
+  events.emit = (name, payload) => {
+    emitted.push({ name, payload });
+    return rawEmit(name, payload);
+  };
+  const G = {
+    ...fakeGame(),
+    mode: 'avatar',
+    titleOpen: false,
+    shopOpen: false,
+    bagOpen: false,
+    settingsOpen: false,
+    journalOpen: false,
+    radialOpen: false,
+    events,
+    time: { now: 10, secondsOfDay: 12 * 3600 },
+    player: { pos: { x: 0, y: 0, z: 0 }, flying: false },
+    world: { heightAt: () => 0, isWater: () => false, inBounds: () => true, data: { home: { x: 300, z: 292 } } },
+    input: {
+      pressed: (action) => {
+        if (action !== 'interact' || !pendingPress) return false;
+        pendingPress = false;
+        return true;
+      },
+    },
+    ui: { openShop: (id) => { openedShop = id; return true; } },
+    t: (key, params = {}) => String(localeZh[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? `{${k}}`)),
+    log: (text) => logs.push(text),
+    ...overrides,
+  };
+  G.systems = overrides.systems || [teleport, interact, city];
+  interact.init(G);
+  return {
+    G,
+    logs,
+    emitted,
+    pressInteract: () => { pendingPress = true; },
+    openedShop: () => openedShop,
+  };
+}
+
+test('interact shows teleport prompt for unlocked node and uses it on E', () => {
+  const savedNodes = teleport.nodes;
+  const savedShops = city.shops;
+  teleport.nodes = teleports.map((n) => ({ ...n, unlocked: n.id === 'town_gate' }));
+  city.shops = [];
+  try {
+    const h = interactHarness();
+    h.G.player.pos = { x: 199, y: 0, z: -118 };
+    interact.update(h.G);
+    assert.equal(interact.prompt, '按 E 传送到 灯镇法阵');
+    h.pressInteract();
+    interact.update(h.G);
+    assert.equal(h.G.player.pos.x, 196);
+    assert.equal(h.G.player.pos.z, -118);
+    assert.ok(h.emitted.some((e) => e.name === 'teleport:use' && e.payload.id === 'town_gate'));
+    assert.ok(h.emitted.some((e) => e.name === 'interact:used' && e.payload.id === 'teleport:town_gate'));
+  } finally {
+    teleport.nodes = savedNodes;
+    city.shops = savedShops;
+  }
+});
+
+test('interact prompts unlock for locked node and unlocks it on E', () => {
+  const savedNodes = teleport.nodes;
+  const savedShops = city.shops;
+  teleport.nodes = teleports.map((n) => ({ ...n }));
+  city.shops = [];
+  try {
+    const h = interactHarness();
+    h.G.player.pos = { x: 210, y: 0, z: 283 };
+    interact.update(h.G);
+    assert.equal(interact.prompt, '按 E 点亮法阵：花甸石');
+    h.pressInteract();
+    interact.update(h.G);
+    assert.equal(teleport.nodes.find((n) => n.id === 'meadow_stone').unlocked, true);
+    interact.update(h.G);
+    assert.equal(interact.prompt, '按 E 传送到 花甸石');
+  } finally {
+    teleport.nodes = savedNodes;
+    city.shops = savedShops;
+  }
+});
+
+test('interact handles closed shop cooldown and open shop use', () => {
+  const savedNodes = teleport.nodes;
+  const savedShops = city.shops;
+  teleport.nodes = [];
+  city.shops = shops.map((s) => ({ ...s }));
+  try {
+    const h = interactHarness();
+    h.G.player.pos = { x: 186, y: 0, z: -110 };
+    h.G.time = { now: 10, secondsOfDay: 21 * 3600 };
+    interact.update(h.G);
+    assert.equal(interact.prompt, '灯镇杂货店收摊了');
+    h.pressInteract();
+    interact.update(h.G);
+    assert.equal(h.openedShop(), null);
+    assert.deepEqual(h.logs, ['灯镇杂货店收摊了，8 点才开门。']);
+
+    h.G.time.now = 10.5;
+    h.pressInteract();
+    interact.update(h.G);
+    assert.equal(h.logs.length, 1);
+
+    h.G.time.now = 11.2;
+    h.pressInteract();
+    interact.update(h.G);
+    assert.equal(h.logs.length, 2);
+
+    h.G.time.secondsOfDay = 12 * 3600;
+    interact.update(h.G);
+    assert.equal(interact.prompt, '按 E 逛灯镇杂货店');
+    h.pressInteract();
+    interact.update(h.G);
+    assert.equal(h.openedShop(), 'general');
+  } finally {
+    teleport.nodes = savedNodes;
+    city.shops = savedShops;
+  }
+});
+
+test('interact clears prompt and ignores E in observation mode or when a panel is open', () => {
+  const savedNodes = teleport.nodes;
+  const savedShops = city.shops;
+  teleport.nodes = teleports.map((n) => ({ ...n, unlocked: n.id === 'town_gate' }));
+  city.shops = [];
+  try {
+    const h = interactHarness();
+    h.G.player.pos = { x: 196, y: 0, z: -118 };
+    interact.update(h.G);
+    assert.equal(interact.prompt, '按 E 传送到 灯镇法阵');
+
+    h.G.mode = 'observation';
+    h.pressInteract();
+    interact.update(h.G);
+    assert.equal(interact.prompt, null);
+    assert.equal(interact.target, null);
+    assert.equal(h.emitted.length, 0);
+
+    h.G.mode = 'avatar';
+    for (const flag of ['titleOpen', 'shopOpen', 'bagOpen', 'settingsOpen', 'journalOpen', 'radialOpen']) {
+      h.G[flag] = true;
+      h.pressInteract();
+      interact.update(h.G);
+      assert.equal(interact.prompt, null, flag);
+      assert.equal(interact.target, null, flag);
+      assert.equal(h.emitted.length, 0, flag);
+      h.G[flag] = false;
+    }
+  } finally {
+    teleport.nodes = savedNodes;
+    city.shops = savedShops;
+  }
+});
+
+test('interact gives teleport priority over shop when both are within radius', () => {
+  const savedNodes = teleport.nodes;
+  const savedShops = city.shops;
+  teleport.nodes = [{ id: 'near_gate', name: '近法阵', x: 104, z: 100, unlocked: true }];
+  city.shops = [{ id: 'near_shop', name: '近商店', x: 102, z: 100, hours: [0, 24] }];
+  try {
+    const h = interactHarness();
+    h.G.player.pos = { x: 100, y: 0, z: 100 };
+    interact.update(h.G);
+    assert.equal(interact.target?.id, 'teleport:near_gate');
+    assert.equal(interact.prompt, '按 E 传送到 近法阵');
+
+    const offA = interact.register({
+      id: 'test:far', kind: 'test', radius: 10, priority: 20, modes: ['avatar'],
+      where: () => ({ space: 'world', floor: null, x: 103, z: 100 }),
+    });
+    const offB = interact.register({
+      id: 'test:close', kind: 'test', radius: 10, priority: 20, modes: ['avatar'],
+      where: () => ({ space: 'world', floor: null, x: 101, z: 100 }),
+    });
+    try {
+      assert.equal(interact.query(h.G, { space: 'world', floor: null, x: 100, z: 100 })?.id, 'test:close');
+    } finally {
+      offA();
+      offB();
+    }
+  } finally {
+    teleport.nodes = savedNodes;
+    city.shops = savedShops;
+  }
+});
+
+test('interact query ignores items from a different space or floor', () => {
+  const savedNodes = teleport.nodes;
+  const savedShops = city.shops;
+  teleport.nodes = teleports.map((n) => ({ ...n, unlocked: n.id === 'town_gate' }));
+  city.shops = [];
+  let off = () => {};
+  try {
+    const h = interactHarness();
+    off = interact.register({
+      id: 'home:bed',
+      kind: 'furniture',
+      radius: 4,
+      priority: 99,
+      modes: ['avatar'],
+      where: () => ({ space: 'home', floor: '1F', x: 196, z: -118 }),
+      label: () => ({ key: 'interact.use', params: { name: '床' } }),
+    });
+    const worldHit = interact.query(h.G, { space: 'world', floor: null, x: 196, z: -118 });
+    assert.equal(worldHit?.id, 'teleport:town_gate');
+    const homeHit = interact.query(h.G, { space: 'home', floor: '1F', x: 196, z: -118 });
+    assert.equal(homeHit?.id, 'home:bed');
+    const otherFloorHit = interact.query(h.G, { space: 'home', floor: '2F', x: 196, z: -118 });
+    assert.equal(otherFloorHit, null);
+  } finally {
+    off();
+    teleport.nodes = savedNodes;
+    city.shops = savedShops;
+  }
+});
+
+test('home_gate interactable moves when homestead unpacks elsewhere', () => {
+  const savedNodes = teleport.nodes;
+  const savedShops = city.shops;
+  const savedSite = { ...homestead.site };
+  const savedPacked = homestead.packed;
+  teleport.nodes = teleports.map((n) => ({ ...n }));
+  city.shops = [];
+  homestead.site = { x: 300, z: 292, yaw: 0 };
+  homestead.packed = true;
+  try {
+    const h = interactHarness({ teleport });
+    h.G.player.pos = { x: 152, y: 0, z: 320 };
+    assert.equal(interact.query(h.G, { space: 'world', floor: null, x: 312, z: 312 })?.id, 'teleport:home_gate');
+    assert.equal(homestead.unpack(h.G, 140, 300).ok, true);
+    assert.equal(interact.query(h.G, { space: 'world', floor: null, x: 312, z: 312 }), null);
+    interact.update(h.G);
+    assert.equal(interact.target?.id, 'teleport:home_gate');
+    assert.equal(interact.prompt, '按 E 传送到 家门口');
+  } finally {
+    teleport.nodes = savedNodes;
+    city.shops = savedShops;
+    homestead.site = savedSite;
+    homestead.packed = savedPacked;
+  }
 });

@@ -112,7 +112,8 @@ HostBridge {
 | `homestead` | 小屋打包/选址/展开/收回、房产 |
 | `build` | 模块化部件、放置、校验、撤销 |
 | `interior` | 室内场景、房间、家具摆放 |
-| `interact` | 交互锚点、提示、射线/距离 |
+| `furniture` | 家具目录、摆放、收起、校验、使用与预约，状态写入 `homestead.Property` |
+| `interact` | 可交互物注册与提供方收集、同空间优先级/距离查询、统一提示与 `canUse/use` |
 | `city` | 商店/摊位/NPC/房产锚点 |
 | `economy` | 货币、库存、买卖、特价 |
 | `save` | v3 schema、v2 迁移、损坏备份、系统快照 provider |

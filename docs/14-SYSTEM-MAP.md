@@ -23,7 +23,7 @@
 | 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理 | 基础 | 见第 4 节；室内、家具、家具交互仍缺失 |
 | 城市 | 商店、摊位、NPC、房产、营业时间 | `src/city/city.js`、`data/economy/shops.json` | 2 个商店、每日库存、营业时间 | 基础 | 无 NPC、无房产、无摊位经营、无猫娘自主购物 |
 | 经济与物品 | 货币、背包、买卖、物品目录 | `src/economy/economy.js`、`data/economy/items.json` | 星屑、库存、购买、喂食/送礼 | 基础 | 商品与家具两套数据；无出售 UI；无统一物品主目录 |
-| 交互 | 交互注册、提示、动词、可达性 | `src/interact/interact.js`、`three-world.updateInteraction` | 注册表、最近查询；传送/商店提示硬编码在 render | 骨架 | 未收口；家具交互接入会形成第三套逻辑 |
+| 交互 | 交互注册、提示、动词、可达性 | `src/interact/interact.js` | 注册表、`interactables(G)` 收集、同空间优先级/距离查询、传送与商店收口 | 可用 | 门与家具交互待后续切片注册；角色坐标暂读 `player.pos` 待 `actors.js` 接入 |
 | UI | HUD、圆盘、手记、行囊、商店、设置、地图、标题 | `src/ui/` | HUD、10 项圆盘、手记、行囊、商店、设置、小地图、标题页 | 可用 | 无建造/家具/室内 UI；`ui.js` 单体化 |
 | 音频 | 总线、音量、音效、环境声、音乐导演 | `src/audio/`、`src/audio/sounds.js` | WebAudio 图、24 声部、解码缓存、10 环境声床、7 首配乐、事件映射、设置面板 | 可用 | 无室内/家具音效；无战斗/结局曲目；OGG 在 Safari 兼容性待补 |
 | 关系与叙事 | 请求/邀请、共同活动、关系阶段、手记、对话 | `src/catgirl/catgirl.js`、`src/ui/ui.js` | 关系值/阶段、抚摸/喂食/送礼、主动邀请、日志 | 可用 | 无对话 UI、无结构化手记、共同活动未绑定到达与家具 |
@@ -56,6 +56,7 @@ catgirl:activity / catgirl:idea / catgirl:ideaAccepted / catgirl:ideaDeclined
 catgirl:guide / catgirl:guideArrived / catgirl:homeMoved / catgirl:stage
 homestead:packed / homestead:unpacked
 teleport:unlock / teleport:use
+actor:moved / interact:used / interact:refresh
 shop:opened / shop:closed / economy:buy / economy:use / city:restock
 bag:opened / bag:closed / journal:opened / journal:closed / settings:opened / settings:closed
 world:discovered / world:discoveredAll
@@ -106,7 +107,7 @@ ui.panel
 
 | 阶段 | 先做什么 | 产出 | 依赖 |
 |---|---|---|---|
-| 1 | 定 Actor / Interact / Home 三份契约 | 位置、交互、家产状态统一 | 无 |
+| 1 | 定 Actor / Interact / Home 三份契约 | 位置、交互、家产状态统一（见 16） | 无 |
 | 2 | 收口 Interact | 传送/商店/门/家具统一提示与 `canUse/use` | Actor |
 | 3 | 做 H2.1 两层室内壳 | 能进 1F/2F/阳台 | Home 契约 |
 | 4 | 做 H3/H4 家具目录与摆放 | 家具能摆、收、存 | 室内壳 |

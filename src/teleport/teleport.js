@@ -71,6 +71,36 @@ export const teleportSystem = {
     return true;
   },
 
+  interactables() {
+    const ok = { ok: true };
+    const list = [];
+    for (const node of this.nodes) {
+      const loc = { space: 'world', floor: null, x: node.x, z: node.z };
+      const params = { name: node.name };
+      const useLabel = { key: 'interact.use', params };
+      const unlockLabel = { key: 'interact.unlock', params };
+      list.push({
+        id: `teleport:${node.id}`,
+        kind: 'teleport',
+        radius: 6,
+        priority: 11,
+        modes: ['avatar'],
+        where: () => {
+          loc.x = node.x;
+          loc.z = node.z;
+          return loc;
+        },
+        label: () => {
+          params.name = node.name;
+          return node.unlocked ? useLabel : unlockLabel;
+        },
+        canUse: () => ok,
+        use: (g) => (node.unlocked ? this.use(g, node.id) : this.unlock(g, node.id)),
+      });
+    }
+    return list;
+  },
+
   snapshot() {
     return { unlocked: this.nodes.filter((n) => n.unlocked).map((n) => n.id) };
   },

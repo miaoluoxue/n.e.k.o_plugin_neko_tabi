@@ -239,3 +239,9 @@
 - 现象：打开游戏先看到一次标题页，点「开始旅行」后页面刷新，又回到标题页；第一次没音乐，第二次有，看起来像载入了两回。
 - 原因：`initTitle` 的 `startNew` 在 `hasSave()` 为真时调用 `onNewGame`，清档并 `location.reload()`，整页重新走 boot 和标题页。
 - 处理：有存档时隐藏「开始旅行」，只显示主按钮「继续上次」，标题页不再触发刷新；无存档时只显示「开始旅行」。标题页的「UI / 玩法大纲」开发入口也已移除，静态页只保留 URL 直开。
+
+## 40. 参考植被缺少模型时，花会按 6 m 兜底尺寸长成巨物
+
+- 现象：参考世界的花丛比树还高，橙黄色雏菊一簇能到 6–7 m；近看灌木和蕨类也偏大。
+- 原因：参考 `buildProcModel` 先用 `assetBox(G, sp.asset)` 量原模型，再按 `H`、`R` 生成程序化花草。我们的 `G.assets.model` 只预载了雕塑，植物 GLB 返回 null，`assetBox` 为 null，代码退回 `H = 6`、`R = 2.5`，所有花都按 6 m 高生成。
+- 处理：把参考项目 `assets/models/nature/` 下 87 个树木、灌木、花草、岩石模型复制到 `assets/majo/models/nature/`，并把条目合并进 `assets/majo/manifest.json`；`reference-assets.js` 启动时预载，`assetBox` 就能量到真实尺寸（`plant_flower_1` 高 0.5 m，程序化花约 0.57 m）。`tests/reference-assets.test.mjs` 会检查这批模型、尺寸和 CC-BY 授权。

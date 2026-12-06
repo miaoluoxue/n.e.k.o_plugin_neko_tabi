@@ -47,6 +47,20 @@ test('reference world sculpts and surface textures are vendored', () => {
   }
 });
 
+test('reference nature models are vendored for flora sizing', () => {
+  const manifest = JSON.parse(readFileSync(path.join(root, 'assets/majo/manifest.json'), 'utf8'));
+  const nature = Object.entries(manifest).filter(([, entry]) => String(entry.file || '').startsWith('models/nature/'));
+  assert.ok(nature.length >= 80, `nature entries ${nature.length}`);
+  for (const id of ['plant_flower_1', 'plant_flower_2', 'plant_flower_4', 'plant_bush_1', 'plant_fern_1', 'tree_broadleaf_1', 'rock_boulder_2']) {
+    const entry = manifest[id];
+    assert.ok(entry, id);
+    assert.ok(Array.isArray(entry.size) && entry.size.every((v) => v > 0), `${id} size`);
+    assert.ok(existsSync(path.join(root, 'assets/majo', entry.file)), `${id} -> ${entry.file}`);
+  }
+  assert.equal(manifest.plant_flower_1.license, 'CC-BY 3.0');
+  assert.ok(manifest.plant_flower_1.size[1] < 1, 'flower bbox stays small');
+});
+
 test('catgirl cabin shell is vendored and registered', () => {
   const manifest = JSON.parse(readFileSync(path.join(root, 'assets/manifest.json'), 'utf8'));
   const entry = manifest.cabin_shell;

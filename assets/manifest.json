@@ -756,5 +756,722 @@
     "license": "MIT",
     "source": "Reference terrain data texture (majo-no-tabitabi 2.1.0, MIT)",
     "notes": "gzip of a 2560 x 2560 RGBA half-float height / road / river DataTexture used by the reference render layer"
+  },
+  "amb_fire": {
+    "file": "audio/ambience/amb_fire.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "PagDev",
+    "source": "https://opengameart.org/content/fireplace-sound-loop",
+    "duration": 27.76,
+    "loop": true,
+    "notes": "Crackling fireplace / campfire."
+  },
+  "amb_forest_dusk": {
+    "file": "audio/ambience/amb_forest_dusk.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "nmscher",
+    "source": "https://freesound.org/people/nmscher/sounds/85576/",
+    "duration": 28.5,
+    "loop": true,
+    "notes": "Subdued late-autumn forest evening; dusk woods."
+  },
+  "amb_lake": {
+    "file": "audio/ambience/amb_lake.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "laughatlantic",
+    "source": "https://freesound.org/people/laughatlantic/sounds/528067/",
+    "duration": 21,
+    "loop": true,
+    "notes": "Water gently lapping on a lake shore. Cleaned from the recording: steady 13.7 kHz and 15.4 kHz recorder whines."
+  },
+  "amb_meadow": {
+    "file": "audio/ambience/amb_meadow.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "baryy",
+    "source": "https://freesound.org/people/baryy/sounds/409146/",
+    "duration": 28.5,
+    "loop": true,
+    "notes": "Sunny meadow: birds and a light breeze. Cleaned from the recording: insect flybys at the microphone (a ~215 Hz wingbeat buzz), a steady 145 Hz hum and a 14.7 kHz recorder whine."
+  },
+  "amb_mountain": {
+    "file": "audio/ambience/amb_mountain.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "ERR0",
+    "source": "https://freesound.org/people/ERR0/sounds/210220/",
+    "duration": 28.5,
+    "loop": true,
+    "notes": "Cold rolling mountain wind."
+  },
+  "amb_night": {
+    "file": "audio/ambience/amb_night.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Nox_Sound",
+    "source": "https://freesound.org/people/Nox_Sound/sounds/637083/",
+    "duration": 28.5,
+    "loop": true,
+    "notes": "Calm night with crickets."
+  },
+  "amb_rain": {
+    "file": "audio/ambience/amb_rain.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Ylmir",
+    "source": "https://opengameart.org/content/rain-loopable",
+    "duration": 25.5,
+    "loop": true,
+    "notes": "Steady rain."
+  },
+  "amb_river": {
+    "file": "audio/ambience/amb_river.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Nox_Sound",
+    "source": "https://freesound.org/people/Nox_Sound/sounds/548373/",
+    "duration": 28.4,
+    "loop": true,
+    "notes": "Small calm stream / river bed."
+  },
+  "amb_town": {
+    "file": "audio/ambience/amb_town.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Vrymaa + PagDev + VKProduktion",
+    "source": "https://freesound.org/people/Vrymaa/sounds/734642/ ; https://opengameart.org/content/fireplace-sound-loop ; https://freesound.org/people/VKProduktion/sounds/231536/",
+    "duration": 27.76,
+    "loop": true,
+    "notes": "Quiet lantern-lit night town bed: crickets, hearth crackle, a distant brook (mix of three CC0 loops; no voices)."
+  },
+  "amb_wind_high": {
+    "file": "audio/ambience/amb_wind_high.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "android_lime",
+    "source": "https://freesound.org/people/android_lime/sounds/570890/",
+    "duration": 30.5,
+    "loop": true,
+    "notes": "High-altitude wind drone for flying / summits."
+  },
+  "sfx_bell_small_1": {
+    "file": "audio/sfx/sfx_bell_small_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "PWL",
+    "source": "https://opengameart.org/content/bell-dingschimes",
+    "duration": 0.992,
+    "loop": false,
+    "notes": "Derived: bell_ding1"
+  },
+  "sfx_bell_small_2": {
+    "file": "audio/sfx/sfx_bell_small_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "PWL",
+    "source": "https://opengameart.org/content/bell-dingschimes",
+    "duration": 1.361,
+    "loop": false,
+    "notes": "Derived: bell_ding2"
+  },
+  "sfx_bell_small_3": {
+    "file": "audio/sfx/sfx_bell_small_3.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "PWL",
+    "source": "https://opengameart.org/content/bell-dingschimes",
+    "duration": 1.639,
+    "loop": false,
+    "notes": "Derived: bell_ding3"
+  },
+  "sfx_book_close": {
+    "file": "audio/sfx/sfx_book_close.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "duration": 0.216,
+    "loop": false,
+    "notes": "Derived: bookClose"
+  },
+  "sfx_book_open": {
+    "file": "audio/sfx/sfx_book_open.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "duration": 0.11,
+    "loop": false,
+    "notes": "Derived: bookOpen"
+  },
+  "sfx_broom_tailwind": {
+    "file": "audio/sfx/sfx_broom_tailwind.ogg",
+    "type": "audio",
+    "license": "Original project audio",
+    "author": "majo-no-tabitabi original score (author-authorized)",
+    "source": "majo-no-tabitabi 2.1.0 assets/audio; used with the author’s permission for Nekotabi, not redistributed as a separate pack",
+    "duration": 0.81,
+    "loop": false,
+    "notes": "Author-authorized for Nekotabi; keep title/author credit."
+  },
+  "sfx_broom_whoosh_loop": {
+    "file": "audio/sfx/sfx_broom_whoosh_loop.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "SketchMan3",
+    "source": "https://opengameart.org/content/wind-whoosh-loop",
+    "duration": 4.006,
+    "loop": true,
+    "notes": "Derived: wind_woosh_loop"
+  },
+  "sfx_cloth_rustle": {
+    "file": "audio/sfx/sfx_cloth_rustle.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "duration": 0.551,
+    "loop": false,
+    "notes": "Derived: cloth1"
+  },
+  "sfx_coin_1": {
+    "file": "audio/sfx/sfx_coin_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "duration": 0.362,
+    "loop": false,
+    "notes": "Derived: item_coins_01"
+  },
+  "sfx_coin_2": {
+    "file": "audio/sfx/sfx_coin_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "duration": 0.57,
+    "loop": false,
+    "notes": "Derived: item_coins_02"
+  },
+  "sfx_coin_3": {
+    "file": "audio/sfx/sfx_coin_3.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "duration": 0.729,
+    "loop": false,
+    "notes": "Derived: handleCoins"
+  },
+  "sfx_door_close": {
+    "file": "audio/sfx/sfx_door_close.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "duration": 0.469,
+    "loop": false,
+    "notes": "Derived: doorClose_1"
+  },
+  "sfx_door_creak": {
+    "file": "audio/sfx/sfx_door_creak.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "duration": 0.538,
+    "loop": false,
+    "notes": "Derived: creak1"
+  },
+  "sfx_door_open": {
+    "file": "audio/sfx/sfx_door_open.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "duration": 0.922,
+    "loop": false,
+    "notes": "Derived: doorOpen_1"
+  },
+  "sfx_levelup_chime": {
+    "file": "audio/sfx/sfx_levelup_chime.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "MouseBYTE",
+    "source": "https://opengameart.org/content/chimey-ui-sounds",
+    "duration": 1.62,
+    "loop": false,
+    "notes": "Derived: Chime_LevelUp"
+  },
+  "sfx_lock_open": {
+    "file": "audio/sfx/sfx_lock_open.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/100-cc0-sfx-2",
+    "duration": 0.499,
+    "loop": false,
+    "notes": "Derived: sfx100v2_lock_open_01"
+  },
+  "sfx_pickup_1": {
+    "file": "audio/sfx/sfx_pickup_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "duration": 0.238,
+    "loop": false,
+    "notes": "Derived: item_gem_01"
+  },
+  "sfx_pickup_2": {
+    "file": "audio/sfx/sfx_pickup_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "duration": 0.385,
+    "loop": false,
+    "notes": "Derived: item_misc_02"
+  },
+  "sfx_pickup_gem": {
+    "file": "audio/sfx/sfx_pickup_gem.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "duration": 0.182,
+    "loop": false,
+    "notes": "Derived: item_gem_03"
+  },
+  "sfx_splash_1": {
+    "file": "audio/sfx/sfx_splash_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+    "duration": 0.917,
+    "loop": false,
+    "notes": "Derived: splash_01"
+  },
+  "sfx_splash_2": {
+    "file": "audio/sfx/sfx_splash_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+    "duration": 0.87,
+    "loop": false,
+    "notes": "Derived: splash_04"
+  },
+  "sfx_splash_3": {
+    "file": "audio/sfx/sfx_splash_3.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+    "duration": 0.508,
+    "loop": false,
+    "notes": "Derived: splash_08"
+  },
+  "sfx_step_grass_1": {
+    "file": "audio/sfx/sfx_step_grass_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.162,
+    "loop": false,
+    "notes": "Derived: footstep_grass_000"
+  },
+  "sfx_step_grass_2": {
+    "file": "audio/sfx/sfx_step_grass_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.173,
+    "loop": false,
+    "notes": "Derived: footstep_grass_001"
+  },
+  "sfx_step_grass_3": {
+    "file": "audio/sfx/sfx_step_grass_3.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.176,
+    "loop": false,
+    "notes": "Derived: footstep_grass_002"
+  },
+  "sfx_step_grass_4": {
+    "file": "audio/sfx/sfx_step_grass_4.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.156,
+    "loop": false,
+    "notes": "Derived: footstep_grass_003"
+  },
+  "sfx_step_stone_1": {
+    "file": "audio/sfx/sfx_step_stone_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.11,
+    "loop": false,
+    "notes": "Derived: footstep_concrete_000"
+  },
+  "sfx_step_stone_2": {
+    "file": "audio/sfx/sfx_step_stone_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.111,
+    "loop": false,
+    "notes": "Derived: footstep_concrete_001"
+  },
+  "sfx_step_stone_3": {
+    "file": "audio/sfx/sfx_step_stone_3.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.116,
+    "loop": false,
+    "notes": "Derived: footstep_concrete_002"
+  },
+  "sfx_step_stone_4": {
+    "file": "audio/sfx/sfx_step_stone_4.ogg",
+    "type": "audio",
+    "license": "CC-BY-4.0",
+    "author": "leohpaz",
+    "source": "https://opengameart.org/content/12-player-movement-sfx",
+    "duration": 0.066,
+    "loop": false,
+    "notes": "Derived: 08_Step_rock_02"
+  },
+  "sfx_step_wood_1": {
+    "file": "audio/sfx/sfx_step_wood_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.278,
+    "loop": false,
+    "notes": "Derived: footstep_wood_000"
+  },
+  "sfx_step_wood_2": {
+    "file": "audio/sfx/sfx_step_wood_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.255,
+    "loop": false,
+    "notes": "Derived: footstep_wood_001"
+  },
+  "sfx_step_wood_3": {
+    "file": "audio/sfx/sfx_step_wood_3.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.255,
+    "loop": false,
+    "notes": "Derived: footstep_wood_002"
+  },
+  "sfx_step_wood_4": {
+    "file": "audio/sfx/sfx_step_wood_4.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "duration": 0.255,
+    "loop": false,
+    "notes": "Derived: footstep_wood_003"
+  },
+  "sfx_switch_1": {
+    "file": "audio/sfx/sfx_switch_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/100-cc0-sfx-2",
+    "duration": 0.173,
+    "loop": false,
+    "notes": "Derived: sfx100v2_switch_01"
+  },
+  "sfx_switch_2": {
+    "file": "audio/sfx/sfx_switch_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/100-cc0-sfx-2",
+    "duration": 0.159,
+    "loop": false,
+    "notes": "Derived: sfx100v2_switch_02"
+  },
+  "sfx_teleport_1": {
+    "file": "audio/sfx/sfx_teleport_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Ogrebane",
+    "source": "https://opengameart.org/content/teleport-spell",
+    "duration": 1.459,
+    "loop": false,
+    "notes": "Derived: teleport"
+  },
+  "sfx_teleport_2": {
+    "file": "audio/sfx/sfx_teleport_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Augmentality (Brandon Morris)",
+    "source": "https://opengameart.org/content/spell-sounds",
+    "duration": 2.006,
+    "loop": false,
+    "notes": "Derived: teleport"
+  },
+  "sfx_ui_buy": {
+    "file": "audio/sfx/sfx_ui_buy.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck, Kenney",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx ; https://kenney.nl/assets/interface-sounds",
+    "duration": 0.665,
+    "loop": false,
+    "notes": "Derived: item_coins_03, confirmation_002"
+  },
+  "sfx_ui_cancel": {
+    "file": "audio/sfx/sfx_ui_cancel.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.068,
+    "loop": false,
+    "notes": "Derived: back_001"
+  },
+  "sfx_ui_close": {
+    "file": "audio/sfx/sfx_ui_close.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.154,
+    "loop": false,
+    "notes": "Derived: close_001"
+  },
+  "sfx_ui_confirm": {
+    "file": "audio/sfx/sfx_ui_confirm.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.296,
+    "loop": false,
+    "notes": "Derived: confirmation_001"
+  },
+  "sfx_ui_error": {
+    "file": "audio/sfx/sfx_ui_error.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.168,
+    "loop": false,
+    "notes": "Derived: error_001"
+  },
+  "sfx_ui_move": {
+    "file": "audio/sfx/sfx_ui_move.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.044,
+    "loop": false,
+    "notes": "Derived: tick_001"
+  },
+  "sfx_ui_move_2": {
+    "file": "audio/sfx/sfx_ui_move_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.047,
+    "loop": false,
+    "notes": "Derived: select_001"
+  },
+  "sfx_ui_open": {
+    "file": "audio/sfx/sfx_ui_open.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.154,
+    "loop": false,
+    "notes": "Derived: open_001"
+  },
+  "sfx_ui_save": {
+    "file": "audio/sfx/sfx_ui_save.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "MouseBYTE",
+    "source": "https://opengameart.org/content/chimey-ui-sounds",
+    "duration": 1.13,
+    "loop": false,
+    "notes": "Derived: Chime_Save"
+  },
+  "sfx_ui_scroll": {
+    "file": "audio/sfx/sfx_ui_scroll.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.506,
+    "loop": false,
+    "notes": "Derived: scroll_001"
+  },
+  "sfx_ui_toggle": {
+    "file": "audio/sfx/sfx_ui_toggle.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "duration": 0.131,
+    "loop": false,
+    "notes": "Derived: toggle_001"
+  },
+  "sfx_whoosh_1": {
+    "file": "audio/sfx/sfx_whoosh_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/100-cc0-sfx-2",
+    "duration": 1.206,
+    "loop": false,
+    "notes": "Derived: sfx100v2_air_01"
+  },
+  "sfx_whoosh_2": {
+    "file": "audio/sfx/sfx_whoosh_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/100-cc0-sfx-2",
+    "duration": 0.265,
+    "loop": false,
+    "notes": "Derived: sfx100v2_air_03"
+  },
+  "sfx_whoosh_3": {
+    "file": "audio/sfx/sfx_whoosh_3.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/100-cc0-sfx-2",
+    "duration": 1.013,
+    "loop": false,
+    "notes": "Derived: sfx100v2_air_02"
+  },
+  "sfx_wind_chime_1": {
+    "file": "audio/sfx/sfx_wind_chime_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "PWL",
+    "source": "https://opengameart.org/content/bell-dingschimes",
+    "duration": 2.569,
+    "loop": false,
+    "notes": "Derived: bell_ding1, bell_ding3, bell_ding2, bell_ding4, bell_ding3"
+  },
+  "sfx_wind_chime_2": {
+    "file": "audio/sfx/sfx_wind_chime_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "PWL",
+    "source": "https://opengameart.org/content/bell-dingschimes",
+    "duration": 2.017,
+    "loop": false,
+    "notes": "Derived: bell_ding4, bell_ding2, bell_ding1, bell_ding3"
+  },
+  "bgm_dusk": {
+    "file": "audio/music/bgm_dusk.ogg",
+    "type": "audio",
+    "license": "Original project audio",
+    "author": "majo-no-tabitabi original score (author-authorized)",
+    "source": "majo-no-tabitabi 2.1.0 assets/audio; used with the author’s permission for Nekotabi, not redistributed as a separate pack",
+    "duration": 115.435,
+    "loop": true,
+    "loopStart": 5.869562,
+    "notes": "Dusk: a 3/4 evening tune on low whistle over fingerpicked guitar, accordion and cello, the theme head turned minor; E minor, 92 bpm. | Author-authorized for Nekotabi; keep title/author credit."
+  },
+  "bgm_flight": {
+    "file": "audio/music/bgm_flight.ogg",
+    "type": "audio",
+    "license": "Original project audio",
+    "author": "majo-no-tabitabi original score (author-authorized)",
+    "source": "majo-no-tabitabi 2.1.0 assets/audio; used with the author’s permission for Nekotabi, not redistributed as a separate pack",
+    "duration": 107.826,
+    "loop": true,
+    "loopStart": 3.478271,
+    "notes": "Broom flight: the journey theme lifted to E major over driving piano, strings and kit, a breakdown and a soaring string line; 138 bpm. | Author-authorized for Nekotabi; keep title/author credit."
+  },
+  "bgm_home": {
+    "file": "audio/music/bgm_home.ogg",
+    "type": "audio",
+    "license": "Original project audio",
+    "author": "majo-no-tabitabi original score (author-authorized)",
+    "source": "majo-no-tabitabi 2.1.0 assets/audio; used with the author’s permission for Nekotabi, not redistributed as a separate pack",
+    "duration": 108,
+    "loop": true,
+    "loopStart": 4,
+    "notes": "Hometown and outskirts by day: the journey theme as a 6/8 morning song (flute, nylon guitar, music box), an accordion chore tune, violins with piano; G major. | Author-authorized for Nekotabi; keep title/author credit."
+  },
+  "bgm_night": {
+    "file": "audio/music/bgm_night.ogg",
+    "type": "audio",
+    "license": "Original project audio",
+    "author": "majo-no-tabitabi original score (author-authorized)",
+    "source": "majo-no-tabitabi 2.1.0 assets/audio; used with the author’s permission for Nekotabi, not redistributed as a separate pack",
+    "duration": 141.818,
+    "loop": true,
+    "loopStart": 10.909083,
+    "notes": "Night: the journey theme told quietly on piano and celesta, the bridge on solo cello, a codetta with a far bell; D major, 66 bpm. | Author-authorized for Nekotabi; keep title/author credit."
+  },
+  "bgm_sun": {
+    "file": "audio/music/bgm_sun.ogg",
+    "type": "audio",
+    "license": "Original project audio",
+    "author": "majo-no-tabitabi original score (author-authorized)",
+    "source": "majo-no-tabitabi 2.1.0 assets/audio; used with the author’s permission for Nekotabi, not redistributed as a separate pack",
+    "duration": 128.276,
+    "loop": true,
+    "loopStart": 4.137937,
+    "notes": "Day field: the journey theme as a travelling song (strummed guitar, soft kit, flute, violins) with a tin-whistle interlude; D major, 116 bpm. | Author-authorized for Nekotabi; keep title/author credit."
+  },
+  "bgm_title": {
+    "file": "audio/music/bgm_title.ogg",
+    "type": "audio",
+    "license": "Original project audio",
+    "author": "majo-no-tabitabi original score (author-authorized)",
+    "source": "majo-no-tabitabi 2.1.0 assets/audio; used with the author’s permission for Nekotabi, not redistributed as a separate pack",
+    "duration": 145.116,
+    "loop": true,
+    "loopStart": 22.325583,
+    "notes": "Title screen: the journey theme on solo piano, the bridge on flute with strings, then the whole theme on violins and flute; D major, 86 bpm. | Author-authorized for Nekotabi; keep title/author credit."
+  },
+  "bgm_town": {
+    "file": "audio/music/bgm_town.ogg",
+    "type": "audio",
+    "license": "Original project audio",
+    "author": "majo-no-tabitabi original score (author-authorized)",
+    "source": "majo-no-tabitabi 2.1.0 assets/audio; used with the author’s permission for Nekotabi, not redistributed as a separate pack",
+    "duration": 107.727,
+    "loop": true,
+    "loopStart": 4.090917,
+    "notes": "City of Magic: a waltz on the magic motif (accordion, mandolin, pizzicato, celesta), a street tune in E minor, a rooftop lift into C; G major with a Lydian C#, 132 bpm. | Author-authorized for Nekotabi; keep title/author credit."
   }
 }

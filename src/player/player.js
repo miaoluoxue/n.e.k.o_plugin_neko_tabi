@@ -158,6 +158,7 @@ export const playerSystem = {
       this.flightState = 'hover';
       G.log(G.t('log.broomOff'));
     }
+    G.events.emit('player:broom', { on: this.flying, x: this.pos.x, z: this.pos.z });
   },
 
   tryDodge(G) {

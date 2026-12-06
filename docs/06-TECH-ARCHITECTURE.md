@@ -113,6 +113,7 @@ HostBridge {
 | `economy` | 货币、库存、买卖、特价 |
 | `save` | schema、迁移、离线摘要 |
 | `ui` | HUD、圆盘、请求/邀请、建造、商店、手记、设置 |
+| `audio` | WebAudio 总线、一次性音效、环境声床、音乐交叉淡入与事件映射 |
 | `world3d` | Three.js 地形/水面/天空/房屋/植被/角色占位、相机、扫帚飞行、尾迹、传送实景 |
 
 ### 保留的 majo 系统
@@ -156,6 +157,7 @@ src/
   interact/     交互锚点、提示
   city/         商店、NPC、房产锚点
   economy/      货币、库存、买卖
+  audio/        WebAudio 总线、音效、环境声、音乐导演
   save/         schema、迁移、摘要
   ui/           HUD、圆盘、面板、请求、建造、商店、手记、设置
   plugin/       HostBridge、mock 后端、宿主适配

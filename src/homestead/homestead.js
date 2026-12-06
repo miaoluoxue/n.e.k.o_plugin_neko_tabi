@@ -16,6 +16,7 @@ export const homesteadSystem = {
   pack(G) {
     this.packed = true;
     G.log(G.t('log.pack'));
+    G.events.emit('homestead:packed');
   },
 
   unpack(G, x = this.site.x, z = this.site.z) {

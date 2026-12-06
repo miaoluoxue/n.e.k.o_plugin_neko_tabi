@@ -195,12 +195,14 @@ export function createRadialMenu(G) {
     G.input?.clear?.();
     document.getElementById('hud')?.classList.add('radial-dim');
     canvas.classList.add('on');
+    G.audio?.play?.('ui_open', { volume: 0.65 });
     if (state.raf) cancelAnimationFrame(state.raf);
     state.raf = requestAnimationFrame(frame);
   }
 
   function close() {
     if (!state.open) return;
+    G.audio?.play?.('ui_close', { volume: 0.5 });
     state.open = false;
     G.radialOpen = false;
     document.getElementById('hud')?.classList.remove('radial-dim');
@@ -221,7 +223,10 @@ export function createRadialMenu(G) {
     state.child = child;
     if (changed) state.childFocus = false;
     if (child >= 0) state.childFocus = true;
-    if (changed) state.changedAt = performance.now();
+    if (changed) {
+      state.changedAt = performance.now();
+      G.audio?.play?.('ui_move', { volume: 0.55 });
+    }
   }
 
   function pick(mx, my) {

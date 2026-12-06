@@ -212,5 +212,11 @@
   "rel.3": "依赖",
   "rel.4": "羁绊",
   "boot.loading": "加载中…",
-  "boot.failed": "启动失败：{message}"
+  "boot.failed": "启动失败：{message}",
+  "settings.audio": "音频",
+  "settings.master": "总音量",
+  "settings.music": "音乐",
+  "settings.sfx": "音效",
+  "settings.ambience": "环境声",
+  "settings.mute": "静音"
 }

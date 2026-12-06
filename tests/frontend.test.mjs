@@ -16,6 +16,7 @@ import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints }
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
 import { SETTINGS_DEFAULTS, settingsOf } from '../src/core/settings.js';
 import { BroomAirTrail, wakeDrive } from '../src/render/broom-air-trail.js';
+import { SOUNDS, LOOPS, MUSIC, pickVariant, stepSoundFor, moodFor, ambienceTargets } from '../src/audio/sounds.js';
 
 const DAY = 86400;
 const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/seasons.json', import.meta.url)), 'utf8'));
@@ -23,6 +24,7 @@ const teleports = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/worl
 const discoveries = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/discoveries.json', import.meta.url)), 'utf8'));
 const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/shops.json', import.meta.url)), 'utf8'));
 const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../assets/manifest.json', import.meta.url)), 'utf8'));
 
 function fakeGame() {
   return {
@@ -659,4 +661,67 @@ test('broom wake drive is zero when the player is standing still', () => {
   assert.equal(wakeDrive(1.9), 0);
   assert.ok(wakeDrive(15) > 0.3);
   assert.ok(wakeDrive(26) > 0.99);
+});
+
+test('audio manifest covers every sound, loop and music cue', () => {
+  const ids = new Set();
+  for (const def of Object.values(SOUNDS)) for (const id of def.ids) ids.add(id);
+  for (const def of Object.values(LOOPS)) for (const id of def.ids) ids.add(id);
+  for (const id of Object.values(MUSIC)) ids.add(id);
+  for (const id of ids) {
+    const entry = manifest[id];
+    assert.ok(entry, `missing manifest entry ${id}`);
+    assert.equal(entry.type, 'audio');
+    assert.ok(entry.author && entry.license && entry.source, `missing credit ${id}`);
+    assert.ok(fs.existsSync(fileURLToPath(new URL(`../assets/${entry.file}`, import.meta.url))), `missing file ${id}`);
+  }
+});
+
+test('music mood follows title, flight, town, home and night', () => {
+  assert.equal(moodFor({ titleOpen: true, band: 'noon' }), 'title');
+  assert.equal(moodFor({ flying: true, speed: 15, flightTime: 5, band: 'noon' }), 'flight');
+  assert.equal(moodFor({ nearTown: 0.8, band: 'noon' }), 'town');
+  assert.equal(moodFor({ nearHome: 0.8, band: 'evening' }), 'home');
+  assert.equal(moodFor({ band: 'night' }), 'night');
+  assert.equal(moodFor({ band: 'evening' }), 'dusk');
+  assert.equal(moodFor({ band: 'afternoon' }), 'sun');
+});
+
+test('ambience beds swap to night, rain and wind without stacking dry beds', () => {
+  const day = ambienceTargets({ band: 'afternoon', weather: 'sunny' });
+  assert.ok(day.amb_meadow > 0.9);
+  assert.equal(day.amb_night, 0);
+  const night = ambienceTargets({ band: 'night', weather: 'sunny' });
+  assert.equal(night.amb_meadow, 0);
+  assert.equal(night.amb_night, 1);
+  const rain = ambienceTargets({ band: 'afternoon', weather: 'rain' });
+  assert.equal(rain.amb_rain, 0.9);
+  const wind = ambienceTargets({ band: 'noon', weather: 'wind', flying: true, speed: 20 });
+  assert.ok(wind.amb_wind_high > 0.5);
+  const lake = ambienceTargets({ band: 'noon', wet: 1 });
+  assert.ok(lake.amb_lake > 0.8);
+  assert.equal(lake.amb_meadow, 0);
+});
+
+test('footsteps pick water, stone and grass surfaces', () => {
+  assert.equal(stepSoundFor('water'), 'step_water');
+  assert.equal(stepSoundFor('grass', true), 'step_water');
+  assert.equal(stepSoundFor('town'), 'step_stone');
+  assert.equal(stepSoundFor('home'), 'step_stone');
+  assert.equal(stepSoundFor('meadow'), 'step_grass');
+  const first = pickVariant(['a', 'b', 'c'], -1).index;
+  assert.notEqual(pickVariant(['a', 'b', 'c'], first).index, first);
+});
+
+test('audio settings default to audible levels and can be muted', () => {
+  assert.ok(SETTINGS_DEFAULTS.master > 0.5);
+  assert.ok(SETTINGS_DEFAULTS.music > 0);
+  assert.ok(SETTINGS_DEFAULTS.sfx > 0);
+  assert.ok(SETTINGS_DEFAULTS.ambience > 0);
+  assert.equal(SETTINGS_DEFAULTS.mute, false);
+  const G = { state: { settings: { master: 0.3, mute: true } } };
+  const s = settingsOf(G);
+  assert.equal(s.master, 0.3);
+  assert.equal(s.mute, true);
+  assert.equal(s.sfx, SETTINGS_DEFAULTS.sfx);
 });

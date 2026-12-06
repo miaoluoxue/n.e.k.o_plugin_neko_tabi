@@ -15,6 +15,11 @@
 | [08-ROADMAP.md](08-ROADMAP.md) | 阶段、里程碑、交付物 |
 | [09-QA-RISKS.md](09-QA-RISKS.md) | 验收、性能预算、风险 |
 | [10-GAMEPLAY-EXPANSION.md](10-GAMEPLAY-EXPANSION.md) | 大世界切片、猫娘生活、家园、城镇与旅行玩法的扩展大纲 |
+| [11-DATA-LAYOUT.md](11-DATA-LAYOUT.md) | 数据目录、文件职责与命名约定 |
+| [12-PITFALLS.md](12-PITFALLS.md) | 重复出现的技术坑与处理方式 |
+| [13-MEMORY-AND-HOST.md](13-MEMORY-AND-HOST.md) | 插件记忆、人设、情绪与宿主事件 |
+| [14-SYSTEM-MAP.md](14-SYSTEM-MAP.md) | 大功能系统地图、家园子分项、切片顺序与接口约定 |
+| [15-AUDIO.md](15-AUDIO.md) | 音频总线、音效映射、音乐与环境声导演、音量设置与素材授权 |
 | [GIT-WORKFLOW.md](GIT-WORKFLOW.md) | 作者署名、分支、提交、推送与令牌安全 |
 | [DEVELOPMENT-REQUIREMENTS.md](DEVELOPMENT-REQUIREMENTS.md) | 开发要求、仓库纪律、测试与提交规则 |
 

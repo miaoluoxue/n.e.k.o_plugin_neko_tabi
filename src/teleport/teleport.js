@@ -38,6 +38,7 @@ export const teleportSystem = {
     if (!n || n.unlocked) return false;
     n.unlocked = true;
     G.log(G.t('log.unlock', { name: n.name }));
+    G.events.emit('teleport:unlock', { id: n.id, name: n.name });
     return true;
   },
 
@@ -64,6 +65,7 @@ export const teleportSystem = {
       G.companion.pos.y = G.world?.heightAt(n.x + 1, n.z + 1) ?? 0;
     }
     G.log(G.t('log.teleport', { name: n.name }));
+    G.events.emit('teleport:use', { id: n.id, name: n.name });
     return true;
   },
 

@@ -14,6 +14,8 @@ Nekotabi uses code, terrain layout and selected assets from the following projec
 The complete asset list with paths, authors, licences and sources is `assets/manifest.json`.
 
 - **Nekotabi project owner** — original project assets: title keyart, loading and transition art, wordmark, the glossy cat-paw icon used in the radial menu, the 4×4 16-frame catgirl sprite (`catgirl_sprite`) used as the in-game billboard, the retained 3D `catgirl.glb` fallback model, and the two-storey catgirl cabin shell (`cabin_shell.glb`).
+- **Audio — ambience and sound effects** — 10 ambience beds and 54 sound effects, all CC0. Authors include baryy, nmscher, Nox_Sound, Vrymaa + PagDev + VKProduktion, laughatlantic, Ylmir, Android Lime, Kenney, rubberduck, PWL, SketchMan3, Ogrebane and Augmentality. Each file keeps its own author, licence and source in `assets/manifest.json`.
+- **Audio — music** — 7 tracks from the majo-no-tabitabi original score, used with the author's permission for Nekotabi: `bgm_title`, `bgm_home`, `bgm_sun`, `bgm_dusk`, `bgm_night`, `bgm_town` and `bgm_flight`. Titles and author credit are kept; tracks are not redistributed as a separate music pack.
 - KayKit packs by Kay Lousberg — CC0. Trees, bushes, grass, broom and barrels.
 - Quaternius packs — CC0. Willow, flowers, fantasy house, fence, bench, crate and cat.
 - Quaternius structure packs — CC0. Market stand/stalls, dock, boat, windmill, gazebo, bell tower, well, guard tower. Sources listed in `assets/manifest.json`.

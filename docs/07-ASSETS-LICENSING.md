@@ -26,7 +26,7 @@
 
 - **现有地图、地形与城镇布景**：允许用于 Nekotabi 的大世界扩展。
 - **项目内素材**：按 `assets/manifest.json` 逐项保留作者、许可、来源；CC0/CC-BY 照常署名。
-- **18 段 Original project audio**：作者已确认可授权使用；仍保留原曲目名与作者署名，不拆成独立素材包分发。
+- **18 段 Original project audio**：作者已确认可授权使用；仍保留原曲目名与作者署名，不拆成独立素材包分发。首批已使用 7 首：`bgm_title`、`bgm_home`、`bgm_sun`、`bgm_dusk`、`bgm_night`、`bgm_town`、`bgm_flight`。
 - **9 张生成贴图**：授权范围内使用；但涉及角色衣装、原作字标或《魔女之旅》角色形象的条目继续排除，避免 IP 混用。
 - **角色模型、8 张角色立绘**：继续不使用。作者授权地图/素材不等于原作角色 IP 授权。
 - **《魔女之旅》角色名、地名、剧情、标题、官方图**：继续排除；Nekotabi 的命名、文本与 UI 全部原创。
@@ -38,7 +38,7 @@
 
 参考世界渲染层已打包为 `vendor/majo-world/core.js`，该目录内保留 majo 原项目的 MIT 许可文本 `vendor/majo-world/LICENSE`（Copyright (c) 2026 shoal-rat and contributors）。上面的授权来自对话中的明确同意；正式的书面确认仍在补充中，公开发布前应再次确认，并在 `docs/07` 与 `CREDITS.md` 同步更新状态。`assets/_terrain_cache/neko.gz` 与 `data/world/terrain.bin` 都是这套地图数据的烘焙产物，已在 manifest 中登记为 MIT。
 
-参考世界用到的原版雕塑素材（岩石、石灯笼、大灯笼、地标件、湖上风车、小船）与神社表面贴图已裁剪到 `assets/majo/`，共约 30 MB；每条的 `license` / `author` / `source` 原样保留在 `assets/majo/manifest.json`。角色模型、立绘、衣装卡、音频与字体不进入该目录。
+参考世界用到的原版雕塑素材（岩石、石灯笼、大灯笼、地标件、湖上风车、小船）与神社表面贴图已裁剪到 `assets/majo/`，共约 30 MB；每条的 `license` / `author` / `source` 原样保留在 `assets/majo/manifest.json`。角色模型、立绘、衣装卡、音频与字体不进入 `assets/majo/`；本批音频单独放到 `assets/audio/` 并逐条登记。
 
 ## 4. majo 素材分类
 

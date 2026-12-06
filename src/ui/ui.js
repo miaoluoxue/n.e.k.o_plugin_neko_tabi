@@ -172,6 +172,7 @@ export const uiSystem = {
     this.el.settings.hidden = false;
     document.getElementById('hud')?.classList.remove('rest');
     renderSettings(G, this.el.settingsBody, () => saveSettings(G));
+    G.events.emit('settings:opened');
     return true;
   },
 
@@ -181,6 +182,7 @@ export const uiSystem = {
     G.input?.clear?.();
     if (this.el.settings) this.el.settings.hidden = true;
     saveSettings(G);
+    G.events.emit('settings:closed');
   },
 
   openJournal() {
@@ -191,6 +193,7 @@ export const uiSystem = {
     G.journalOpen = true;
     G.input?.clear?.();
     this.el.journal.hidden = false;
+    G.events.emit('journal:opened');
     return true;
   },
 
@@ -198,6 +201,7 @@ export const uiSystem = {
     this.G.journalOpen = false;
     this.G.input?.clear?.();
     if (this.el.journal) this.el.journal.hidden = true;
+    this.G.events.emit('journal:closed');
   },
 
   openBag() {
@@ -208,6 +212,7 @@ export const uiSystem = {
     this.G.input?.clear?.();
     this.el.bag.hidden = false;
     this.renderBag();
+    this.G.events.emit('bag:opened');
     return true;
   },
 
@@ -215,6 +220,7 @@ export const uiSystem = {
     this.G.bagOpen = false;
     this.G.input?.clear?.();
     if (this.el.bag) this.el.bag.hidden = true;
+    this.G.events.emit('bag:closed');
   },
 
   renderBag() {
@@ -279,6 +285,7 @@ export const uiSystem = {
     G.input?.clear?.();
     if (this.el.shop) this.el.shop.hidden = false;
     this.renderShop();
+    G.events.emit('shop:opened', { id: shopId });
     return true;
   },
 
@@ -287,6 +294,7 @@ export const uiSystem = {
     this.G.shopOpen = false;
     this.G.input?.clear?.();
     if (this.el.shop) this.el.shop.hidden = true;
+    this.G.events.emit('shop:closed');
   },
 
   renderShop() {

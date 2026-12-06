@@ -26,6 +26,7 @@ export function applySettings(G) {
   if (fps) fps.hidden = !s.showFps;
   if (G.time) G.time.scale = Number(s.timeScale) || 1;
   G.world3d?.applySettings?.(G);
+  G.audio?.applySettings?.();
   G.events?.emit?.('settings:applied', s);
 }
 
@@ -112,6 +113,13 @@ export function renderSettings(G, root, onChange) {
   row(display, 'settings.hints', checkbox('showHints'));
   row(display, 'settings.catPanel', checkbox('showCatPanel'));
   row(display, 'settings.ownerPanel', checkbox('showOwnerPanel'));
+
+  const audio = section('settings.audio');
+  row(audio, 'settings.mute', checkbox('mute'));
+  row(audio, 'settings.master', range('master', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`));
+  row(audio, 'settings.music', range('music', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`));
+  row(audio, 'settings.sfx', range('sfx', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`));
+  row(audio, 'settings.ambience', range('ambience', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`));
 
   const picture = section('settings.picture');
   row(picture, 'settings.quality', select('quality', [

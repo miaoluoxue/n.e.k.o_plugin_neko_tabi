@@ -31,6 +31,7 @@ export const G = {
   city: null,
   economy: null,
   ui: null,
+  audio: null,
   input: null,
 
   setMode(mode) {

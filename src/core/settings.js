@@ -14,6 +14,11 @@ export const SETTINGS_DEFAULTS = {
   bloom: true,
   fov: 60,
   showFps: false,
+  master: 0.8,
+  music: 0.55,
+  sfx: 0.85,
+  ambience: 0.7,
+  mute: false,
 };
 
 export function settingsOf(G) {

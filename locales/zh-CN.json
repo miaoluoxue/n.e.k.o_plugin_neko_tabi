@@ -218,5 +218,7 @@
   "settings.music": "音乐",
   "settings.sfx": "音效",
   "settings.ambience": "环境声",
-  "settings.mute": "静音"
+  "settings.mute": "静音",
+  "log.mapReference": "地图：参考世界（原版地形、湖泊与河流）。",
+  "log.mapFlat": "地图：轻量自建地图（调试用，?world=flat）。"
 }

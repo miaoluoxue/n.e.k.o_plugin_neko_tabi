@@ -279,6 +279,7 @@ export const world3dSystem = {
     } else {
       this.updateSky(G);
     }
+    G.log?.(G.t(this.refMode ? 'log.mapReference' : 'log.mapFlat'));
   },
 
   buildLights() {

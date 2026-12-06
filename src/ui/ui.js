@@ -484,6 +484,26 @@ export const uiSystem = {
     ctx.fillStyle = '#f6efe2';
     ctx.fillRect(0, 0, size, size);
     const k = size / MAP_SPAN;
+    const rivers = G.world3d?.ref?.G?.world?.RIVERS || [];
+    if (rivers.length) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(86, 150, 190, .9)';
+      ctx.lineWidth = Math.max(2, size * 0.006);
+      for (const river of rivers) {
+        const pts = river.pts || [];
+        if (pts.length < 2) continue;
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const at = project(pts[i][0], pts[i][1], center, size);
+          if (i === 0) ctx.moveTo(at.x, at.y);
+          else ctx.lineTo(at.x, at.y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     for (const region of nearbyRegions(G, center)) {
       const at = project(region.x, region.z, center, size);
       const known = G.world?.discovered?.has?.(region.id) ?? true;

@@ -1,7 +1,7 @@
 [
   { "id": "home_gate", "name": "家门口", "x": 312, "z": 312, "region": "home", "ref": "custom", "unlocked": true },
   { "id": "meadow_stone", "name": "花甸石", "x": 210, "z": 280, "region": "meadow", "ref": "custom", "unlocked": false },
-  { "id": "lake_dock", "name": "湖岸法阵", "x": 44, "z": 270, "region": "lake", "ref": "lake_ferryman", "unlocked": false },
+  { "id": "lake_dock", "name": "湖岸法阵", "x": 290, "z": 405, "region": "lake", "ref": "lake", "unlocked": false },
   { "id": "glowwood_way", "name": "萤木林法阵", "x": 400, "z": 210, "region": "glowwood", "ref": "glowwood", "unlocked": false },
   { "id": "spring_way", "name": "月泉法阵", "x": -150, "z": -230, "region": "spring", "ref": "spring", "unlocked": false },
   { "id": "town_gate", "name": "灯镇法阵", "x": 196, "z": -118, "region": "town", "ref": "town_save", "unlocked": false },

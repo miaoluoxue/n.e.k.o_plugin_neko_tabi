@@ -29,6 +29,23 @@ const teleports = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/worl
 const discoveries = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/discoveries.json', import.meta.url)), 'utf8'));
 const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/shops.json', import.meta.url)), 'utf8'));
 const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
+const terrainBuf = fs.readFileSync(fileURLToPath(new URL('../data/world/terrain.bin', import.meta.url)));
+const terrain = new Float32Array(terrainBuf.buffer, terrainBuf.byteOffset, terrainBuf.byteLength / 4);
+
+function worldHeightAt(x, z) {
+  const { x0, z0 } = worldSlice.bounds;
+  const fx = (x - x0) / worldSlice.step;
+  const fz = (z - z0) / worldSlice.step;
+  const i = Math.max(0, Math.min(worldSlice.width - 2, Math.floor(fx)));
+  const j = Math.max(0, Math.min(worldSlice.height - 2, Math.floor(fz)));
+  const tx = Math.max(0, Math.min(1, fx - i));
+  const tz = Math.max(0, Math.min(1, fz - j));
+  const a = terrain[j * worldSlice.width + i];
+  const b = terrain[j * worldSlice.width + i + 1];
+  const c = terrain[(j + 1) * worldSlice.width + i];
+  const e = terrain[(j + 1) * worldSlice.width + i + 1];
+  return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + e * tx) * tz;
+}
 const manifest = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../assets/manifest.json', import.meta.url)), 'utf8'));
 const modelColliders = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/physics/model-colliders.json', import.meta.url)), 'utf8'));
 
@@ -633,6 +650,23 @@ test('owner invitations interrupt a different activity', () => {
   G.time.band = 'night';
   assert.equal(catgirl.request(G, 'walk').ok, false);
   assert.equal(catgirl.activity.id, 'sleep');
+});
+
+test('lake dock stands at the water edge instead of a hill', () => {
+  const node = teleports.find((entry) => entry.id === 'lake_dock');
+  assert.ok(node, 'lake_dock');
+  const height = worldHeightAt(node.x, node.z);
+  assert.ok(height > 0.3 && height < 5, `lake dock height ${height}`);
+  let water = false;
+  for (let radius = 4; radius <= 12 && !water; radius += 2) {
+    for (let angle = 0; angle < Math.PI * 2; angle += 0.2) {
+      if (worldHeightAt(node.x + Math.cos(angle) * radius, node.z + Math.sin(angle) * radius) < 0) {
+        water = true;
+        break;
+      }
+    }
+  }
+  assert.ok(water, 'water within 12 m of the lake dock');
 });
 
 test('teleport network matches world regions and opens by discovery', () => {

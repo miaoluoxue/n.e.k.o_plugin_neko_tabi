@@ -245,3 +245,9 @@
 - 现象：参考世界的花丛比树还高，橙黄色雏菊一簇能到 6–7 m；近看灌木和蕨类也偏大。
 - 原因：参考 `buildProcModel` 先用 `assetBox(G, sp.asset)` 量原模型，再按 `H`、`R` 生成程序化花草。我们的 `G.assets.model` 只预载了雕塑，植物 GLB 返回 null，`assetBox` 为 null，代码退回 `H = 6`、`R = 2.5`，所有花都按 6 m 高生成。
 - 处理：把参考项目 `assets/models/nature/` 下 87 个树木、灌木、花草、岩石模型复制到 `assets/majo/models/nature/`，并把条目合并进 `assets/majo/manifest.json`；`reference-assets.js` 启动时预载，`assetBox` 就能量到真实尺寸（`plant_flower_1` 高 0.5 m，程序化花约 0.57 m）。`tests/reference-assets.test.mjs` 会检查这批模型、尺寸和 CC-BY 授权。
+
+## 41. 湖岸传送点不能只按区域圆放
+
+- 现象：点「湖岸法阵」落地是一片 22 m 高的草坡，看不到湖，容易以为整张地图没有水源。
+- 原因：`lake_dock` 沿用早期平面地图的 `(44,270)`，虽然落在镜湖区域圆内，但离实际水面约 140 m，高度 22 m。
+- 处理：改到 `(290,405)`，高度约 1.4 m，4 m 内就是水面；`tests/frontend.test.mjs` 增加「lake dock stands at the water edge」，检查落点高度 0.3–5 m 且 12 m 内存在水面。参考地图本身是完整的：`terrainSystem` 会创建 y=0 的水网格，镜湖 `(120,400)` r150、eastbrook / westbrook 两条河和海面都由 `world.isWater` 覆盖；默认无 `?world` 参数时使用参考地图，`?world=flat` 才是轻量自建地图。

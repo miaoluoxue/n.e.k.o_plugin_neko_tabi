@@ -1,14 +1,32 @@
 // Versioned save data and localStorage persistence.
 import { SETTINGS_DEFAULTS } from './settings.js';
 
-const SAVE_KEY = 'nekotabi.save.v2';
+const SAVE_KEY = 'nekotabi.save.v3';
+const LEGACY_KEYS = ['nekotabi.save.v2'];
 const BACKUP_PREFIX = 'nekotabi.save.corrupt.';
-const VERSION = 2;
+const VERSION = 3;
+const providers = new Map();
 let corruptOnLoad = false;
 
 function section(base, raw) {
   const value = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   return { ...base, ...value };
+}
+
+export function registerSaveProvider(name, provider) {
+  if (!name || !provider) return () => {};
+  providers.set(name, provider);
+  return () => {
+    if (providers.get(name) === provider) providers.delete(name);
+  };
+}
+
+export function resetSaveProviders() {
+  providers.clear();
+}
+
+export function saveProviderNames() {
+  return [...providers.keys()];
 }
 
 export function defaultSave() {
@@ -55,16 +73,30 @@ export function migrate(raw) {
   out.world.flags = section(base.world.flags, raw.world?.flags);
   out.settings = section(base.settings, raw.settings);
   out.catgirl = raw.catgirl && typeof raw.catgirl === 'object' ? { ...raw.catgirl } : null;
+  for (const [name, provider] of providers) {
+    if (typeof provider.migrate !== 'function') continue;
+    try {
+      const value = provider.migrate(out[name], out);
+      if (value !== undefined) out[name] = value;
+    } catch { /* a provider must not block the save */ }
+  }
   return out;
+}
+
+function readLegacy() {
+  for (const key of LEGACY_KEYS) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) return raw;
+    } catch { /* ignore */ }
+  }
+  return null;
 }
 
 export function loadSave() {
   let raw = null;
-  try {
-    raw = localStorage.getItem(SAVE_KEY);
-  } catch {
-    return defaultSave();
-  }
+  try { raw = localStorage.getItem(SAVE_KEY); } catch { return defaultSave(); }
+  if (!raw) raw = readLegacy();
   if (!raw) {
     corruptOnLoad = false;
     return defaultSave();
@@ -77,6 +109,13 @@ export function loadSave() {
   } catch {
     backupCorrupt(raw);
     corruptOnLoad = true;
+    const legacy = readLegacy();
+    if (legacy && legacy !== raw) {
+      try {
+        const parsed = JSON.parse(legacy);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return migrate(parsed);
+      } catch { /* both copies are broken */ }
+    }
     return defaultSave();
   }
 }
@@ -103,7 +142,10 @@ export function hasCorruptSave() {
 }
 
 export function hasSave() {
-  try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; }
+  try {
+    if (localStorage.getItem(SAVE_KEY)) return true;
+    return LEGACY_KEYS.some((key) => !!localStorage.getItem(key));
+  } catch { return false; }
 }
 
 export function writeSave(state) {
@@ -116,15 +158,28 @@ export function writeSave(state) {
 }
 
 export function clearSave() {
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    for (const key of LEGACY_KEYS) localStorage.removeItem(key);
+  } catch { /* ignore */ }
 }
 
 export function captureState(G) {
-  return {
+  const out = {
     ...G.state,
     version: VERSION,
     mode: G.mode,
     lastSeen: Number(G.time?.lastReal) || Date.now(),
+  };
+  for (const [name, provider] of providers) {
+    try {
+      const value = provider.snapshot?.(G);
+      if (value !== undefined) out[name] = value;
+    } catch (err) {
+      G.reportError?.(`save:${name}`, err);
+    }
+  }
+  const fallback = {
     time: G.time?.snapshot?.() || G.state?.time,
     owner: G.player?.snapshot?.() || G.state?.owner,
     catgirl: G.catgirl?.snapshot?.() || G.state?.catgirl,
@@ -134,4 +189,8 @@ export function captureState(G) {
     city: G.city?.snapshot?.() || G.state?.city,
     world: G.world?.snapshot?.() || G.state?.world,
   };
+  for (const [name, value] of Object.entries(fallback)) {
+    if (!providers.has(name) && value !== undefined) out[name] = value;
+  }
+  return out;
 }

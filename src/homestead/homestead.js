@@ -11,6 +11,15 @@ export const homesteadSystem = {
     this.site = { ...this.site, ...(h.site || {}) };
     this.shellId = h.shellId || 'starter';
     G.homestead = this;
+    G.commands?.register('homestead.pack', () => {
+      this.pack(G);
+      return { ok: true };
+    }, { owner: 'homestead' });
+    G.commands?.register('homestead.unpack', (payload = {}) => {
+      const x = Number.isFinite(payload.x) ? payload.x : (G.mode === 'avatar' ? G.player?.pos?.x : undefined);
+      const z = Number.isFinite(payload.z) ? payload.z : (G.mode === 'avatar' ? G.player?.pos?.z : undefined);
+      return this.unpack(G, x, z);
+    }, { owner: 'homestead' });
   },
 
   pack(G) {

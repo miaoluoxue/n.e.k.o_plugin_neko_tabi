@@ -13,7 +13,9 @@ import { citySystem as city } from '../src/city/city.js';
 import { citySystem as shop } from '../src/city/city.js';
 import { bagRows } from '../src/ui/ui.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
-import { defaultSave, migrate, loadSave, hasCorruptSave, captureState } from '../src/core/save.js';
+import { defaultSave, migrate, loadSave, hasCorruptSave, captureState, registerSaveProvider, resetSaveProviders } from '../src/core/save.js';
+import { createCommands } from '../src/core/commands.js';
+import { updateSystems, fixedUpdateSystems, lateUpdateSystems } from '../src/core/systems.js';
 import { SETTINGS_DEFAULTS, settingsOf } from '../src/core/settings.js';
 import { BroomAirTrail, wakeDrive } from '../src/render/broom-air-trail.js';
 import { SOUNDS, LOOPS, MUSIC, pickVariant, stepSoundFor, moodFor, ambienceTargets } from '../src/audio/sounds.js';
@@ -531,6 +533,23 @@ test('save migration deep-merges nested sections and keeps world flags', () => {
   assert.equal(migrated.homestead.site.x, 42);
   assert.equal(migrated.homestead.site.z, 292);
   assert.deepEqual(migrated.teleport.unlocked, ['town_gate']);
+  assert.equal(migrated.version, 3);
+});
+
+test('save providers own their sections without editing the save core', () => {
+  resetSaveProviders();
+  const off = registerSaveProvider('furniture', { snapshot: () => [{ id: 'bed' }] });
+  const state = captureState({
+    state: { version: 2, catgirl: null },
+    mode: 'avatar',
+    time: { lastReal: 123 },
+    reportError: () => {},
+  });
+  assert.equal(state.version, 3);
+  assert.equal(state.lastSeen, 123);
+  assert.deepEqual(state.furniture, [{ id: 'bed' }]);
+  off();
+  resetSaveProviders();
 });
 
 test('corrupt saves are backed up instead of silently replaced', () => {
@@ -546,9 +565,31 @@ test('corrupt saves are backed up instead of silently replaced', () => {
   try {
     store.set('nekotabi.save.v2', '{broken');
     const save = loadSave();
-    assert.equal(save.version, 2);
+    assert.equal(save.version, 3);
     assert.equal(hasCorruptSave(), true);
     assert.ok([...store.keys()].some((key) => key.startsWith('nekotabi.save.corrupt.')));
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previous;
+  }
+});
+
+test('valid v2 saves load into v3 without losing progress', () => {
+  const store = new Map();
+  const previous = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)); },
+    removeItem: (key) => { store.delete(key); },
+    key: (index) => [...store.keys()][index] ?? null,
+    get length() { return store.size; },
+  };
+  try {
+    store.set('nekotabi.save.v2', JSON.stringify({ version: 2, economy: { coins: 77, inventory: { bread: 1 } } }));
+    const save = loadSave();
+    assert.equal(save.version, 3);
+    assert.equal(save.economy.coins, 77);
+    assert.equal(save.economy.inventory.bread, 1);
   } finally {
     if (previous === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = previous;
@@ -804,4 +845,60 @@ test('cabin shell turns named floors, walls, stairs and rails into colliders', (
   assert.ok(result.colliders.some((c) => c.shape === 'cylinder'));
   assert.ok(!result.colliders.some((c) => c.hw === 20 || c.hd === 18));
   assert.ok(Number.isFinite(result.doorDist));
+});
+
+test('commands return one result shape and contain handler failures', async () => {
+  const G = { ...fakeGame(), reportError: () => {} };
+  const commands = createCommands(G);
+  let seen = 0;
+  commands.register('demo.add', ({ n }) => { seen = n; return n + 1; });
+  commands.register('demo.no', () => false);
+  commands.register('demo.boom', () => { throw new Error('boom'); });
+  assert.deepEqual(await commands.run('demo.add', { n: 2 }), { ok: true, data: 3 });
+  assert.equal(seen, 2);
+  assert.deepEqual(await commands.run('demo.no'), { ok: false });
+  assert.equal((await commands.run('demo.boom')).ok, false);
+  assert.equal((await commands.run('missing')).ok, false);
+  assert.ok(commands.list().some((entry) => entry.name === 'demo.add'));
+});
+
+test('systems receive fixed, update and late phases in order', () => {
+  const calls = [];
+  const G = {
+    systems: [{
+      name: 'phase-probe',
+      fixedUpdate: () => calls.push('fixed'),
+      update: () => calls.push('update'),
+      lateUpdate: () => calls.push('late'),
+    }],
+    reportError: () => {},
+  };
+  fixedUpdateSystems(G, 1 / 60);
+  updateSystems(G, 1 / 60);
+  lateUpdateSystems(G, 1 / 60);
+  assert.deepEqual(calls, ['fixed', 'update', 'late']);
+});
+
+test('every event emitted or listened to is declared in the contract', () => {
+  const root = fileURLToPath(new URL('../src/', import.meta.url));
+  const contract = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/core/events.json', import.meta.url)), 'utf8'));
+  const declared = new Set(Object.keys(contract.events));
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const path = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.js')) files.push(path);
+    }
+  };
+  walk(root);
+  const regex = /(?:\.on\(|\bon\()\s*['"]([^'"]+)['"]/g;
+  const used = new Set();
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    let match;
+    while ((match = regex.exec(text))) used.add(match[1]);
+  }
+  const missing = [...used].filter((name) => !declared.has(name));
+  assert.deepEqual(missing, []);
 });

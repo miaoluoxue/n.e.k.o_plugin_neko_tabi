@@ -93,8 +93,11 @@ HostBridge {
 沿用 majo 的 `G` 上下文 + `systems.manifest.json`：
 
 - 清单顺序 = 初始化顺序 = 更新顺序。
+- 每帧顺序：`fixedUpdate`（1/60 固定步）→ `update` → `lateUpdate` → `render`。
 - 系统把公开 API 挂到 `G` 上（`G.catgirl`、`G.companion`、`G.time`、`G.teleport`…）。
 - 跨系统访问使用可选链，系统缺席不崩。
+- UI、圆盘和宿主桥通过 `G.commands.run()` 发命令，统一返回 `{ ok, reason?, data? }`。
+- 事件名登记在 `data/core/events.json`，测试会扫描未登记的 `emit` / `on`。
 - `update()` 不抛异常、不每帧分配、不遍历整场景。
 
 ### 新增系统
@@ -112,7 +115,7 @@ HostBridge {
 | `interact` | 交互锚点、提示、射线/距离 |
 | `city` | 商店/摊位/NPC/房产锚点 |
 | `economy` | 货币、库存、买卖、特价 |
-| `save` | schema、迁移、离线摘要 |
+| `save` | v3 schema、v2 迁移、损坏备份、系统快照 provider |
 | `ui` | HUD、圆盘、请求/邀请、建造、商店、手记、设置 |
 | `audio` | WebAudio 总线、一次性音效、环境声床、音乐交叉淡入与事件映射 |
 | `world3d` | Three.js 地形/水面/天空/房屋/植被/角色占位、相机、扫帚飞行、尾迹、传送实景 |
@@ -144,7 +147,7 @@ ModeController
 ```text
 src/
   app/          启动、主循环、模式切换
-  core/         事件、输入、存档、工具、i18n
+  core/         事件、命令、输入、存档、工具、i18n
   world/        地形、天空、水面、植被、建筑、道具、天气
   render/       后期、画质、LOD、Three.js 世界
   player/       主人移动、飞行、相机、交互

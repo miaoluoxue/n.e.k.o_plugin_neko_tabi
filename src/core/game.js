@@ -6,6 +6,7 @@ export const G = {
   systems: [],
   sys: {},
   events: createEvents(),
+  commands: null,
   mode: 'observation',
   titleOpen: false,
   shopOpen: false,

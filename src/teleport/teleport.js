@@ -13,6 +13,8 @@ export const teleportSystem = {
     for (const n of this.nodes) n.unlocked = n.unlocked || unlocked.has(n.id);
     this.restoreHomeGate(G);
     G.teleport = this;
+    G.commands?.register('teleport.unlock', (payload = {}) => ({ ok: this.unlock(G, payload.id) }), { owner: 'teleport' });
+    G.commands?.register('teleport.use', (payload = {}) => ({ ok: this.use(G, payload.id) }), { owner: 'teleport' });
   },
 
   moveHomeGate(G, x, z) {

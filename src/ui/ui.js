@@ -93,6 +93,7 @@ export const uiSystem = {
     document.title = G.t('title');
     this.radial = createRadialMenu(G);
     this.bind(G);
+    G.commands?.register('ui.panel', (payload = {}) => this.runPanel(payload), { owner: 'ui' });
     G.events.on('log', ({ text }) => this.addLog(text));
   },
 
@@ -106,7 +107,7 @@ export const uiSystem = {
       G.host?.dispatch({ type: 'catgirl.request', activity: 'walk_meadow' });
     });
     document.getElementById('pet')?.addEventListener('click', () => {
-      G.catgirl?.pet?.(G);
+      G.commands?.run('catgirl.pet');
     });
     document.getElementById('guide')?.addEventListener('click', () => {
       G.host?.dispatch({ type: 'catgirl.guide' });
@@ -149,6 +150,21 @@ export const uiSystem = {
       }
       if (e.code === 'KeyM' && !G.settingsOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleMap();
     });
+  },
+
+  runPanel(payload = {}) {
+    const open = payload.open !== false;
+    if (payload.panel === 'map') return { ok: true, open: this.toggleMap() };
+    if (payload.panel === 'shop') {
+      if (!open) { this.closeShop(); return { ok: true }; }
+      return { ok: this.openShop(payload.id) };
+    }
+    const fn = open
+      ? { journal: this.openJournal, bag: this.openBag, settings: this.openSettings }[payload.panel]
+      : { journal: this.closeJournal, bag: this.closeBag, settings: this.closeSettings }[payload.panel];
+    if (!fn) return { ok: false, reason: `unknown panel: ${payload.panel}` };
+    const result = fn.call(this);
+    return { ok: open ? !!result : true };
   },
 
   toggleMap() {
@@ -258,9 +274,9 @@ export const uiSystem = {
         use.className = 'shop-use';
         use.dataset.item = row.id;
         use.textContent = G.t(row.kind === 'food' ? 'shop.feed' : 'shop.gift', { n: row.count });
-        use.addEventListener('click', () => {
-          const result = G.economy?.useItem?.(G, row.id);
-          if (result && !result.ok) G.log(G.t('bag.useFailed'));
+        use.addEventListener('click', async () => {
+          const result = await G.commands?.run('economy.use', { id: row.id });
+          if (!result?.ok) G.log(G.t('bag.useFailed'));
           this.renderBag();
           this.updateCoins();
         });
@@ -329,8 +345,8 @@ export const uiSystem = {
       const buy = document.createElement('button');
       buy.textContent = G.t('shop.buy', { price: item.price });
       buy.disabled = left <= 0 || (G.economy?.coins ?? 0) < item.price;
-      buy.addEventListener('click', () => {
-        const result = G.economy?.buyItem?.(G, id, shop.id);
+      buy.addEventListener('click', async () => {
+        const result = await G.commands?.run('economy.buy', { id, shopId: shop.id });
         if (result?.ok) reportHostEvent('purchase', `买到了${item.name}`, ['shop']);
         this.renderShop();
         this.updateCoins();
@@ -340,8 +356,8 @@ export const uiSystem = {
         const use = document.createElement('button');
         use.className = 'shop-use';
         use.textContent = G.t(item.kind === 'food' ? 'shop.feed' : 'shop.gift', { n: ownedCount });
-        use.addEventListener('click', () => {
-          G.economy?.useItem?.(G, id);
+        use.addEventListener('click', async () => {
+          await G.commands?.run('economy.use', { id });
           this.renderShop();
           this.updateCoins();
         });

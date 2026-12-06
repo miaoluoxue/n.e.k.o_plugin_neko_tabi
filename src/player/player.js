@@ -11,6 +11,7 @@ const MAX_ALT = 140;
 
 export const playerSystem = {
   name: 'player',
+  saveAs: 'owner',
   pos: { x: 300, y: 0, z: 314 },
   yaw: 0,
   moveYaw: 0,

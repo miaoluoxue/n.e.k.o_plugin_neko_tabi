@@ -9,6 +9,8 @@ export const economySystem = {
     this.coins = e.coins ?? 30;
     this.inventory = { ...(e.inventory || {}) };
     G.economy = this;
+    G.commands?.register('economy.buy', (payload = {}) => this.buyItem(G, payload.id, payload.shopId), { owner: 'economy' });
+    G.commands?.register('economy.use', (payload = {}) => this.useItem(G, payload.id), { owner: 'economy' });
   },
 
   buy(item, price) {

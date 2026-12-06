@@ -64,6 +64,9 @@ export const catgirlSystem = {
     this.idea = null;
     this.together = null;
     G.catgirl = this;
+    G.commands?.register('catgirl.pet', () => this.pet(G), { owner: 'catgirl' });
+    G.commands?.register('catgirl.request', (payload = {}) => this.request(G, payload.activity), { owner: 'catgirl' });
+    G.commands?.register('catgirl.guide', () => this.guide(G), { owner: 'catgirl' });
     G.events.on('time:jump', ({ seconds }) => this.catchUp(G, seconds));
     if (!this.activity || (G.time?.now ?? 0) >= this.activityUntil) this.choose(G);
   },

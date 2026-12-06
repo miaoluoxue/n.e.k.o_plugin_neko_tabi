@@ -12,6 +12,8 @@
 
 ```text
 data/
+  core/
+    events.json
   world/
     world-slice.json
     terrain.bin
@@ -34,6 +36,7 @@ data/
 ```
 
 - `world/`：地形、切片元数据、传送节点、地点发现、建筑地标与季节天气；`terrain.bin` 由 `tools/bake-terrain.mjs` 生成，不手改。
+- `core/`：跨系统契约数据；`events.json` 登记所有前端事件名，新增事件必须同步登记，测试会检查。
 - `assets/majo/`：从参考项目裁出的原版世界素材（雕塑岩石、灯笼、地标件、风车、小船、神社贴图）与精简 `manifest.json`，只给 `src/render/reference-assets.js` 读取；角色模型、角色贴图与音频不在此目录。
 - `catgirl/`：猫娘活动目录与后续行为数据。
 - `economy/`：商品、商店与价格数据。

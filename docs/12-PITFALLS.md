@@ -221,3 +221,15 @@
 - 原因：视觉模型包含地面、裙边、门窗装饰和合并后的多个材质桶，模型包围盒不等于可站立/可阻挡区域；合并网格后也拿不到单个墙段。
 - 处理：碰撞规格与视觉分离。普通模型在 `data/physics/model-colliders.json` 写盒/圆柱/平台/立柱；小屋在合并前按节点名读 `SM_Floor_*`、`SM_Stair_*`、`SM_Wall_*`、`SM_GlassRail_*` 等生成局部碰撞体。门洞由原始墙段之间的空隙保留，不额外从整面墙里挖。
 - 旋转盒的 `rot` 必须和 `Object3D.rotation.y` 同向；参考项目用 `probeRotSense()` 运行时探测，我们的注册表直接按同一约定变换。
+
+## 37. 事件名不能只写在文档里
+
+- 现象：文档写 `home:packed`，代码发的是 `homestead:packed`；文档写 `shop:bought`，代码发的是 `economy:buy`。新监听器按文档写会永远收不到。
+- 原因：事件名是字符串，既没有类型检查，也没有统一清单。
+- 处理：`data/core/events.json` 成为唯一契约；`tests/frontend.test.mjs` 扫描 `src/` 里的 `.emit(...)` 和 `.on(...)`，未登记的名字直接失败。新增事件先改契约再写代码。
+
+## 38. 存档 key 升级必须保留旧档回退
+
+- 现象：把 `nekotabi.save.v2` 改成 `v3` 后，老玩家一进来就是新档，旧进度像丢了。
+- 原因：`loadSave` 只读新 key，没有回退；`clearSave` / `hasSave` 也只认一个 key。
+- 处理：先读 v3，没有就读 `nekotabi.save.v2`；v3 损坏时备份后还可以尝试 v2；`clearSave` 两个 key 都删。存档版本升到 3，系统通过 `registerSaveProvider` 自己提供快照，不再改 `captureState` 的字段表。

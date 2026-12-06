@@ -1,8 +1,11 @@
 // Load, init and update systems from the manifest.
+import { registerSaveProvider, resetSaveProviders } from './save.js';
+
 export async function loadSystems(G) {
   const res = await fetch('systems.manifest.json');
   if (!res.ok) throw new Error(`systems.manifest.json: ${res.status}`);
   const list = await res.json();
+  resetSaveProviders();
   for (const entry of list) {
     try {
       const url = new URL(`../../${entry.path}`, import.meta.url);
@@ -13,6 +16,9 @@ export async function loadSystems(G) {
       G.sys[entry.name] = system;
       G[entry.name] = system;
       await system.init?.(G);
+      if (typeof system.snapshot === 'function') {
+        registerSaveProvider(system.saveAs || entry.name, { snapshot: () => system.snapshot(G) });
+      }
     } catch (err) {
       G.reportError(`init:${entry.name}`, err);
     }
@@ -23,6 +29,18 @@ export async function loadSystems(G) {
 export function updateSystems(G, dt) {
   for (const system of G.systems) {
     try { system.update?.(G, dt); } catch (err) { G.reportError(`update:${system.name || '?'}`, err); }
+  }
+}
+
+export function fixedUpdateSystems(G, dt) {
+  for (const system of G.systems) {
+    try { system.fixedUpdate?.(G, dt); } catch (err) { G.reportError(`fixedUpdate:${system.name || '?'}`, err); }
+  }
+}
+
+export function lateUpdateSystems(G, dt) {
+  for (const system of G.systems) {
+    try { system.lateUpdate?.(G, dt); } catch (err) { G.reportError(`lateUpdate:${system.name || '?'}`, err); }
   }
 }
 

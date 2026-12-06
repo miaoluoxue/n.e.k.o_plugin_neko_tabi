@@ -279,21 +279,22 @@ export function createRadialMenu(G) {
   }
 
   function run(id) {
+    const command = (name, payload) => { G.commands?.run(name, payload); };
     switch (id) {
       case 'eat': document.getElementById('request-eat')?.click(); break;
       case 'walk': document.getElementById('request-walk')?.click(); break;
-      case 'pet': document.getElementById('pet')?.click(); break;
+      case 'pet': command('catgirl.pet'); break;
       case 'guide': document.getElementById('guide')?.click(); break;
-      case 'journal': G.ui?.openJournal?.(); break;
-      case 'bag': G.ui?.openBag?.(); break;
+      case 'journal': command('ui.panel', { panel: 'journal', open: true }); break;
+      case 'bag': command('ui.panel', { panel: 'bag', open: true }); break;
       case 'home':
-        (G.homestead?.packed !== false ? document.getElementById('unpack') : document.getElementById('pack'))?.click();
+        command(G.homestead?.packed !== false ? 'homestead.unpack' : 'homestead.pack');
         break;
-      case 'pack': document.getElementById('pack')?.click(); break;
-      case 'unpack': document.getElementById('unpack')?.click(); break;
-      case 'map': G.ui?.toggleMap?.(); break;
-      case 'settings': G.ui?.openSettings?.(); break;
-      case 'save': document.getElementById('save')?.click(); break;
+      case 'pack': command('homestead.pack'); break;
+      case 'unpack': command('homestead.unpack'); break;
+      case 'map': command('ui.panel', { panel: 'map' }); break;
+      case 'settings': command('ui.panel', { panel: 'settings', open: true }); break;
+      case 'save': command('save'); break;
       default: break;
     }
   }

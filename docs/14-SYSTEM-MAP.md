@@ -14,7 +14,7 @@
 
 | 分项 | 目标职责 | 权威状态 / 入口 | 现有代码与数据 | 状态 | 当前缺口 |
 |---|---|---|---|---|---|
-| 基础运行层 | 生命周期、事件、输入、循环、语言、设置、宿主桥 | `src/core/`、`src/app/`、`systems.manifest.json` | `game.js`、`systems.js`、`loop.js`、`input.js`、`i18n.js`、`settings.js`、`save.js`、`plugin/` | 可用 | 无正式 `lateUpdate` 阶段、无系统依赖图、无统一命令总线 |
+| 基础运行层 | 生命周期、事件、命令、输入、循环、语言、设置、宿主桥 | `src/core/`、`src/app/`、`systems.manifest.json` | `game.js`、`systems.js`、`commands.js`、`loop.js`、`input.js`、`i18n.js`、`settings.js`、`save.js`、`plugin/` | 可用 | 无系统依赖图；命令契约仍靠代码约定 |
 | 世界与环境 | 地形、水面、天空、天气、季节、植被、地标、区域、发现 | `src/world/world.js`、`data/world/` | 17 区域、17 传送点、22 地标、参考世界完整地形与植被 | 成熟 | 区域内容偏背景；缺通用地面/障碍/楼层查询 |
 | 模型碰撞与实体化 | 模型碰撞规格、静态碰撞体、平台、分组、参考世界代理 | `src/physics/collision.js`、`data/physics/model-colliders.json` | 盒/圆柱/平台/立柱、8 m 网格、小屋 110+ 局部碰撞、参考世界 69k 碰撞代理 | 可用 | 家具动态碰撞待接；斜坡屋顶用 AABB；后门暂不可通行 |
 | 主人移动与相机 | 步行、跑步、跳跃、缓降、闪避、扫帚、飞行、攻击、相机 | `src/player/player.js` | 移动/飞行/相机/扫帚姿态/水面最低高度 | 可用 | 无建筑与家具碰撞；无室内模式、楼梯、相机防穿墙 |
@@ -28,7 +28,7 @@
 | 音频 | 总线、音量、音效、环境声、音乐导演 | `src/audio/`、`src/audio/sounds.js` | WebAudio 图、24 声部、解码缓存、10 环境声床、7 首配乐、事件映射、设置面板 | 可用 | 无室内/家具音效；无战斗/结局曲目；OGG 在 Safari 兼容性待补 |
 | 关系与叙事 | 请求/邀请、共同活动、关系阶段、手记、对话 | `src/catgirl/catgirl.js`、`src/ui/ui.js` | 关系值/阶段、抚摸/喂食/送礼、主动邀请、日志 | 可用 | 无对话 UI、无结构化手记、共同活动未绑定到达与家具 |
 | 宿主与后端记忆 | 人设读取、记忆、情绪弧、事件推送、离线摘要 | `backend/`、`src/plugin/` | 记忆、五条情绪弧、人设、`push_message` 适配、事件队列 | 可用 | 前端事件粒度偏粗；家园/家具事件未接入 |
-| 存档与迁移 | schema、迁移、损坏备份、各系统快照 | `src/core/save.js` | v2、迁移、损坏备份、snapshot | 稳定 | 缺 Home/Interior/Furniture schema；需要 v3 |
+| 存档与迁移 | schema、迁移、损坏备份、各系统快照 | `src/core/save.js` | v3、v2 迁移、损坏备份、系统注册快照 provider | 稳定 | Home/Interior/Furniture schema 仍待室内切片定义 |
 | 内容与数据 | 活动、商品、家具、部件、地标、区域数据 | `data/`、`assets/manifest.json` | 13 活动、8 商品、5 家具、4 部件、22 地标 | 基础 | 内容量小；无家具/房间校验器；无家具模型管线 |
 | 性能与资源 | 画质档位、动态分辨率、启动与加载、资源回收 | `src/render/`、`src/core/loop.js` | 参考世界渲染、尾迹、植被、画质设置 | 可用 | 无自动画质、动态分辨率、30fps 调度；启动偏慢 |
 
@@ -45,25 +45,38 @@
 
 ## 3. 事件与命令约定
 
-建议统一使用以下命名，后续系统按此扩展：
+事件契约写在 `data/core/events.json`，`tests/frontend.test.mjs` 会扫描 `src/` 里的 `emit` / `on`，未登记的事件直接让测试失败。当前事件：
 
 ```text
-home:packed / home:unpacked / home:moved
-home:entered / home:exited
-furniture:placed / furniture:removed / furniture:moved
-furniture:used / furniture:released
-catgirl:activity / catgirl:activityDone / catgirl:idea
-catgirl:guide / catgirl:guideArrived / catgirl:stage
-world:discovered / world:discoveredAll
-shop:opened / shop:bought / shop:sold / shop:closed
+log / error / resize
+mode:changed / title:start / time:jump
+player:jump / player:dodge / player:attack / player:broom
+catgirl:pet / catgirl:feed / catgirl:gift / catgirl:giftBack
+catgirl:activity / catgirl:idea / catgirl:ideaAccepted / catgirl:ideaDeclined
+catgirl:guide / catgirl:guideArrived / catgirl:homeMoved / catgirl:stage
+homestead:packed / homestead:unpacked
 teleport:unlock / teleport:use
-player:broom / player:dodge
-journal:opened / journal:closed
-bag:opened / bag:closed
-settings:opened / settings:closed
+shop:opened / shop:closed / economy:buy / economy:use / city:restock
+bag:opened / bag:closed / journal:opened / journal:closed / settings:opened / settings:closed
+world:discovered / world:discoveredAll
 ```
 
-命令通过宿主桥或 UI 发出，例如 `homestead.pack`、`homestead.unpack`、`teleport.use`、`furniture.place`、`furniture.pickup`。
+命令统一走 `G.commands.run(name, payload)`，返回 `{ ok, reason?, data? }`：系统在 `init` 里注册，UI、圆盘和宿主桥只发命令，不直接改业务状态。已注册：
+
+```text
+mode.set / save
+catgirl.pet / catgirl.request / catgirl.guide
+homestead.pack / homestead.unpack
+teleport.unlock / teleport.use
+economy.buy / economy.use
+ui.panel
+```
+
+宿主专属的 `push_message` 上报留在 `src/plugin/host-bridge.js`，命令处理器只负责游戏内结果。
+
+## 3.1 循环阶段
+
+`loop.js` 每帧顺序为 `fixedUpdate`（1/60 固定步，最多补 5 步）→ `update`（可变步）→ `lateUpdate`（可变步）→ `render`。物理、相机、跟随等需要稳定步长或后置修正的系统应挂到对应阶段。
 
 ## 4. 家园子分项
 

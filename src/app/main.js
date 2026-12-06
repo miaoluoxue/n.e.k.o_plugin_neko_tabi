@@ -3,7 +3,8 @@ import { G } from '../core/game.js';
 import { loadLocale } from '../core/i18n.js';
 import { loadSystems } from '../core/systems.js';
 import { startLoop } from '../core/loop.js';
-import { loadSave, writeSave, captureState, clearSave, consumeCorruptNotice } from '../core/save.js';
+import { captureState, loadSave, writeSave, clearSave, consumeCorruptNotice } from '../core/save.js';
+import { createCommands } from '../core/commands.js';
 import { createInput } from '../core/input.js';
 import { createMockHost } from '../plugin/host-bridge.js';
 import { createModes } from './mode.js';
@@ -16,7 +17,7 @@ import { applySettings } from '../ui/settings.js';
 let saveWarned = false;
 
 function saveGame(game) {
-  if (game.resetting) return;
+  if (game.resetting) return false;
   const state = captureState(game);
   game.state = state;
   const ok = writeSave(state);
@@ -24,6 +25,7 @@ function saveGame(game) {
     saveWarned = true;
     game.log?.(game.t('log.saveFailed'));
   }
+  return ok;
 }
 
 async function boot() {
@@ -31,11 +33,17 @@ async function boot() {
   await loadLocale(G);
   document.title = G.t('title');
   G.input = createInput();
+  G.commands = createCommands(G);
   await loadSystems(G);
   G.saveNow = () => saveGame(G);
+  G.commands.register('save', () => ({ ok: saveGame(G) }), { owner: 'app' });
   applySettings(G);
   G.host = createMockHost(G);
   G.modes = createModes(G);
+  G.commands.register('mode.set', ({ mode }) => {
+    G.modes.set(mode);
+    return { ok: true };
+  }, { owner: 'app' });
   G.modes.set(G.state.mode || 'observation', true);
   G.log(G.t('log.ready'));
   if (consumeCorruptNotice()) G.log(G.t('log.saveBackedUp'));

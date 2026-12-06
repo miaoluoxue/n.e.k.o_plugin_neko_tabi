@@ -20,32 +20,31 @@ export function createMockHost(G) {
     },
 
     async dispatch(action) {
-      switch (action?.type) {
+      const type = action?.type;
+      const run = (name, payload = {}) => G.commands?.run(name, payload) ?? { ok: false, reason: 'no command bus' };
+      switch (type) {
         case 'mode.set':
-          G.modes?.set(action.mode);
-          return { ok: true };
+          return run('mode.set', { mode: action.mode });
         case 'catgirl.request': {
-          const res = G.catgirl?.request(G, action.activity) || { ok: false, reply: G.t('reply.notReady') };
-          G.log(G.t('log.request', { reply: res.reply }));
+          const res = await run('catgirl.request', { activity: action.activity });
+          G.log(G.t('log.request', { reply: res.reply || G.t('reply.notReady') }));
           if (res.ok) reportHostEvent('together', `主人邀请猫娘：${action.activity}`);
           return res;
         }
         case 'catgirl.guide': {
-          const res = G.catgirl?.guide?.(G) || { ok: false, reply: G.t('reply.guideNone') };
-          G.log(G.t('log.request', { reply: res.reply }));
+          const res = await run('catgirl.guide');
+          G.log(G.t('log.request', { reply: res.reply || G.t('reply.guideNone') }));
           if (res.ok) reportHostEvent('catgirl_guide', `猫娘带路：${res.reply}`);
           return res;
         }
-        case 'homestead.pack':
-          G.homestead?.pack(G);
-          reportHostEvent('homestead_pack', '主人打包了小屋');
-          return { ok: true };
+        case 'homestead.pack': {
+          const res = await run('homestead.pack');
+          if (res.ok) reportHostEvent('homestead_pack', '主人打包了小屋');
+          return res;
+        }
         case 'homestead.unpack': {
-          const p = G.mode === 'avatar' ? G.player?.pos : null;
-          const res = p
-            ? G.homestead?.unpack?.(G, p.x, p.z)
-            : G.homestead?.unpack?.(G);
-          if (res?.ok) {
+          const res = await run('homestead.unpack');
+          if (res.ok) {
             const flags = G.world?.flags || (G.world ? (G.world.flags = {}) : {});
             if (flags.first_home) reportHostEvent('homestead_unpack', '主人重新展开了小屋');
             else {
@@ -53,25 +52,22 @@ export function createMockHost(G) {
               reportHostEvent('first_home', '主人和猫娘第一次把小屋展开在新的地方');
             }
           }
-          return res || { ok: false };
+          return res;
         }
         case 'teleport.unlock': {
-          const ok = G.teleport?.unlock(G, action.id) ?? false;
+          const res = await run('teleport.unlock', { id: action.id });
           const node = G.teleport?.nodes?.find((n) => n.id === action.id);
-          if (ok) reportHostEvent('teleport_unlock', `点亮了传送法阵：${node?.name || action.id}`);
-          return { ok };
+          if (res.ok) reportHostEvent('teleport_unlock', `点亮了传送法阵：${node?.name || action.id}`);
+          return res;
         }
         case 'teleport.use': {
-          const ok = G.teleport?.use(G, action.id) ?? false;
+          const res = await run('teleport.use', { id: action.id });
           const node = G.teleport?.nodes?.find((n) => n.id === action.id);
-          if (ok) reportHostEvent('teleport_use', `传送到：${node?.name || action.id}`);
-          return { ok };
+          if (res.ok) reportHostEvent('teleport_use', `传送到：${node?.name || action.id}`);
+          return res;
         }
-        case 'save': {
-          const state = captureState(G);
-          G.state = state;
-          return { ok: writeSave(state) };
-        }
+        case 'save':
+          return run('save');
         default:
           return { ok: false, error: 'unknown action' };
       }

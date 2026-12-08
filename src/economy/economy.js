@@ -10,6 +10,7 @@ export const economySystem = {
     this.inventory = { ...(e.inventory || {}) };
     G.economy = this;
     G.commands?.register('economy.buy', (payload = {}) => this.buyItem(G, payload.id, payload.shopId), { owner: 'economy' });
+    G.commands?.register('economy.sell', (payload = {}) => this.sellItem(G, payload.id, payload.shopId), { owner: 'economy' });
     G.commands?.register('economy.use', (payload = {}) => this.useItem(G, payload.id), { owner: 'economy' });
   },
 
@@ -68,6 +69,28 @@ export const economySystem = {
 
   count(itemId) {
     return this.inventory[itemId] || 0;
+  },
+
+  sellValue(item) {
+    if (!item) return 0;
+    const value = Number(item.sell);
+    if (Number.isFinite(value)) return Math.max(0, Math.floor(value));
+    return Math.max(1, Math.floor((Number(item.price) || 0) / 2));
+  },
+
+  sellItem(G, itemId, shopId) {
+    const item = G.city?.item?.(itemId);
+    if (!item) return { ok: false, reason: 'missing' };
+    if (!this.count(itemId)) return { ok: false, reason: 'empty' };
+    if (item.kind === 'key' || item.sell === false) return { ok: false, reason: 'bound' };
+    const price = this.sellValue(item);
+    if (price <= 0) return { ok: false, reason: 'worthless' };
+    this.inventory[itemId] -= 1;
+    if (!this.inventory[itemId]) delete this.inventory[itemId];
+    this.coins += price;
+    G.log(G.t('shop.soldItem', { name: item.name, price }));
+    G.events.emit('economy:sell', { id: itemId, price, shopId: shopId || null });
+    return { ok: true, price };
   },
 
   sell(item, price) {

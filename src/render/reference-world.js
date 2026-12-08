@@ -10,6 +10,58 @@ const refQuality = {
   density: 1, particles: 1, viewDist: 2400,
 };
 
+// Minimal reactor registry for the reference flora chop/fell callbacks.
+function createElementRegistry() {
+  let nextId = 1;
+  const all = new Set();
+  const distance = (r, x, y, z) => {
+    const dh = Math.hypot(x - r.pos.x, z - r.pos.z) - r.radius;
+    const y0 = r.pos.y;
+    const y1 = y0 + r.height;
+    const dv = y < y0 ? y0 - y : y > y1 ? y - y1 : 0;
+    return Math.hypot(Math.max(0, dh), dv);
+  };
+  return {
+    register(options = {}) {
+      const pos = options.pos?.clone ? options.pos.clone() : new THREE.Vector3(
+        options.pos?.x || 0, options.pos?.y || 0, options.pos?.z || 0,
+      );
+      const reactor = {
+        id: nextId++, owner: options.owner ?? null, kind: options.kind || 'prop',
+        material: options.material || 'wood', team: options.team || 'neutral',
+        radius: Math.max(0.1, options.radius ?? 0.5),
+        height: Math.max(0.1, options.height ?? (options.radius ?? 0.5) * 2),
+        pos, on: options.on || {}, charred: !!options.charred,
+        burning: 0, wet: 0, frozen: 0, shocked: 0, lit: 0, muddy: 0, chilled: 0, dead: false,
+      };
+      all.add(reactor);
+      return reactor;
+    },
+    unregister(reactor) {
+      if (!reactor) return;
+      reactor.dead = true;
+      all.delete(reactor);
+    },
+    isBurningAt() { return false; },
+    isRainingAt() { return false; },
+    query(pos, pad = 0.35) {
+      const hits = [];
+      for (const reactor of all) {
+        if (reactor.dead) continue;
+        const d = distance(reactor, pos.x, pos.y, pos.z);
+        if (d <= pad) hits.push({ reactor, d });
+      }
+      hits.sort((a, b) => a.d - b.d);
+      return hits;
+    },
+    clear() {
+      for (const reactor of all) reactor.dead = true;
+      all.clear();
+    },
+    get size() { return all.size; },
+  };
+}
+
 export async function initReferenceWorld({ renderer, scene, camera, focus, reserved = [] }) {
   R.canvas = renderer.domElement;
   R.renderer = renderer;
@@ -44,6 +96,8 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
   const { assets, sculpt } = await createReferenceAssets();
   R.assets = assets;
   R.sculpt = sculpt;
+  const elements = createElementRegistry();
+  R.elements = elements;
 
   tell('加载参考世界天空…');
   await skySystem.init(R);
@@ -75,6 +129,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
     scene,
     camera,
     renderer,
+    elements,
 
     update(dt, { focus: at, secondsOfDay, weather: kind, weatherAmount = null, season, hidden }) {
       const f = at || camera.position;

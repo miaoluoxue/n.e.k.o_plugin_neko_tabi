@@ -59,6 +59,7 @@ master → compressor → destination
 | 商店/手记/行囊 | `book_open` / `book_close` / `ui_open` / `ui_close` |
 | 模式切换 | `ui_toggle` |
 | 上下扫帚、闪避、挥击 | `broom_boost` / `broom_turn` |
+| 灵符命中/砍树 | `hit_sun` / `hit_wood` / `wood_break` |
 | 脚步 | 草地/石板/木地板/水面四类，按 `world.surfaceAt` 选 |
 | 扫帚飞行 | 循环 whoosh，速度低于 2.5 m/s 时不响 |
 
@@ -117,7 +118,7 @@ mute: false,
 
 - 10 段环境声：CC0，作者与来源逐条保留（freesound / OpenGameArt）。
 - 7 首配乐：majo-no-tabitabi 原创配乐，作者已授权 Nekotabi 使用；保留曲名与作者署名，不作为独立素材包再分发。
-- 54 个音效：CC0，主要来自 Kenney、rubberduck、PWL 等。
+- 58 个音效：CC0，主要来自 Kenney、rubberduck、PWL 等；砍树用的 `hit_wood`、`wood_break` 与灵符命中的 `hit_sun` 来自 majo 素材表登记的 CC0 源。
 - `sfx_broom_tailwind` 为参考项目原创音频，按作者授权使用。
 
 新增音频必须先登记 `type: "audio"`、`file`、`author`、`license`、`source`，再写 `CREDITS.md`。

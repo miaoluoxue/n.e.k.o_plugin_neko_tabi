@@ -102,14 +102,21 @@ button.primary { background: linear-gradient(135deg, var(--blue), var(--deep)); 
 .shop-close { padding: 6px 12px; font-size: 12px; }
 .shop-purse { display: flex; justify-content: space-between; margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: rgba(64, 197, 241, .1); color: #25658d; font-size: 12px; letter-spacing: .08em; }
 .shop-purse b { font-variant-numeric: tabular-nums; }
+.shop-tabs { display: flex; gap: 6px; margin-top: 10px; }
+.shop-tabs button { flex: 1; padding: 7px 10px; font-size: 12px; border-radius: 10px; background: rgba(255, 255, 255, .5); color: var(--muted); }
+.shop-tabs button.on { background: rgba(64, 197, 241, .18); color: #25658d; border-color: rgba(36, 151, 217, .4); }
 .shop-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .shop-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .5); }
 .shop-item b { display: block; font-size: 13px; }
 .shop-item span { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
 .shop-item .shop-left { color: #b4693f; font-variant-numeric: tabular-nums; }
+.shop-item .bag-desc { line-height: 1.45; }
+.shop-item .bag-sell, .shop-item .shop-sell-price { color: #3c7a52; }
+.bag-group { margin: 6px 0 0; padding: 2px 2px; color: var(--muted); font-size: 11px; letter-spacing: .16em; }
 .shop-item button { min-width: 92px; padding: 8px 12px; font-size: 12px; }
 .shop-actions { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
 .shop-actions .shop-use { min-width: 92px; background: rgba(64, 197, 241, .14); color: #25658d; }
+.shop-actions .shop-sell { min-width: 92px; background: rgba(94, 176, 121, .16); color: #2f6b46; }
 .shop-item button:disabled { opacity: .45; cursor: default; }
 .shop-hint { margin: 12px 0 0; color: var(--muted); font-size: 11px; letter-spacing: .05em; text-align: center; }
 .panel { pointer-events: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; backdrop-filter: blur(10px); align-self: start; }

@@ -12,6 +12,7 @@
   { "name": "interact", "path": "src/interact/interact.js", "export": "interactSystem" },
   { "name": "city", "path": "src/city/city.js", "export": "citySystem" },
   { "name": "economy", "path": "src/economy/economy.js", "export": "economySystem" },
+  { "name": "combat", "path": "src/combat/combat.js", "export": "combatSystem" },
   { "name": "ui", "path": "src/ui/ui.js", "export": "uiSystem" },
   { "name": "audio", "path": "src/audio/audio.js", "export": "audioSystem" },
   { "name": "world3d", "path": "src/render/three-world.js", "export": "world3dSystem" }

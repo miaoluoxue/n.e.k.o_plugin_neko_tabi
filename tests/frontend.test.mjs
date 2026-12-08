@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { timeSystem as time } from '../src/time/time.js';
 import { catgirlSystem as catgirl } from '../src/catgirl/catgirl.js';
 import { economySystem as economy } from '../src/economy/economy.js';
+import { combatSystem as combat } from '../src/combat/combat.js';
 import { homesteadSystem as homestead } from '../src/homestead/homestead.js';
 import { teleportSystem as teleport } from '../src/teleport/teleport.js';
 import { locationOf } from '../src/world/locations.js';
@@ -28,6 +29,8 @@ const calendar = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world
 const teleports = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/teleports.json', import.meta.url)), 'utf8'));
 const discoveries = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/discoveries.json', import.meta.url)), 'utf8'));
 const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/shops.json', import.meta.url)), 'utf8'));
+const itemCatalog = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/items.json', import.meta.url)), 'utf8'));
+const attacks = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/combat/attacks.json', import.meta.url)), 'utf8'));
 const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
 const terrainBuf = fs.readFileSync(fileURLToPath(new URL('../data/world/terrain.bin', import.meta.url)));
 const terrain = new Float32Array(terrainBuf.buffer, terrainBuf.byteOffset, terrainBuf.byteLength / 4);
@@ -173,6 +176,81 @@ test('food and gifts consume inventory and change catgirl state', () => {
   assert.equal(economy.useItem(G, 'ribbon').mode, 'gift');
   assert.equal(catgirl.relationship.intimacy, 8);
   assert.equal(economy.useItem(G, 'bread').reason, 'empty');
+});
+
+test('item catalog defines descriptions and resale values for every entry', () => {
+  const ids = new Set();
+  for (const item of itemCatalog) {
+    assert.ok(item.id && !ids.has(item.id), `unique id ${item.id}`);
+    ids.add(item.id);
+    assert.ok(['food', 'gift', 'material'].includes(item.kind), `${item.id}.kind`);
+    assert.ok(Number.isFinite(item.price) && item.price >= 0, `${item.id}.price`);
+    assert.ok(Number.isFinite(item.sell) && item.sell >= 0, `${item.id}.sell`);
+    assert.ok(item.desc && item.desc.length > 0, `${item.id}.desc`);
+  }
+  assert.ok(ids.has('wood'));
+  assert.ok(itemCatalog.find((item) => item.id === 'wood').sell > 0);
+});
+
+test('selling removes one item and pays its resale price', () => {
+  const emitted = [];
+  const G = fakeGame();
+  G.events = { emit: (name, payload) => emitted.push([name, payload]) };
+  G.log = () => {};
+  G.city = {
+    item: (id) => ({ wood: { id: 'wood', name: '木料', price: 4, sell: 2, kind: 'material' }, key: { id: 'key', name: '钥匙', price: 0, sell: 0, kind: 'key' } })[id] || null,
+  };
+  economy.coins = 10;
+  economy.inventory = { wood: 2, key: 1 };
+  const result = economy.sellItem(G, 'wood', 'general');
+  assert.equal(result.ok, true);
+  assert.equal(result.price, 2);
+  assert.equal(economy.coins, 12);
+  assert.equal(economy.count('wood'), 1);
+  assert.deepEqual(emitted.map(([name]) => name), ['economy:sell']);
+  assert.equal(economy.sellItem(G, 'key').ok, false);
+  assert.equal(economy.sellItem(G, 'wood').ok, true);
+  assert.equal(economy.sellItem(G, 'wood').ok, false);
+});
+
+test('bag groups materials after gifts and exposes resale hints', () => {
+  const t = (key, vars) => (vars ? key + JSON.stringify(vars) : key);
+  const G = {
+    t,
+    economy: { inventory: { wood: 2, flower: 1, bread: 3 }, sellValue: (item) => item.sell || 0 },
+    city: {
+      items: [
+        { id: 'bread', name: '面包', kind: 'food', price: 8, sell: 4, desc: '主食', needs: { hunger: 20 } },
+        { id: 'flower', name: '小花', kind: 'gift', price: 4, sell: 2, desc: '礼物' },
+        { id: 'wood', name: '木料', kind: 'material', price: 4, sell: 2, desc: '材料' },
+      ],
+      item: (id) => G.city.items.find((item) => item.id === id) || null,
+    },
+  };
+  const rows = bagRows(G);
+  assert.deepEqual(rows.map((row) => row.id), ['bread', 'flower', 'wood']);
+  assert.equal(rows[2].sell, 2);
+  assert.equal(rows[2].desc, '材料');
+});
+
+test('combat data drives a sun talisman and felling pays wood', () => {
+  assert.equal(attacks.talisman.element, 'sun');
+  assert.ok(attacks.talisman.speed > 0 && attacks.talisman.cooldown > 0);
+  const added = [];
+  const emitted = [];
+  const G = fakeGame();
+  G.economy = { addItem: (id, n) => { added.push([id, n]); return n; } };
+  G.events = { emit: (name, payload) => emitted.push([name, payload]) };
+  G.log = () => {};
+  G.t = (key, vars) => (vars ? key + JSON.stringify(vars) : key);
+  const reactor = { pos: { x: 12, z: 34 }, height: 8 };
+  combat.onFelled(G, reactor, { element: 'sun' });
+  assert.deepEqual(added.map(([id]) => id), ['wood']);
+  assert.ok(added[0][1] >= 1);
+  assert.equal(emitted[0][0], 'flora:felled');
+  assert.equal(emitted[0][1].wood, added[0][1]);
+  combat.onFelled(G, reactor, { element: 'sun' });
+  assert.equal(added.length, 1);
 });
 
 test('catgirl prefers seasonal activities and avoids snow outdoors', () => {
@@ -421,6 +499,17 @@ test('shop stock is saved with the city state', () => {
   assert.equal(state.city.day, 3);
   const migrated = migrate(state);
   assert.deepEqual(migrated.city.sold.general, { ribbon: 1 });
+});
+
+test('world3d wreck records survive save migration and stay numeric', () => {
+  assert.deepEqual(defaultSave().world3d.wreck, []);
+  const migrated = migrate({ world3d: { wreck: [5734, 5559, 2, 1367, 'bad', null] } });
+  assert.deepEqual(migrated.world3d.wreck, [5734, 5559, 2, 1367]);
+  resetSaveProviders();
+  registerSaveProvider('world3d', { snapshot: () => ({ wreck: [1, 2, 3, 4] }) });
+  const state = captureState({ state: {}, mode: 'observation', time: { lastReal: 1, snapshot: () => ({}) } });
+  assert.deepEqual(state.world3d.wreck, [1, 2, 3, 4]);
+  resetSaveProviders();
 });
 
 test('bag lists owned items in food-then-gift order with effects', () => {

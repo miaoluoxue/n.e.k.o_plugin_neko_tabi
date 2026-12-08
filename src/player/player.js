@@ -63,9 +63,11 @@ export const playerSystem = {
     if (input.pressed('pet')) G.catgirl?.pet?.(G);
     if (input.pressed('dodge')) this.tryDodge(G);
     if (input.pressed('attack') && this.attackCd <= 0) {
-      this.attackCd = 0.32;
-      G.world3d?.castAttack?.(G);
-      G.events.emit('player:attack', { x: this.pos.x, z: this.pos.z, yaw: this.yaw });
+      const cast = G.combat?.cast?.(G, 'talisman');
+      if (cast !== false) {
+        this.attackCd = 0.32;
+        G.events.emit('player:attack', { x: this.pos.x, z: this.pos.z, yaw: this.yaw });
+      }
     }
 
     const axis = input.axis();

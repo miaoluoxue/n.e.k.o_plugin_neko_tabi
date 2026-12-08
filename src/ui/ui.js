@@ -14,7 +14,8 @@ const REGION_FILL = {
   grass: 'rgba(150, 194, 138, .4)',
 };
 
-const KIND_ORDER = { food: 0, gift: 1 };
+const KIND_ORDER = { food: 0, gift: 1, material: 2 };
+const KIND_LABEL = { food: 'bag.kind.food', gift: 'bag.kind.gift', material: 'bag.kind.material' };
 const NEED_LABEL = { hunger: 'need.hunger', energy: 'need.energy', mood: 'need.mood', hygiene: 'need.hygiene', social: 'need.social' };
 
 function saveSettings(G) {
@@ -33,9 +34,13 @@ export function bagRows(G) {
       .filter(([key]) => NEED_LABEL[key])
       .map(([key, value]) => `${G.t(NEED_LABEL[key])}+${value}`)
       .join(' ');
-    rows.push({ id, name: item.name, count, kind: item.kind || 'misc', effect, order: shelf.indexOf(item) });
+    rows.push({
+      id, name: item.name, count, kind: item.kind || 'misc', effect,
+      desc: item.desc || '', sell: G.economy?.sellValue?.(item) ?? 0,
+      order: shelf.indexOf(item),
+    });
   }
-  return rows.sort((a, b) => (KIND_ORDER[a.kind] ?? 2) - (KIND_ORDER[b.kind] ?? 2) || a.order - b.order);
+  return rows.sort((a, b) => (KIND_ORDER[a.kind] ?? 3) - (KIND_ORDER[b.kind] ?? 3) || a.order - b.order);
 }
 
 export const uiSystem = {
@@ -68,6 +73,8 @@ export const uiSystem = {
       shopCoins: document.getElementById('shop-coins'),
       shopList: document.getElementById('shop-list'),
       shopClose: document.getElementById('shop-close'),
+      shopTabBuy: document.getElementById('shop-tab-buy'),
+      shopTabSell: document.getElementById('shop-tab-sell'),
       bag: document.getElementById('bag'),
       bagCoins: document.getElementById('bag-coins'),
       bagList: document.getElementById('bag-list'),
@@ -125,6 +132,14 @@ export const uiSystem = {
     document.getElementById('idea-yes')?.addEventListener('click', () => G.catgirl?.acceptIdea?.(G));
     document.getElementById('idea-no')?.addEventListener('click', () => G.catgirl?.declineIdea?.(G));
     this.el.shopClose?.addEventListener('click', () => this.closeShop());
+    this.el.shopTabBuy?.addEventListener('click', () => {
+      this.shopMode = 'buy';
+      this.renderShop();
+    });
+    this.el.shopTabSell?.addEventListener('click', () => {
+      this.shopMode = 'sell';
+      this.renderShop();
+    });
     document.getElementById('bag-open')?.addEventListener('click', () => this.openBag());
     this.el.bagClose?.addEventListener('click', () => this.closeBag());
     this.el.journalClose?.addEventListener('click', () => this.closeJournal());
@@ -252,7 +267,15 @@ export const uiSystem = {
       this.el.bagList.append(li);
       return;
     }
+    let lastKind = '';
     for (const row of rows) {
+      if (row.kind !== lastKind) {
+        lastKind = row.kind;
+        const head = document.createElement('li');
+        head.className = 'bag-group';
+        head.textContent = G.t(KIND_LABEL[row.kind] || 'bag.kind.material');
+        this.el.bagList.append(head);
+      }
       const li = document.createElement('li');
       li.className = 'shop-item';
       const info = document.createElement('div');
@@ -261,11 +284,23 @@ export const uiSystem = {
       const owned = document.createElement('span');
       owned.textContent = G.t('shop.owned', { n: row.count });
       info.append(name, owned);
+      if (row.desc) {
+        const desc = document.createElement('span');
+        desc.className = 'bag-desc';
+        desc.textContent = row.desc;
+        info.append(desc);
+      }
       if (row.effect) {
         const effect = document.createElement('span');
         effect.className = 'bag-effect';
         effect.textContent = row.effect;
         info.append(effect);
+      }
+      if (row.kind === 'material' && row.sell > 0) {
+        const sell = document.createElement('span');
+        sell.className = 'bag-sell';
+        sell.textContent = G.t('bag.sellHint', { price: row.sell });
+        info.append(sell);
       }
       const actions = document.createElement('div');
       actions.className = 'shop-actions';
@@ -296,6 +331,7 @@ export const uiSystem = {
       return false;
     }
     this.shopId = shopId;
+    this.shopMode = 'buy';
     if (G.bagOpen) this.closeBag();
     G.shopOpen = true;
     G.input?.clear?.();
@@ -307,6 +343,7 @@ export const uiSystem = {
 
   closeShop() {
     this.shopId = null;
+    this.shopMode = 'buy';
     this.G.shopOpen = false;
     this.G.input?.clear?.();
     if (this.el.shop) this.el.shop.hidden = true;
@@ -320,7 +357,14 @@ export const uiSystem = {
     if (this.el.shopTitle) this.el.shopTitle.textContent = shop.name;
     if (this.el.shopCoins) this.el.shopCoins.textContent = String(Math.round(G.economy?.coins ?? 0));
     if (!this.el.shopList) return;
+    const sellMode = this.shopMode === 'sell';
+    this.el.shopTabBuy?.classList.toggle('on', !sellMode);
+    this.el.shopTabSell?.classList.toggle('on', sellMode);
     this.el.shopList.textContent = '';
+    if (sellMode) {
+      this.renderShopSell(G);
+      return;
+    }
     for (const id of shop.stock || []) {
       const item = G.city?.item?.(id);
       if (!item) continue;
@@ -334,6 +378,12 @@ export const uiSystem = {
       const owned = document.createElement('span');
       owned.textContent = G.t('shop.owned', { n: ownedCount });
       info.append(name, owned);
+      if (item.desc) {
+        const desc = document.createElement('span');
+        desc.className = 'bag-desc';
+        desc.textContent = item.desc;
+        info.append(desc);
+      }
       if (Number.isFinite(left)) {
         const rest = document.createElement('span');
         rest.className = 'shop-left';
@@ -363,6 +413,52 @@ export const uiSystem = {
         });
         actions.append(use);
       }
+      li.append(info, actions);
+      this.el.shopList.append(li);
+    }
+  },
+
+  renderShopSell(G) {
+    const rows = bagRows(G).filter((row) => row.sell > 0);
+    if (!rows.length) {
+      const li = document.createElement('li');
+      li.className = 'bag-empty';
+      li.textContent = G.t('shop.sellEmpty');
+      this.el.shopList.append(li);
+      return;
+    }
+    for (const row of rows) {
+      const li = document.createElement('li');
+      li.className = 'shop-item';
+      const info = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = row.name;
+      const owned = document.createElement('span');
+      owned.textContent = G.t('shop.owned', { n: row.count });
+      info.append(name, owned);
+      if (row.desc) {
+        const desc = document.createElement('span');
+        desc.className = 'bag-desc';
+        desc.textContent = row.desc;
+        info.append(desc);
+      }
+      const price = document.createElement('span');
+      price.className = 'shop-sell-price';
+      price.textContent = G.t('shop.sellPrice', { price: row.sell });
+      info.append(price);
+      const actions = document.createElement('div');
+      actions.className = 'shop-actions';
+      const sell = document.createElement('button');
+      sell.className = 'shop-sell';
+      sell.textContent = G.t('shop.sell', { price: row.sell });
+      sell.disabled = (G.economy?.count?.(row.id) ?? 0) <= 0;
+      sell.addEventListener('click', async () => {
+        const result = await G.commands?.run('economy.sell', { id: row.id, shopId: this.shopId });
+        if (result?.ok) reportHostEvent('sale', `卖出了${row.name}`, ['shop']);
+        this.renderShop();
+        this.updateCoins();
+      });
+      actions.append(sell);
       li.append(info, actions);
       this.el.shopList.append(li);
     }

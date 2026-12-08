@@ -1347,6 +1347,46 @@
     "loop": false,
     "notes": "Derived: toggle_001"
   },
+  "sfx_hit_sun": {
+    "file": "audio/sfx/sfx_hit_sun.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "JaggedStone",
+    "source": "https://opengameart.org/content/magic-spell-sfx",
+    "duration": 1.401,
+    "loop": false,
+    "notes": "Derived: magical_5"
+  },
+  "sfx_hit_wood": {
+    "file": "audio/sfx/sfx_hit_wood.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+    "duration": 0.156,
+    "loop": false,
+    "notes": "Derived: bfh1_wood_hit_01"
+  },
+  "sfx_wood_break_1": {
+    "file": "audio/sfx/sfx_wood_break_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+    "duration": 0.156,
+    "loop": false,
+    "notes": "Derived: bfh1_wood_breaking_01"
+  },
+  "sfx_wood_break_2": {
+    "file": "audio/sfx/sfx_wood_break_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+    "duration": 0.311,
+    "loop": false,
+    "notes": "Derived: bfh1_wood_breaking_03"
+  },
   "sfx_whoosh_1": {
     "file": "audio/sfx/sfx_whoosh_1.ogg",
     "type": "audio",

@@ -42,6 +42,7 @@ export function defaultSave() {
     economy: { coins: 30, inventory: {} },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
+    world3d: { wreck: [] },
     settings: { ...SETTINGS_DEFAULTS },
   };
 }
@@ -71,6 +72,10 @@ export function migrate(raw) {
     ? raw.world.discovered.filter((id) => typeof id === 'string')
     : [];
   out.world.flags = section(base.world.flags, raw.world?.flags);
+  out.world3d = section(base.world3d, raw.world3d);
+  out.world3d.wreck = Array.isArray(raw.world3d?.wreck)
+    ? raw.world3d.wreck.filter((value) => typeof value === 'number' && Number.isFinite(value))
+    : [];
   out.settings = section(base.settings, raw.settings);
   out.catgirl = raw.catgirl && typeof raw.catgirl === 'object' ? { ...raw.catgirl } : null;
   for (const [name, provider] of providers) {

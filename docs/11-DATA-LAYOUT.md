@@ -26,6 +26,8 @@ data/
   economy/
     items.json
     shops.json
+  combat/
+    attacks.json
   home/
     furniture.json
     parts.json
@@ -39,7 +41,8 @@ data/
 - `core/`：跨系统契约数据；`events.json` 登记所有前端事件名，新增事件必须同步登记，测试会检查。
 - `assets/majo/`：从参考项目裁出的原版世界素材（雕塑岩石、灯笼、地标件、风车、小船、神社贴图）与精简 `manifest.json`，只给 `src/render/reference-assets.js` 读取；角色模型、角色贴图与音频不在此目录。
 - `catgirl/`：猫娘活动目录与后续行为数据。
-- `economy/`：商品、商店与价格数据。
+- `economy/`：商品、商店与价格数据；`items.json` 是食物/礼物/材料统一目录，字段为 `id/name/kind/price/sell/desc`，食物与礼物另有 `needs/relationship`。
+- `combat/`：攻击定义；`attacks.json` 的每条含 `element/power/speed/life/radius/cooldown/color`，`src/combat/combat.js` 读取后交给渲染层生成弹道。
 - `home/`：房屋模块、家具与摆放数据。
 - `physics/`：每个模型的碰撞形状、尺寸与可站立面；新增模型必须同时登记 `model-colliders.json`。
 - `text/`：可轮换的内容文案；后续可以加 `loading-lines.*.json`、`catgirl-lines.*.json`。

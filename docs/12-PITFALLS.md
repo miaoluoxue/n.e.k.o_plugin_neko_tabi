@@ -251,3 +251,15 @@
 - 现象：点「湖岸法阵」落地是一片 22 m 高的草坡，看不到湖，容易以为整张地图没有水源。
 - 原因：`lake_dock` 沿用早期平面地图的 `(44,270)`，虽然落在镜湖区域圆内，但离实际水面约 140 m，高度 22 m。
 - 处理：改到 `(290,405)`，高度约 1.4 m，4 m 内就是水面；`tests/frontend.test.mjs` 增加「lake dock stands at the water edge」，检查落点高度 0.3–5 m 且 12 m 内存在水面。参考地图本身是完整的：`terrainSystem` 会创建 y=0 的水网格，镜湖 `(120,400)` r150、eastbrook / westbrook 两条河和海面都由 `world.isWater` 覆盖；默认无 `?world` 参数时使用参考地图，`?world=flat` 才是轻量自建地图。
+
+## 42. 参考植被的 `wreck` API 要等第一次 update 才挂上
+
+- 现象：把 `world3d.wreck` 存档读出来，在 `setupReferenceWorld` 里立刻调用 `refG.flora.wreck.apply(...)`，运行不报错，但树没有恢复、`records()` 仍是 0。
+- 原因：`floraSystem.init` 只设置 `G.flora`，`flora.wreck` 是在 `floraSystem` 第一次 `update()` 里才挂到 `G.flora` 上的；初始化阶段 `flora.wreck` 是 `undefined`，可选链把恢复整个跳过了。
+- 处理：先调用一次 `this.ref.update(0.016, ...)`，再执行 `refG.flora.wreck.apply(records, 4)`，最后 `render()`。保存时 `world3d.snapshot()` 返回 `wreck.records()`，`save.js` 已把 `world3d.wreck` 纳入默认值与迁移。
+
+## 43. 保护区里的树砍不动是设计，不是攻击失效
+
+- 现象：在家或城镇附近打树，有木屑但没有砍伐进度，连续几发都不倒，容易误判为攻击系统坏了。
+- 原因：参考 `life.js` 的 `chop()` 会查 `world.carveGuard`；聚落/神社/任务点半径内 `guarded` 为真时直接跳过，只有重击 `fell()` 会绕过保护区。
+- 处理：灵符命中前先查 `carveGuard`，保护区里给一次「这片树木受结界保护」的手记提示；测试砍树要去远离家的林地（例如 `(620,620)` 一带）。

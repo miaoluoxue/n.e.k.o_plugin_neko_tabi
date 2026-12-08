@@ -288,6 +288,10 @@ export const world3dSystem = {
     this.broomHolder.visible = false;
     this.scene.add(this.broomHolder);
     this.projectiles = [];
+    this.bursts = [];
+    this.shakeT = 0;
+    this.shakeAmp = 0;
+    this.shakeDur = 0.3;
     this.buildRain();
     this.buildSnow();
     this.buildWindMotes();
@@ -411,6 +415,17 @@ export const world3dSystem = {
       focus: this.camTarget,
       reserved: this.referenceReserved(G),
     });
+    const refG = this.ref.G;
+    refG.audio = {
+      sfx: (name, opts = {}) => {
+        const id = { hit_wood: 'hit_wood', wood_break: 'wood_break', rock_fall: 'wood_break' }[name];
+        if (id) G.audio?.play?.(id, { volume: opts.vol ?? 0.6, rate: opts.pitch ?? 1 });
+      },
+    };
+    refG.fx = {
+      burst: (name, pos, opts) => this.spawnBurst(name, pos, opts),
+      shake: (amount, dur) => this.addShake(Math.min(0.28, amount), dur || 0.3),
+    };
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.ref.update(0.016, {
       focus: this.camTarget,
@@ -419,6 +434,10 @@ export const world3dSystem = {
       weatherAmount: G.time?.weatherAmount?.(),
       season: G.time?.season,
     });
+    const wreck = G.state?.world3d?.wreck;
+    if (Array.isArray(wreck) && wreck.length) {
+      try { refG.flora?.wreck?.apply(wreck, 4); } catch (err) { G.reportError('world3d:wreck', err); }
+    }
     this.ref.render();
     console.info('[world3d] reference world layer ready');
   },
@@ -1067,7 +1086,8 @@ export const world3dSystem = {
     } else {
       this.updateSky(G);
     }
-    this.updateProjectiles(dt);
+    this.updateProjectiles(G, dt);
+    this.updateBursts(dt);
     this.updateInteraction(G);
     this.qpetMixer?.update(dt);
   },
@@ -1096,6 +1116,12 @@ export const world3dSystem = {
     );
     const floor = (G.world?.heightAt(this.camera.position.x, this.camera.position.z) ?? 0) + 1.1;
     if (this.camera.position.y < floor) this.camera.position.y = floor;
+    if (this.shakeT > 0) {
+      this.shakeT = Math.max(0, this.shakeT - dt);
+      const k = this.shakeAmp * (this.shakeT / Math.max(this.shakeDur, 0.001));
+      this.camera.position.x += Math.sin(this.elapsed * 63) * k;
+      this.camera.position.y += Math.sin(this.elapsed * 91) * k * 0.7;
+    }
     this.camera.lookAt(this.camTarget);
     if (this.sun) {
       this.sun.position.set(this.camTarget.x + 160, this.camTarget.y + 260, this.camTarget.z + 120);
@@ -1441,43 +1467,168 @@ export const world3dSystem = {
     }
   },
 
-  castAttack(G) {
+  snapshot() {
+    return { wreck: this.ref?.G?.flora?.wreck?.records?.() || [] };
+  },
+
+  castAttack(G, attack = {}) {
     if (!this.ready) return false;
     const p = G.player?.pos;
     if (!p) return false;
     const yaw = G.player.yaw || 0;
     const dx = Math.sin(yaw);
     const dz = Math.cos(yaw);
+    const color = attack.color ?? 0x9fe8ff;
     const orb = new THREE.Mesh(
       new THREE.SphereGeometry(0.16, 10, 8),
       new THREE.MeshBasicMaterial({
-        color: 0x9fe8ff, transparent: true, opacity: 0.95,
+        color, transparent: true, opacity: 0.95,
         blending: THREE.AdditiveBlending, depthWrite: false,
       }),
     );
     orb.position.set(p.x + dx * 1.1, p.y + 1.25, p.z + dz * 1.1);
     this.scene.add(orb);
-    this.projectiles.push({ mesh: orb, vx: dx * 22, vz: dz * 22, life: 0.85, max: 0.85 });
+    const speed = Number(attack.speed) || 22;
+    let vy = 0;
+    if (!G.player?.flying) {
+      const tx = p.x + dx * 12;
+      const tz = p.z + dz * 12;
+      const ty = (G.world?.heightAt?.(tx, tz) ?? p.y) + 1.2;
+      vy = (ty - (p.y + 1.25)) / Math.max(0.15, 12 / speed);
+    }
+    this.projectiles.push({
+      mesh: orb, vx: dx * speed, vz: dz * speed, vy,
+      life: Number(attack.life) || 0.9, max: Number(attack.life) || 0.9,
+      element: attack.element || 'sun', power: Number(attack.power) || 0.35,
+      radius: Number(attack.radius) || 0.35, heavy: !!attack.heavy,
+      pierce: Math.max(0, Number(attack.pierce) || 0), hits: new Set(),
+    });
     return true;
   },
 
-  updateProjectiles(dt) {
+  removeProjectile(index) {
+    const b = this.projectiles[index];
+    if (!b) return;
+    this.scene.remove(b.mesh);
+    b.mesh.geometry.dispose();
+    b.mesh.material.dispose();
+    this.projectiles.splice(index, 1);
+  },
+
+  hitEnvironment(projectile, G) {
+    const elements = this.ref?.elements;
+    if (!elements?.query) return null;
+    const pos = projectile.mesh.position;
+    const hits = elements.query(pos, projectile.radius);
+    for (const { reactor } of hits) {
+      if (reactor.kind !== 'tree' || projectile.hits.has(reactor)) continue;
+      projectile.hits.add(reactor);
+      const guard = this.ref?.G?.world?.carveGuard?.(reactor.pos.x, reactor.pos.z) || 0;
+      if (guard > 0) {
+        if ((this._guardLogAt ?? -99) + 3 < this.elapsed) {
+          this._guardLogAt = this.elapsed;
+          G.log?.(G.t('log.treeGuard'));
+        }
+        return { reactor, guarded: true };
+      }
+      const owner = reactor.owner;
+      const wasFelled = !!owner?.felled;
+      try {
+        reactor.on?.hit?.(reactor, projectile.element, projectile.power, {
+          team: 'player',
+          source: { pos: G.player?.pos },
+          dir: { x: projectile.vx, z: projectile.vz },
+          heavy: projectile.heavy,
+        });
+      } catch (err) {
+        G.reportError?.('combat:hit', err);
+      }
+      const felled = !!owner?.felled;
+      if (!wasFelled && felled) G.combat?.onFelled?.(G, reactor, projectile);
+      return { reactor, felled };
+    }
+    return null;
+  },
+
+  updateProjectiles(G, dt) {
     if (!this.projectiles?.length) return;
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const b = this.projectiles[i];
       b.life -= dt;
-      if (b.life <= 0) {
-        this.scene.remove(b.mesh);
-        b.mesh.geometry.dispose();
-        b.mesh.material.dispose();
-        this.projectiles.splice(i, 1);
-        continue;
-      }
+      if (b.life <= 0) { this.removeProjectile(i); continue; }
       b.mesh.position.x += b.vx * dt;
+      b.mesh.position.y += (b.vy || 0) * dt;
       b.mesh.position.z += b.vz * dt;
+      if (this.hitEnvironment(b, G)) {
+        if (b.pierce > 0) b.pierce -= 1;
+        else { this.removeProjectile(i); continue; }
+      }
       const k = b.life / b.max;
       b.mesh.scale.setScalar(0.7 + k * 1.4);
       b.mesh.material.opacity = k * 0.95;
     }
+  },
+
+  spawnBurst(name, pos, opts = {}) {
+    if (!this.ready || !pos) return;
+    const colors = {
+      wood_break: 0xb07a45, leaves: 0x7aa95e, dust: 0xc9c2b2,
+      splash: 0xbfe6ff, embers: 0xffa24a, spark: 0xffe9b0,
+    };
+    const scale = Math.max(0.2, Number(opts.scale) || 1);
+    const count = Math.max(4, Math.min(36, Math.round((Number(opts.count) || 1) * (name === 'wood_break' ? 12 : 8) * scale)));
+    const geo = new THREE.BufferGeometry();
+    const p = new Float32Array(count * 3);
+    const vel = [];
+    for (let i = 0; i < count; i++) {
+      p[i * 3] = pos.x + (Math.random() - 0.5) * 0.4;
+      p[i * 3 + 1] = pos.y + (Math.random() - 0.5) * 0.4;
+      p[i * 3 + 2] = pos.z + (Math.random() - 0.5) * 0.4;
+      vel.push({
+        x: (Math.random() - 0.5) * 4 * scale,
+        y: 1.5 + Math.random() * 3.5 * scale,
+        z: (Math.random() - 0.5) * 4 * scale,
+      });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: colors[name] ?? 0xd9d0bd, size: name === 'wood_break' ? 0.16 : 0.12,
+      map: softDotTexture(), alphaTest: 0.02, transparent: true, opacity: 0.9,
+      depthWrite: false,
+    }));
+    points.renderOrder = 21;
+    this.scene.add(points);
+    this.bursts.push({ points, vel, life: 0.7, max: 0.7 });
+  },
+
+  updateBursts(dt) {
+    if (!this.bursts?.length) return;
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const b = this.bursts[i];
+      b.life -= dt;
+      if (b.life <= 0) {
+        this.scene.remove(b.points);
+        b.points.geometry.dispose();
+        b.points.material.dispose();
+        this.bursts.splice(i, 1);
+        continue;
+      }
+      const pos = b.points.geometry.attributes.position.array;
+      for (let k = 0; k < b.vel.length; k++) {
+        const v = b.vel[k];
+        pos[k * 3] += v.x * dt;
+        pos[k * 3 + 1] += v.y * dt;
+        pos[k * 3 + 2] += v.z * dt;
+        v.y -= 9.8 * dt;
+      }
+      b.points.geometry.attributes.position.needsUpdate = true;
+      b.points.material.opacity = (b.life / b.max) * 0.9;
+    }
+  },
+
+  addShake(amount = 0.12, dur = 0.3) {
+    this.shakeAmp = Math.max(this.shakeAmp || 0, amount);
+    this.shakeT = Math.max(this.shakeT || 0, dur);
+    this.shakeDur = Math.max(this.shakeDur || 0, dur);
   },
 };

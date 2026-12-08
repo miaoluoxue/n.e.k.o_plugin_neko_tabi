@@ -1,10 +1,13 @@
 [
-  { "id": "bread", "name": "面包", "price": 8, "kind": "food", "needs": { "hunger": 20 } },
-  { "id": "milk", "name": "牛奶", "price": 6, "kind": "food", "needs": { "hunger": 10, "mood": 3 } },
-  { "id": "berry", "name": "莓果", "price": 5, "kind": "food", "needs": { "hunger": 8, "mood": 3 } },
-  { "id": "fish", "name": "烤鱼", "price": 12, "kind": "food", "needs": { "hunger": 28, "mood": 4 } },
-  { "id": "tea", "name": "花茶", "price": 10, "kind": "food", "needs": { "hunger": 6, "mood": 8, "energy": 3 } },
-  { "id": "flower", "name": "小花", "price": 4, "kind": "gift", "needs": { "mood": 6 }, "relationship": { "intimacy": 1 } },
-  { "id": "ribbon", "name": "蓝丝带", "price": 18, "kind": "gift", "needs": { "mood": 10 }, "relationship": { "intimacy": 2, "trust": 1 } },
-  { "id": "bell", "name": "小铃铛", "price": 22, "kind": "gift", "needs": { "mood": 12 }, "relationship": { "intimacy": 3, "trust": 1.5 } }
+  { "id": "bread", "name": "面包", "price": 8, "sell": 4, "kind": "food", "desc": "烤得松软的黑麦面包，能填饱肚子。", "needs": { "hunger": 20 } },
+  { "id": "milk", "name": "牛奶", "price": 6, "sell": 3, "kind": "food", "desc": "温热的牛奶，喝完心情会变好。", "needs": { "hunger": 10, "mood": 3 } },
+  { "id": "berry", "name": "莓果", "price": 5, "sell": 2, "kind": "food", "desc": "林间采到的酸甜莓果。", "needs": { "hunger": 8, "mood": 3 } },
+  { "id": "fish", "name": "烤鱼", "price": 12, "sell": 6, "kind": "food", "desc": "湖边现烤的小鱼，猫娘很喜欢。", "needs": { "hunger": 28, "mood": 4 } },
+  { "id": "tea", "name": "花茶", "price": 10, "sell": 5, "kind": "food", "desc": "带花香的热茶，能提神。", "needs": { "hunger": 6, "mood": 8, "energy": 3 } },
+  { "id": "flower", "name": "小花", "price": 4, "sell": 2, "kind": "gift", "desc": "路边摘的小花，适合送人。", "needs": { "mood": 6 }, "relationship": { "intimacy": 1 } },
+  { "id": "ribbon", "name": "蓝丝带", "price": 18, "sell": 9, "kind": "gift", "desc": "湖蓝色的丝带，扎在发尾很好看。", "needs": { "mood": 10 }, "relationship": { "intimacy": 2, "trust": 1 } },
+  { "id": "bell", "name": "小铃铛", "price": 22, "sell": 11, "kind": "gift", "desc": "会叮当作响的小铃铛，是份郑重的心意。", "needs": { "mood": 12 }, "relationship": { "intimacy": 3, "trust": 1.5 } },
+  { "id": "wood", "name": "木料", "price": 4, "sell": 2, "kind": "material", "desc": "砍树得到的木料，可以在商店出售。" },
+  { "id": "fiber", "name": "草纤维", "price": 2, "sell": 1, "kind": "material", "desc": "柔韧的草纤维，日后可以用于制作。" },
+  { "id": "stone", "name": "碎石", "price": 3, "sell": 1, "kind": "material", "desc": "从岩边捡到的碎石。" }
 ]

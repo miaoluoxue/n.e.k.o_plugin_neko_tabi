@@ -103,7 +103,7 @@ ui.panel
 | H0 地产与搬迁 | `Property`、packed/site/shellId、搬迁事务、回滚 | `homestead.js` 的 pack/unpack/canPlace/snapshot | 基础 | Property schema + move 事务 |
 | H1 小屋外部 | 外壳、地基、门、篱笆、院子道具、外观变体 | `cabin_shell.glb`、地基、篱笆、长椅、石灯、木桶、草地清理 | 基础可用 | 门交互 + 院子套件 |
 | H2 室内空间 | 1F/2F、楼梯、阳台、室内外连接、室内光照/环境声 | `interior.js` 只有 `furniture` 数组 | 骨架 | 可进入的两层壳（含阳台） |
-| H3 家具目录 | id、模型、尺寸、footprint、变体、分类、价格 | `data/home/furniture.json` 5 条 | 缺失 | 12–16 件占位家具 + 目录规范 |
+| H3 家具目录 | id、模型、尺寸、footprint、变体、分类、价格 | `data/home/furniture.json` 16 条，16 个 GLB 与 manifest 登记，`test:furniture` 校验尺寸/三角面 | 已完成 | H4 摆放与家具库存 |
 | H4 摆放与收起 | ghost、网格、旋转、贴墙、碰撞、收回库存、撤销 | 无 | 缺失 | 单件摆放/收起 |
 | H5 家具交互 | anchor、提示、使用状态、预约、猫娘自主使用、共同活动 | 无 | 缺失 | 床的第一条闭环 |
 | H6 室内环境 | 室内灯、窗光、环境声、天气屏蔽、阳台室外感 | 无 | 缺失 | 灯光 + 天气屏蔽 |

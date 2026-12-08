@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const list = JSON.parse(readFileSync(path.join(root, 'data/home/furniture.json'), 'utf8'));
 const manifest = JSON.parse(readFileSync(path.join(root, 'assets/manifest.json'), 'utf8'));
+const items = JSON.parse(readFileSync(path.join(root, 'data/economy/items.json'), 'utf8'));
 
 function readGlb(file) {
   const buf = readFileSync(path.join(root, 'assets', file));
@@ -33,7 +34,8 @@ test('catalog ids are unique and every entry has the fields the home system need
   for (const e of list) {
     assert.ok(!ids.has(e.id), `duplicate id ${e.id}`);
     ids.add(e.id);
-    assert.ok(e.name && e.model && e.category, `${e.id} name/model/category`);
+    assert.ok(e.model && e.category, `${e.id} model/category`);
+    assert.equal(e.name, undefined, `${e.id} keeps its name in data/economy/items.json only`);
     assert.equal(e.size.length, 3, `${e.id} size`);
     assert.ok(['floor', 'rug'].includes(e.place), `${e.id} place`);
     for (const slot of e.use?.slots || []) {
@@ -57,5 +59,19 @@ test('every catalog model is registered and its file matches the catalog size', 
     assert.ok(Math.abs(glb.min[0] + glb.max[0]) < 0.08 && Math.abs(glb.min[2] + glb.max[2]) < 0.08, `${e.id} centred on its footprint`);
     assert.equal(entry.tris, glb.tris, `${e.model} tris in manifest`);
     assert.ok(glb.tris <= 8000, `${e.id} within the 8k per-piece budget`);
+  }
+});
+
+test('furniture and goods share one item catalog', () => {
+  const goods = new Map(items.map((i) => [i.id, i]));
+  for (const e of list) {
+    const item = goods.get(e.id);
+    assert.ok(item, `${e.id} has an entry in data/economy/items.json`);
+    assert.equal(item.kind, 'furniture', `${e.id} kind`);
+    assert.ok(item.name && item.desc && item.price > 0 && item.sell >= 0, `${e.id} name/desc/price/sell`);
+  }
+  const specs = new Set(list.map((e) => e.id));
+  for (const item of items.filter((i) => i.kind === 'furniture')) {
+    assert.ok(specs.has(item.id), `${item.id} has a placement spec in data/home/furniture.json`);
   }
 });

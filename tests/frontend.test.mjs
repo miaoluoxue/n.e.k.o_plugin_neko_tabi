@@ -31,6 +31,8 @@ import { prepareCabinShell, cabinLayerOf } from '../src/render/cabin-shell.js';
 import { facingWalls, createRadiusCuller, createCutawayView } from '../src/render/cutaway-view.js';
 import { interiorSystem as interior } from '../src/interior/interior.js';
 import { roomOf } from '../src/homestead/property.js';
+import { furnitureSystem as furniture } from '../src/furniture/furniture.js';
+import { buildSpace, checkPlacement, snapToWall, snapYaw, collisionItems } from '../src/furniture/layout.js';
 import { MagicFX } from '../src/render/magic-fx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as THREE from 'three';
@@ -263,7 +265,7 @@ test('item catalog defines descriptions and resale values for every entry', () =
   for (const item of itemCatalog) {
     assert.ok(item.id && !ids.has(item.id), `unique id ${item.id}`);
     ids.add(item.id);
-    assert.ok(['food', 'gift', 'material'].includes(item.kind), `${item.id}.kind`);
+    assert.ok(['food', 'gift', 'material', 'furniture'].includes(item.kind), `${item.id}.kind`);
     assert.ok(Number.isFinite(item.price) && item.price >= 0, `${item.id}.price`);
     assert.ok(Number.isFinite(item.sell) && item.sell >= 0, `${item.id}.sell`);
     assert.ok(item.desc && item.desc.length > 0, `${item.id}.desc`);
@@ -2207,5 +2209,197 @@ test('createCutawayView coordinates layer hiding, camera clamp, fog veil and 20m
     G.companion = savedCompanion;
     Object.assign(companion.pos, savedPos);
     ctx.restore();
+  }
+});
+
+// --- T05 furniture placement + one item catalog ---
+const furnitureSpecs = JSON.parse(fs.readFileSync(new URL('../data/home/furniture.json', import.meta.url), 'utf8'));
+const specOf = (id) => furnitureSpecs.find((e) => e.id === id) || null;
+
+function furnitureGame() {
+  const ctx = interiorGame({ x: 300, z: 292, yaw: 0 }, false);
+  const { G } = ctx;
+  const emitted = [];
+  const emit = G.events.emit.bind(G.events);
+  G.events.emit = (name, payload) => { emitted.push(name); return emit(name, payload); };
+  G.logs = [];
+  G.log = (text) => G.logs.push(text);
+  G.city = { items: itemCatalog, item: (id) => itemCatalog.find((i) => i.id === id) || null, shops: [] };
+  G.economy = economy;
+  furniture.G = G;
+  furniture.setCatalog(furnitureSpecs);
+  G.furniture = furniture;
+  const groupState = { items: null, transform: null, cleared: 0 };
+  G.collision = {
+    group: () => ({
+      setItems: (items) => { groupState.items = items; },
+      setTransform: (...t) => { groupState.transform = t; },
+      clear: () => { groupState.cleared += 1; groupState.items = []; },
+    }),
+  };
+  return { ...ctx, G, emitted, groupState };
+}
+
+test('starter furniture passes the placement rules it is checked against', () => {
+  const space = buildSpace(homeData);
+  const placed = homestead.load({ packed: false, site: { x: 0, z: 0 } }, homeData).furniture;
+  for (const f of placed) {
+    const res = checkPlacement(space, f, specOf(f.id), placed, specOf);
+    assert.equal(res.ok, true, `${f.id} at ${f.x},${f.z}: ${res.reason} ${res.other?.id || ''}`);
+  }
+});
+
+test('placement rules reject outside, walls, stairs, doors and overlap; rugs go under furniture', () => {
+  const space = buildSpace(homeData);
+  const table = { uid: 't', id: 'coffee_table', floorId: '1F', x: 0, z: -2, yaw: 0 };
+  const check = (item, placed = [table]) => checkPlacement(space, item, specOf(item.id), placed, specOf);
+  assert.equal(check({ id: 'sofa', floorId: '1F', x: 0, z: 3.5, yaw: 0 }).reason, 'outside');
+  assert.equal(check({ id: 'sofa', floorId: '1F', x: -4.0, z: -2, yaw: 0 }).reason, 'wall');
+  assert.equal(check({ id: 'sofa', floorId: '1F', x: 3.4, z: -1, yaw: 0 }).reason, 'stairs');
+  assert.equal(check({ id: 'sofa', floorId: '1F', x: 0, z: 1.3, yaw: 0 }).reason, 'door');
+  assert.equal(check({ id: 'sofa', floorId: '1F', x: 0.2, z: -2, yaw: 0 }).reason, 'overlap');
+  assert.equal(check({ id: 'rug', floorId: '1F', x: 0, z: -2, yaw: 0 }).ok, true);
+  assert.equal(check({ id: 'rug', floorId: '1F', x: 0.3, z: -2, yaw: 0 }, [{ uid: 'r', id: 'rug', floorId: '1F', x: 0, z: -2, yaw: 0 }]).reason, 'overlap');
+  assert.equal(check({ id: 'sofa', floorId: '2F', x: 0.2, z: -2, yaw: 0 }).ok, true, 'other floor does not collide');
+  assert.equal(check({ id: 'plant', floorId: '2F', x: 3, z: 3.5, yaw: 0 }).ok, true, 'balcony is placeable');
+  assert.equal(check({ id: 'plant', floorId: '1F', x: 3, z: 3.5, yaw: 0 }).reason, 'outside', 'porch is not');
+});
+
+test('wall-backed furniture snaps flush to the nearest wall and faces the room', () => {
+  const space = buildSpace(homeData);
+  const w = snapToWall(space, { id: 'wardrobe', floorId: '2F', x: -4.3, z: -1.8, yaw: 0 }, specOf('wardrobe'));
+  assert.equal(w.yaw, Math.PI / 2);
+  assert.ok(Math.abs(w.x - (-4.89 + 0.34 + 0.005)) < 1e-6);
+  const b = snapToWall(space, { id: 'bookshelf', floorId: '1F', x: 2, z: -5.5, yaw: 0 }, specOf('bookshelf'));
+  assert.equal(b.yaw, 0);
+  assert.ok(Math.abs(b.z - (-5.9 + 0.175 + 0.005)) < 1e-6);
+  const free = snapToWall(space, { id: 'chair', floorId: '1F', x: -4.5, z: -2, yaw: 0 }, specOf('chair'));
+  assert.equal(free.x, -4.5, 'pieces without a back are not snapped');
+  assert.deepEqual([snapYaw(0.2), snapYaw(Math.PI), snapYaw(-Math.PI / 2), snapYaw(Math.PI * 1.5), snapYaw(7)], [0, Math.PI, -Math.PI / 2, -Math.PI / 2, 0]);
+});
+
+test('collision boxes follow quarter turns, skip rugs and sit on their floor', () => {
+  const items = collisionItems([
+    { id: 'sofa', floorId: '1F', x: 1, z: 2, yaw: 0 },
+    { id: 'sofa', floorId: '2F', x: 1, z: 2, yaw: Math.PI / 2 },
+    { id: 'rug', floorId: '1F', x: 0, z: 0, yaw: 0 },
+  ], specOf, { '1F': 0.57, '2F': 3.27 });
+  assert.equal(items.length, 2);
+  assert.ok(Math.abs(items[0].hw - (0.95 - 0.02)) < 1e-6 && Math.abs(items[0].hd - (0.425 - 0.02)) < 1e-6);
+  assert.ok(Math.abs(items[1].hw - (0.425 - 0.02)) < 1e-6 && Math.abs(items[1].hd - (0.95 - 0.02)) < 1e-6);
+  assert.equal(items[1].y0, 3.27);
+  assert.ok(Math.abs(items[1].y1 - (3.27 + 0.81)) < 1e-6);
+});
+
+test('furniture place, move and pickup go through homestead.mutate and keep stock in step', () => {
+  const { G, emitted, restore } = furnitureGame();
+  try {
+    const before = homestead.property.updatedAt;
+    const sofas = homestead.stockCount('sofa');
+    const bad = furniture.place(G, 'sofa', { floorId: '1F', x: 3.4, z: -1, yaw: 0 });
+    assert.equal(bad.ok, false);
+    assert.equal(bad.reason, 'stairs');
+    assert.equal(homestead.property.updatedAt, before, 'a rejected placement changes nothing');
+
+    const put = furniture.place(G, 'sofa', { floorId: '1F', x: 0.52, z: -1.03, yaw: 0.1 });
+    assert.equal(put.ok, true);
+    const sofa = homestead.property.furniture.find((f) => f.uid === put.uid);
+    assert.deepEqual([sofa.x, sofa.z, sofa.yaw, sofa.roomId], [0.5, -1.05, 0, 'hall']);
+    assert.equal(homestead.stockCount('sofa'), sofas - 1);
+
+    assert.equal(furniture.move(G, put.uid, { floorId: '2F', x: 2, z: -1, yaw: Math.PI / 2 }).ok, true);
+    assert.equal(homestead.property.furniture.find((f) => f.uid === put.uid).roomId, 'lounge');
+
+    assert.equal(furniture.pickup(G, put.uid).ok, true);
+    assert.equal(homestead.property.furniture.some((f) => f.uid === put.uid), false);
+    assert.equal(homestead.stockCount('sofa'), sofas);
+    assert.deepEqual(emitted.filter((e) => e.startsWith('furniture:')), ['furniture:placed', 'furniture:moved', 'furniture:removed']);
+
+    homestead.mutate(G, (p) => { p.stock.sofa = 0; });
+    assert.equal(furniture.place(G, 'sofa', { floorId: '1F', x: 0.5, z: -1, yaw: 0 }).reason, 'stock');
+  } finally { restore(); }
+});
+
+test('furniture goods are bought into the home stock, sold from it and never eaten', () => {
+  const { G, restore } = furnitureGame();
+  const saved = { coins: economy.coins, inventory: { ...economy.inventory }, G: economy.G };
+  try {
+    economy.G = G;
+    economy.coins = 500;
+    economy.inventory = {};
+    const n = homestead.stockCount('desk');
+    assert.equal(economy.buyItem(G, 'desk').ok, true);
+    assert.equal(homestead.stockCount('desk'), n + 1);
+    assert.equal(economy.inventory.desk, undefined, 'furniture never lands in the bag inventory');
+    assert.equal(economy.count('desk'), n + 1);
+    assert.equal(economy.coins, 500 - 70);
+    assert.equal(economy.useItem(G, 'desk').reason, 'furniture');
+    const rows = bagRows(G).filter((r) => r.kind === 'furniture');
+    assert.ok(rows.some((r) => r.id === 'desk' && r.count === n + 1 && r.name === '书桌'));
+    assert.equal(economy.sellItem(G, 'desk').ok, true);
+    assert.equal(homestead.stockCount('desk'), n);
+    assert.equal(economy.coins, 500 - 70 + 35);
+  } finally {
+    economy.coins = saved.coins;
+    economy.inventory = saved.inventory;
+    economy.G = saved.G;
+    restore();
+  }
+});
+
+test('placement mode opens only indoors, previews, places, picks up and stores', () => {
+  const { G, restore, groupState } = furnitureGame();
+  try {
+    G.player.pos = { x: 200, y: 10, z: 200 };
+    assert.equal(furniture.openBuild(G, 'sofa').reason, 'notHome');
+    assert.equal(G.buildOpen, undefined);
+
+    G.player.pos = { x: 300.5, y: 10.57, z: 290.5 };
+    assert.equal(furniture.openBuild(G, 'sofa').ok, true);
+    assert.equal(G.buildOpen, true);
+    let pv = furniture.previewAt(G, '1F', 3.4, -1);
+    assert.equal(pv.ok, false);
+    assert.equal(pv.reason, 'stairs');
+    assert.equal(furniture.commit(G).ok, false);
+    furniture.rotateHeld();
+    assert.equal(furniture.build.held.yaw, Math.PI / 2);
+    pv = furniture.previewAt(G, '1F', 0.5, -1.4);
+    assert.equal(pv.ok, true);
+    const n = homestead.property.furniture.length;
+    assert.equal(furniture.commit(G).ok, true);
+    assert.equal(homestead.property.furniture.length, n + 1);
+    assert.equal(furniture.build.held, null);
+
+    // Hover the new sofa, pick it up, put it back into stock with X.
+    furniture.previewAt(G, '1F', 0.5, -1.4);
+    const uid = furniture.build.hover;
+    assert.ok(uid);
+    assert.equal(furniture.commit(G).picked, uid);
+    assert.equal(furniture.build.held.uid, uid);
+    const stock = homestead.stockCount('sofa');
+    assert.equal(furniture.store(G).ok, true);
+    assert.equal(homestead.stockCount('sofa'), stock + 1);
+    assert.equal(homestead.property.furniture.length, n);
+
+    furniture.syncColliders(G);
+    assert.deepEqual(groupState.transform, [300, 10, 292, 0]);
+    assert.equal(groupState.items.length, homestead.property.furniture.length);
+
+    assert.equal(furniture.closeBuild(G), true);
+    assert.equal(G.buildOpen, false);
+  } finally {
+    furniture.closeBuild(G);
+    restore();
+  }
+});
+
+test('every system that reads input stands down while the placement mode is open', () => {
+  for (const [file, pattern] of [
+    ['../src/player/player.js', /G\.buildOpen\) return;/],
+    ['../src/combat/combat.js', /!G\.buildOpen/],
+    ['../src/interact/interact.js', /G\.buildOpen/],
+    ['../src/render/three-world.js', /!G\.buildOpen && G\.input\?\.pressed\?\.\('switchMode'\)/],
+  ]) {
+    assert.match(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), pattern, file);
   }
 });

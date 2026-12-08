@@ -216,9 +216,11 @@ FurnitureInstance {
 ```text
 homestead.property                     // 只读引用；外部不得直接改
 homestead.mutate(fn, reason)           // 唯一写入口：fn 改草稿，成功后 updatedAt++、发事件、触发存档
-furniture.catalog / furniture.entry(id)
-furniture.canPlace(item) -> { ok, reason, other? }
-furniture.place(id, at) / furniture.move(uid, at) / furniture.pickup(uid)
+furniture.catalog / furniture.entry(id)         // 摆放规格；名字价格从 city.item(id) 取（物品主目录只有一份）
+furniture.canPlace(G, item) -> { ok, reason, other? }   // reason: outside / wall / stairs / door / overlap
+furniture.place(G, id, at) / furniture.move(G, uid, at) / furniture.pickup(G, uid)   // T05 已实现
+furniture.openBuild(G, id?) / furniture.closeBuild(G)   // 摆放模式；命令 furniture.build
+homestead.stockCount(id) / addStock(G, id, n) / takeStock(G, id, n)   // 家具库存，经 mutate 写入
 furniture.use(uid, slot, actorId) / furniture.release(actorId)
 furniture.findUse(type, actorId, near, prefer?) -> { uid, slot } | null
 interior.locate(x, y, z) -> { space, floor, room }
@@ -237,6 +239,7 @@ home:packed / home:unpacked / home:moved
 home:entered / home:exited
 furniture:placed / furniture:removed / furniture:moved
 furniture:used / furniture:released
+build:opened / build:closed
 ```
 
 > 已完成（T03）：`homestead:*` 一次性改为 `home:*`，`src/audio/audio.js` 同步更新，测试检查音频不再监听旧名。`home:moved` 只在展开到新地点时发，先于 `home:unpacked`。

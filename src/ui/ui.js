@@ -17,8 +17,8 @@ const REGION_FILL = {
   grass: 'rgba(150, 194, 138, .4)',
 };
 
-const KIND_ORDER = { food: 0, gift: 1, material: 2 };
-const KIND_LABEL = { food: 'bag.kind.food', gift: 'bag.kind.gift', material: 'bag.kind.material' };
+const KIND_ORDER = { food: 0, gift: 1, material: 2, furniture: 3 };
+const KIND_LABEL = { food: 'bag.kind.food', gift: 'bag.kind.gift', material: 'bag.kind.material', furniture: 'bag.kind.furniture' };
 const NEED_LABEL = { hunger: 'need.hunger', energy: 'need.energy', mood: 'need.mood', hygiene: 'need.hygiene', social: 'need.social' };
 
 function saveSettings(G) {
@@ -39,6 +39,17 @@ export function bagRows(G) {
       .join(' ');
     rows.push({
       id, name: item.name, count, kind: item.kind || 'misc', effect,
+      desc: item.desc || '', sell: G.economy?.sellValue?.(item) ?? 0,
+      order: shelf.indexOf(item),
+    });
+  }
+  // Furniture the owner has bought but not placed: the home's stock, shown as its own group.
+  for (const [id, count] of Object.entries(G.homestead?.property?.stock || {})) {
+    if (!count) continue;
+    const item = G.city?.item?.(id);
+    if (!item || item.kind !== 'furniture') continue;
+    rows.push({
+      id, name: item.name, count, kind: 'furniture', effect: '',
       desc: item.desc || '', sell: G.economy?.sellValue?.(item) ?? 0,
       order: shelf.indexOf(item),
     });
@@ -157,6 +168,7 @@ export const uiSystem = {
     window.addEventListener('keydown', wake);
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && !e.repeat) {
+        if (G.buildOpen) { G.furniture?.closeBuild?.(G); return; }
         if (G.mapOpen) { this.closeWorldMap(); return; }
         if (G.settingsOpen) { this.closeSettings(); return; }
         if (G.shopOpen) { this.closeShop(); return; }
@@ -165,11 +177,11 @@ export const uiSystem = {
         if (!G.titleOpen) this.openSettings();
         return;
       }
-      if (e.code === 'KeyI' && !G.shopOpen && !G.settingsOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.code === 'KeyI' && !G.shopOpen && !G.settingsOpen && !G.buildOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (G.bagOpen) this.closeBag();
         else this.openBag();
       }
-      if (e.code === 'KeyM' && !G.settingsOpen && !G.shopOpen && !G.bagOpen && !G.journalOpen && !G.radialOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleMap();
+      if (e.code === 'KeyM' && !G.buildOpen && !G.settingsOpen && !G.shopOpen && !G.bagOpen && !G.journalOpen && !G.radialOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleMap();
     });
   },
 
@@ -340,6 +352,17 @@ export const uiSystem = {
         });
         actions.append(use);
       }
+      if (row.kind === 'furniture') {
+        const place = document.createElement('button');
+        place.className = 'shop-use';
+        place.dataset.item = row.id;
+        place.textContent = G.t('bag.place');
+        place.addEventListener('click', async () => {
+          const result = await G.commands?.run('furniture.build', { open: true, id: row.id });
+          if (result?.ok) this.closeBag();
+        });
+        actions.append(place);
+      }
       li.append(info, actions);
       this.el.bagList.append(li);
     }
@@ -389,9 +412,18 @@ export const uiSystem = {
       this.renderShopSell(G);
       return;
     }
+    let lastKind = '';
     for (const id of shop.stock || []) {
       const item = G.city?.item?.(id);
       if (!item) continue;
+      const kind = item.kind || 'material';
+      if (kind !== lastKind) {
+        lastKind = kind;
+        const head = document.createElement('li');
+        head.className = 'bag-group';
+        head.textContent = G.t(KIND_LABEL[kind] || 'bag.kind.material');
+        this.el.shopList.append(head);
+      }
       const ownedCount = G.economy?.count?.(id) ?? 0;
       const left = G.city?.remaining?.(shop, id) ?? Infinity;
       const li = document.createElement('li');
@@ -577,12 +609,14 @@ export const uiSystem = {
       : G.t('hud.invisible');
     this.el.obs?.classList.toggle('on', G.mode === 'observation');
     this.el.ava?.classList.toggle('on', G.mode === 'avatar');
-    const hintKey = G.mode === 'avatar' ? (G.player?.flying ? 'hint.fly' : 'hint.avatar') : 'hint.observation';
+    const inHome = G.mode === 'avatar' && !G.player?.flying && G.interior?.cutaway?.active;
+    const hintKey = G.buildOpen ? 'hint.build'
+      : G.mode === 'avatar' ? (G.player?.flying ? 'hint.fly' : (inHome ? 'hint.home' : 'hint.avatar')) : 'hint.observation';
     if (this.el.hint) this.el.hint.textContent = G.t(hintKey);
     const packed = G.homestead?.packed !== false;
     if (this.el.pack) this.el.pack.hidden = packed;
     if (this.el.unpack) this.el.unpack.hidden = !packed;
-    const prompt = G.interact?.prompt || '';
+    const prompt = (G.buildOpen ? G.furniture?.prompt : G.interact?.prompt) || '';
     if (this.el.prompt) {
       this.el.prompt.textContent = prompt;
       this.el.prompt.classList.toggle('on', !!prompt);

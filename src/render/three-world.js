@@ -6,6 +6,7 @@ import { BroomFX } from './broom-fx.js';
 import { BroomAirTrail } from './broom-air-trail.js';
 import { prepareCabinShell } from './cabin-shell.js';
 import { createCutawayView } from './cutaway-view.js';
+import { createFurnitureView } from './furniture-view.js';
 import { daylightMood } from '../world/daylight.js';
 import { MagicFX } from './magic-fx.js';
 
@@ -944,6 +945,7 @@ export const world3dSystem = {
     this.syncHomeColliders(G, site, ground.hi);
     G.interior?.setBase?.(ground.hi);
     this.cutaway = createCutawayView(this);
+    if (!this.furnitureView) this.furnitureView = createFurnitureView(this);
     this.homeGroup.visible = !G.homestead?.packed;
   },
 
@@ -1356,7 +1358,7 @@ export const world3dSystem = {
     if (!this.ready) return;
     if (G.titleOpen) { this.updateSky(G); return; }
     this.elapsed += dt;
-    if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && !G.journalOpen && !G.radialOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
+    if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && !G.journalOpen && !G.radialOpen && !G.buildOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
     if (G.mode === 'avatar') G.player.moveYaw = this.yaw;
 
     this.updateCamera(G, dt);
@@ -1514,6 +1516,11 @@ export const world3dSystem = {
       this.syncHomeColliders(G, G.homestead.site || { x: 0, z: 0 }, 0);
     }
     this.cutaway?.syncHome(G);
+    this.furnitureView?.sync(G);
+  },
+
+  pointerOnPlane(y) {
+    return this.furnitureView?.pointerOnPlane(y) ?? null;
   },
 
   updateWake(G, dt) {

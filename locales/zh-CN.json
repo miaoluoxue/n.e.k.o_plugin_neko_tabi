@@ -155,6 +155,8 @@
   "interact.unlock": "按 E 点亮法阵：{name}",
   "interact.shop": "按 E 逛{name}",
   "interact.shopClosed": "{name}收摊了",
+  "interact.stairsUp": "按 E 上楼",
+  "interact.stairsDown": "按 E 下楼",
   "idea.kicker": "她小声说",
   "idea.yes": "好呀",
   "idea.no": "下次吧",

@@ -5,6 +5,17 @@
     { "id": "1F", "y": 0.57, "height": 2.7 },
     { "id": "2F", "y": 3.27, "height": 2.58 }
   ],
+  "splitY": 1.92,
+  "stairs": {
+    "1F": { "x": 3.4, "y": 0.57, "z": 1.45, "yaw": -1.5708 },
+    "2F": { "x": 3.4, "y": 3.27, "z": -3.1, "yaw": -0.7854 }
+  },
+  "cutaway": {
+    "radius": 20, "rebuild": 0.5,
+    "veil": { "radius": 18, "bottom": -2, "top": 14 },
+    "pitchMin": 0.75, "distMin": 8, "distMax": 14,
+    "wallDot": 0.25, "ghostWalls": false
+  },
   "footprint": [-5.0, -6.01, 5.0, 1.99],
   "balcony": { "floor": "2F", "rect": [-4.9, 1.88, 4.9, 4.99] },
   "rooms": [

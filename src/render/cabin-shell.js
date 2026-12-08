@@ -1,8 +1,9 @@
-// Merges the exported catgirl cabin shell so 600+ parts become a handful of draws.
+// Merges the exported catgirl cabin shell into an outdoor mesh and a lazy layered cutaway.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const KEEP = new Set(['position', 'normal', 'uv', 'color']);
+const FLOOR_KEYS = ['floor', 'ring', 'inner', 'front', 'back', 'left', 'right'];
 
 function materialKey(m) {
   return [m.name, m.color?.getHexString(), m.map?.uuid, m.emissive?.getHexString()].join('|');
@@ -27,6 +28,117 @@ function colliderKind(name) {
   return null;
 }
 
+export function cabinLayerOf(name, box) {
+  if (/ground/i.test(name)) return null;
+  if (/^SM_(Roof|Shingle|Ridge|Barge|Fascia_|Gutter|Downspout|EaveBracket|Band_Roof|Chimney|CatEar|Gable)/.test(name) || box.min.y >= 5.2) return 'roof';
+  if (/^SM_(Foundation|Floor_1F)$|^SM_FoundBlock_/.test(name)) return 'base';
+  const cx = (box.min.x + box.max.x) / 2;
+  const cy = (box.min.y + box.max.y) / 2;
+  const cz = (box.min.z + box.max.z) / 2;
+  const ext = cz > 4.4 || /^SM_(Porch|Entry|Glass(Panel|Post|Rail)|Planter|TileLine|Lantern)/.test(name);
+  if (/^SM_Balcony/.test(name) || (ext && cy > 2.75)) return 'balcony';
+  if (ext) return 'porch';
+  if (name === 'SM_Floor_2F') return '2F.floor';
+  const floor = cy < 2.75 ? '1F' : '2F';
+  if (box.max.x - box.min.x > 9 && box.max.z - box.min.z > 7) return `${floor}.ring`;
+  if (cx <= -4.6) return `${floor}.left`;
+  if (cx >= 4.6) return `${floor}.right`;
+  if (cz <= -3.6) return `${floor}.back`;
+  if (cz >= 3.6) return `${floor}.front`;
+  return `${floor}.inner`;
+}
+
+function cleanGeometry(o) {
+  let g = o.geometry.clone();
+  g.applyMatrix4(o.matrixWorld);
+  if (g.index) g = g.toNonIndexed();
+  for (const name of Object.keys(g.attributes)) if (!KEEP.has(name)) g.deleteAttribute(name);
+  if (!g.getAttribute('normal')) g.computeVertexNormals();
+  if (!g.getAttribute('uv')) {
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+  }
+  return g;
+}
+
+function pushToBucket(buckets, mat, g) {
+  const key = materialKey(mat);
+  let b = buckets.get(key);
+  if (!b) buckets.set(key, (b = { material: mat, list: [] }));
+  b.list.push(g);
+}
+
+function mergeBuckets(buckets, targetGroup, castShadow = true) {
+  for (const { material, list } of buckets.values()) {
+    if (material.map) material.map.colorSpace = THREE.SRGBColorSpace;
+    if (list.some((g) => g.getAttribute('color'))) {
+      for (const g of list) {
+        if (g.getAttribute('color')) continue;
+        const n = g.getAttribute('position').count;
+        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+      }
+      material.vertexColors = true;
+    }
+    const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);
+    if (!geo) {
+      for (const g of list) {
+        const mesh = new THREE.Mesh(g, material);
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = true;
+        targetGroup.add(mesh);
+      }
+      continue;
+    }
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    targetGroup.add(mesh);
+    for (const g of list) if (g !== geo) g.dispose();
+  }
+}
+
+function buildCutawayGroups(src, origin) {
+  src.updateMatrixWorld(true);
+  const cutaway = new THREE.Group();
+  cutaway.name = 'cabin-cutaway';
+  const byKey = new Map();
+  const layers = {};
+  const addLayer = (key) => {
+    const group = new THREE.Group();
+    group.name = `cabin:${key}`;
+    group.position.set(origin.x, origin.y, origin.z);
+    cutaway.add(group);
+    byKey.set(key, { group, buckets: new Map() });
+    return group;
+  };
+  for (const top of ['roof', 'base', 'porch', 'balcony']) layers[top] = addLayer(top);
+  for (const fl of ['1F', '2F']) {
+    layers[fl] = {};
+    for (const part of FLOOR_KEYS) layers[fl][part] = addLayer(`${fl}.${part}`);
+  }
+  // Seen from 2F the whole ground floor sits under the 2F slab: one merged block, no shadow casting.
+  layers['1F'].whole = addLayer('1F.whole');
+  layers['1F'].whole.visible = false;
+  const whole = byKey.get('1F.whole');
+  const tmpBox = new THREE.Box3();
+  src.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    const key = cabinLayerOf(o.name, tmpBox);
+    if (!key) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!mat) return;
+    const entry = byKey.get(key);
+    if (!entry) return;
+    pushToBucket(entry.buckets, mat, cleanGeometry(o));
+    if (key.startsWith('1F.')) pushToBucket(whole.buckets, mat, cleanGeometry(o));
+  });
+  for (const [key, { group, buckets }] of byKey) {
+    if (buckets.size) mergeBuckets(buckets, group, key !== '1F.whole' && !key.endsWith('.inner'));
+  }
+  return { cutaway, layers };
+}
+
 export function prepareCabinShell(src) {
   src.updateMatrixWorld(true);
   const found = [];
@@ -41,44 +153,13 @@ export function prepareCabinShell(src) {
       if (kind) found.push({ name: o.name, kind, box });
       if (o.name === 'SM_Door') doorZRaw = (box.min.z + box.max.z) / 2;
     }
-    let g = o.geometry.clone();
-    g.applyMatrix4(o.matrixWorld);
-    if (g.index) g = g.toNonIndexed();
-    for (const name of Object.keys(g.attributes)) if (!KEEP.has(name)) g.deleteAttribute(name);
-    if (!g.getAttribute('normal')) g.computeVertexNormals();
-    if (!g.getAttribute('uv')) {
-      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
-    }
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!mat) return;
-    const key = materialKey(mat);
-    let b = buckets.get(key);
-    if (!b) buckets.set(key, (b = { material: mat, list: [] }));
-    b.list.push(g);
+    pushToBucket(buckets, mat, cleanGeometry(o));
   });
 
   const inner = new THREE.Group();
-  for (const { material, list } of buckets.values()) {
-    if (material.map) material.map.colorSpace = THREE.SRGBColorSpace;
-    if (list.some((g) => g.getAttribute('color'))) {
-      for (const g of list) {
-        if (g.getAttribute('color')) continue;
-        const n = g.getAttribute('position').count;
-        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-      }
-      material.vertexColors = true;
-    }
-    const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);
-    if (!geo) {
-      for (const g of list) inner.add(new THREE.Mesh(g, material));
-      continue;
-    }
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    inner.add(mesh);
-    for (const g of list) if (g !== geo) g.dispose();
-  }
+  mergeBuckets(buckets, inner);
 
   const box = new THREE.Box3().setFromObject(inner);
   const size = box.getSize(new THREE.Vector3());
@@ -118,5 +199,16 @@ export function prepareCabinShell(src) {
   const root = new THREE.Group();
   root.name = 'cabin-shell';
   root.add(inner);
-  return { model: root, size, origin, colliders, doorDist: doorZRaw === null ? size.z / 2 + 0.9 : doorZRaw + origin.z, parts: buckets.size };
+  let builtCutaway = null;
+  const ensureCutaway = () => (builtCutaway ??= buildCutawayGroups(src, origin));
+  return {
+    model: root,
+    size,
+    origin,
+    colliders,
+    doorDist: doorZRaw === null ? size.z / 2 + 0.9 : doorZRaw + origin.z,
+    parts: buckets.size,
+    get cutaway() { return ensureCutaway().cutaway; },
+    get layers() { return ensureCutaway().layers; },
+  };
 }

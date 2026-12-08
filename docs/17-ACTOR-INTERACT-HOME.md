@@ -222,8 +222,12 @@ furniture.place(id, at) / furniture.move(uid, at) / furniture.pickup(uid)
 furniture.use(uid, slot, actorId) / furniture.release(actorId)
 furniture.findUse(type, actorId, near, prefer?) -> { uid, slot } | null
 interior.locate(x, y, z) -> { space, floor, room }
-interior.toLocal(x, z) / interior.toWorld(lx, lz)
+interior.toLocal(x, z, out?) / interior.toWorld(lx, lz, out?)
 interior.showFloor(floorId)            // 娃娃屋当前显示楼层
+interior.setBase(y)                    // 小屋地基世界高度
+interior.stairPoint(floorId, out?)     // 该层楼梯口世界坐标 { x, y, z, yaw }
+interior.cutaway                       // { active, floor } 只读
+interior.interactables(G)
 ```
 
 **事件**（`14-SYSTEM-MAP.md` 第 3 节命名）：

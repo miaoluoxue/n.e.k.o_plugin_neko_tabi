@@ -5,6 +5,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { BroomFX } from './broom-fx.js';
 import { BroomAirTrail } from './broom-air-trail.js';
 import { prepareCabinShell } from './cabin-shell.js';
+import { createCutawayView } from './cutaway-view.js';
 import { daylightMood } from '../world/daylight.js';
 import { MagicFX } from './magic-fx.js';
 
@@ -906,10 +907,11 @@ export const world3dSystem = {
       const cabin = this.cabinShell.model.clone(true);
       cabin.rotation.y = 0;
       this.homeGroup.add(cabin);
+      this.cabinOutdoor = cabin;
       this.homeCabinItems = [...(this.cabinShell.colliders || [])];
     } else {
       const houseScale = (this.models.house?.scale || 1.9) * 1.05;
-      this.homeProp('house', 0, 0, 0, houseScale, Math.PI);
+      this.cabinOutdoor = this.homeProp('house', 0, 0, 0, houseScale, Math.PI);
     }
     const gap = ground.hi - ground.lo;
     if (gap > 0.12) {
@@ -940,6 +942,8 @@ export const world3dSystem = {
     this.homeProp('barrel', hw + 2.3, G.world.heightAt(site.x + hw + 2.3, site.z - 4) - ground.hi, -4, 0.6, 1.2);
     this.buildHomeDetail(G, site, ground, hw, hd, front);
     this.syncHomeColliders(G, site, ground.hi);
+    G.interior?.setBase?.(ground.hi);
+    this.cutaway = createCutawayView(this);
     this.homeGroup.visible = !G.homestead?.packed;
   },
 
@@ -1385,11 +1389,14 @@ export const world3dSystem = {
 
   render(G) {
     if (!this.ready) return;
-    if (this.ref) {
-      this.ref.render();
-      return;
+    const culling = !!this.cutaway?.active;
+    if (culling) this.cutaway.beginRender(G);
+    try {
+      if (this.ref) this.ref.render();
+      else this.renderer.render(this.scene, this.camera);
+    } finally {
+      if (culling) this.cutaway.endRender();
     }
-    this.renderer.render(this.scene, this.camera);
   },
 
   updateCamera(G, dt) {
@@ -1399,13 +1406,19 @@ export const world3dSystem = {
     _v.set(target.x, ty, target.z);
     const k = 1 - Math.exp(-8 * dt);
     this.camTarget.lerp(_v, k);
-    const cp = Math.cos(this.pitch);
+    const cam = this.cutaway?.syncCamera(G, dt);
+    const pitch = cam ? cam.pitch : this.pitch;
+    const dist = cam ? cam.dist : this.dist;
+    const cp = Math.cos(pitch);
     this.camera.position.set(
-      this.camTarget.x + Math.sin(this.yaw) * cp * this.dist,
-      this.camTarget.y + Math.sin(this.pitch) * this.dist + 1.2,
-      this.camTarget.z + Math.cos(this.yaw) * cp * this.dist
+      this.camTarget.x + Math.sin(this.yaw) * cp * dist,
+      this.camTarget.y + Math.sin(pitch) * dist + 1.2,
+      this.camTarget.z + Math.cos(this.yaw) * cp * dist
     );
-    const floor = (G.world?.heightAt(this.camera.position.x, this.camera.position.z) ?? 0) + 1.1;
+    const floor = Math.max(
+      (G.world?.heightAt(this.camera.position.x, this.camera.position.z) ?? 0) + 1.1,
+      cam?.minY ?? -Infinity,
+    );
     if (this.camera.position.y < floor) this.camera.position.y = floor;
     if (this.shakeT > 0) {
       this.shakeT = Math.max(0, this.shakeT - dt);
@@ -1490,6 +1503,7 @@ export const world3dSystem = {
       const y = G.world.heightAt(s.x, s.z) + (this.homeBaseOffset || 0);
       this.homeGroup.position.set(s.x, y, s.z);
       this.syncHomeColliders(G, s, y);
+      G.interior?.setBase?.(y);
       const gate = this.rings?.find((r) => r.node?.id === 'home_gate');
       if (gate) {
         const gy = G.world.heightAt(gate.node.x, gate.node.z);
@@ -1499,6 +1513,7 @@ export const world3dSystem = {
     } else {
       this.syncHomeColliders(G, G.homestead.site || { x: 0, z: 0 }, 0);
     }
+    this.cutaway?.syncHome(G);
   },
 
   updateWake(G, dt) {

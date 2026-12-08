@@ -213,7 +213,7 @@ function makeOwner() {
 export const world3dSystem = {
   name: 'world3d',
   ready: false,
-  prompt: null,
+  get prompt() { return this.G?.interact?.prompt ?? null; },
   elapsed: 0,
 
   async init(G) {
@@ -1101,7 +1101,6 @@ export const world3dSystem = {
     }
     this.magic?.update(dt);
     this.updateBursts(dt);
-    this.updateInteraction(G);
     this.qpetMixer?.update(dt);
   },
 
@@ -1453,56 +1452,6 @@ export const world3dSystem = {
     }
     const flash = document.getElementById('weather-flash');
     if (flash) flash.style.opacity = String(this.flashT > 0 ? 0.42 * (this.flashT / 0.18) : 0);
-  },
-
-  updateInteraction(G) {
-    if (G.mode !== 'avatar' || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.radialOpen) { this.prompt = null; this._promptKey = null; return; }
-    const p = G.player?.pos;
-    if (!p) return;
-    let best = null;
-    let bestD = 6;
-    for (const n of G.teleport?.nodes || []) {
-      const d = Math.hypot(p.x - n.x, p.z - n.z);
-      if (d < bestD) { bestD = d; best = n; }
-    }
-    if (best) {
-      const key = `${best.id}:${best.unlocked ? 1 : 0}`;
-      if (this._promptKey !== key) {
-        this._promptKey = key;
-        this.prompt = G.t(best.unlocked ? 'interact.use' : 'interact.unlock', { name: best.name });
-      }
-      if (G.input.pressed?.('interact')) {
-        if (best.unlocked) G.teleport.use(G, best.id);
-        else G.teleport.unlock(G, best.id);
-      }
-      return;
-    }
-    let shop = null;
-    let shopD = 5;
-    for (const candidate of G.city?.shops || []) {
-      if (!Number.isFinite(candidate.x) || !Number.isFinite(candidate.z)) continue;
-      const d = Math.hypot(p.x - candidate.x, p.z - candidate.z);
-      if (d < shopD) { shopD = d; shop = candidate; }
-    }
-    if (shop) {
-      const open = G.city.isOpen(shop, G);
-      const key = `shop:${shop.id}:${open ? 1 : 0}`;
-      if (this._promptKey !== key) {
-        this._promptKey = key;
-        this.prompt = G.t(open ? 'interact.shop' : 'interact.shopClosed', { name: shop.name });
-      }
-      if (open && G.input.pressed?.('interact')) G.ui?.openShop?.(shop.id);
-      else if (!open && G.input.pressed?.('interact')) {
-        G.log(G.t('log.shopClosed', { name: shop.name, open: shop.hours?.[0] ?? 0 }));
-      }
-      return;
-    }
-    this._promptKey = null;
-    this.prompt = null;
-    if (G.input.pressed?.('interact')) {
-      const home = G.world.data.home;
-      if (Math.hypot(p.x - home.x, p.z - home.z) < 18) G.log(G.t('log.homeNear'));
-    }
   },
 
   aimInfo(G) {

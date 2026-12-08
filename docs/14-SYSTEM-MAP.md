@@ -20,25 +20,25 @@
 | 主人移动与相机 | 步行、跑步、跳跃、缓降、闪避、扫帚、飞行、攻击、相机 | `src/player/player.js` | 移动/飞行/相机/扫帚姿态/灵诀蓄力/水面最低高度 | 可用 | 无建筑与家具碰撞；无室内模式、楼梯、相机防穿墙 |
 | 猫娘 AI | 需求、情绪、活动、决策、关系、想法、带路、离线补算 | `src/catgirl/catgirl.js`、`data/catgirl/activities.json` | 13 个活动、评分决策、关系阶段、主动邀请、带路、离线摘要 | 可用但抽象 | 位置是抽象偏移；活动不依赖家具/房间；无真实寻路、门、楼梯 |
 | 陪伴与 Q 版 | 跟随、Q 版形态、呼唤/留下、协助接口 | `src/companion/companion.js` | 跟随插值、Q 版形态、跟随/留下命令 | 基础 | 无寻路、碰撞、门、楼梯；Q 版判定用 42m 家半径；协助攻击未接 |
-| 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理 | 基础 | H2 室内壳、H3–H6 家具/交互/室内环境、建造全缺；室内布局由他人接手，动工前对齐 |
+| 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理、16 件家具目录与模型 | 基础 | H3 目录/模型已完成；H2 室内壳、H4 摆放、H5 交互、H6 室内环境、建造仍缺；室内布局由他人接手，动工前对齐 |
 | 城市 | 商店、摊位、NPC、房产、营业时间 | `src/city/city.js`、`data/economy/shops.json` | 2 个商店、每日库存、营业时间、购买/出售页签 | 基础 | 无 NPC、无房产、无摊位经营、无猫娘自主购物；商铺只是交互点 |
 | 经济与物品 | 货币、背包、买卖、物品目录 | `src/economy/economy.js`、`data/economy/items.json` | 星屑、食物/礼物/材料统一目录、购买/出售、喂食/送礼、木料掉落 | 可用 v1 | 无格子容量、无排序/筛选、无家具物品 |
 | 灵诀与环境受击 | 八系灵诀、魔力/蓄力/冷却、元素状态、弹道与区域、树木受击/倒伏 | `src/combat/combat.js`、`src/render/magic-fx.js`、`src/render/three-world.js`、`src/render/reference-world.js` | 八系小/大法术、法阵/光束/雨云/龙卷/陨石、燃烧冻结潮湿导电、木料与 wreck 存档 | 可用 | 无敌人与伤害数字；法术对生物的数值尚未接入 |
-| 交互 | 交互注册、提示、动词、可达性 | `src/interact/interact.js`、`three-world.updateInteraction` | 注册表、最近查询；传送/商店提示仍硬编码在 render | 骨架 | 传送/商店/门/家具/房间未统一；`interact` 系统实际未被渲染层使用 |
+| 交互 | 交互注册、提示、动词、可达性 | `src/interact/interact.js` | 注册表、`interactables(G)` 收集、同空间优先级/距离查询、传送与商店收口 | 可用 | 门与家具交互待后续切片注册；角色坐标暂读 `player.pos` 待 `actors.js` 接入 |
 | UI | HUD、圆盘、手记、行囊、商店、设置、地图、标题、法术栏 | `src/ui/` | HUD、10 项圆盘、手记、分类行囊、商店买卖页签、设置、小地图、标题页、八格法术栏 | 可用 | 无建造/家具/室内 UI；`ui.js` 单体化；法术栏与移动端底部面板会挤在一起 |
 | 音频 | 总线、音量、音效、环境声、音乐导演 | `src/audio/`、`src/audio/sounds.js` | WebAudio 图、24 声部、解码缓存、10 环境声床、7 首配乐、77 个音效、事件映射、设置面板 | 可用 | 无室内/家具音效；无战斗/结局曲目；OGG 在 Safari 兼容性待补 |
 | 关系与叙事 | 请求/邀请、共同活动、关系阶段、手记、对话 | `src/catgirl/catgirl.js`、`src/ui/ui.js` | 关系值/阶段、抚摸/喂食/送礼、主动邀请、日志 | 可用 | 无对话 UI、无结构化手记、共同活动未绑定到达与家具 |
 | 宿主与后端记忆 | 人设读取、记忆、情绪弧、事件推送、离线摘要 | `backend/`、`src/plugin/` | 记忆、五条情绪弧、人设、`push_message` 适配、事件队列 | 可用 | 前端事件粒度偏粗；家园/家具事件未接入 |
 | 存档与迁移 | schema、迁移、损坏备份、各系统快照 | `src/core/save.js` | v3、v2 迁移、损坏备份、系统注册快照 provider、wreck 记录 | 稳定 | Home/Interior/Furniture schema 仍待室内切片定义 |
-| 内容与数据 | 活动、商品、家具、部件、地标、区域数据 | `data/`、`assets/manifest.json` | 13 活动、11 商品、5 家具、4 部件、22 地标、8 灵诀 | 基础 | 内容量小；无家具/房间校验器；无家具模型管线；无任务/节日/收集目录 |
+| 内容与数据 | 活动、商品、家具、部件、地标、区域数据 | `data/`、`assets/manifest.json` | 13 活动、11 商品、16 家具、4 部件、22 地标、8 灵诀 | 基础 | 内容量小；无家具摆放/房间校验器；无任务/节日/收集目录 |
 | 性能与资源 | 画质档位、动态分辨率、启动与加载、资源回收 | `src/render/`、`src/core/loop.js` | 参考世界渲染、尾迹、植被、画质设置 | 可用 | 无自动画质、动态分辨率、30fps 调度；启动偏慢 |
 
 ### 1.1 当前最大缺口
 
 按代码现状，优先级从高到低：
 
-1. **家园下半段（H2–H6）**：`src/interior/interior.js` 只有 22 行家具数组，`src/build/build.js` 23 行骨架，`homestead.js` 66 行只够打包/选址/展开。室内壳、家具目录、摆放、交互、室内环境都没有。**室内布局由另一位协作者接手，动工前先对齐。**
-2. **交互收口**：`src/interact/interact.js` 只有注册/最近查询，传送与商店仍在 `three-world.updateInteraction` 硬编码；门、家具、房间再接会形成第三套逻辑。
+1. **家园下半段（H2–H6）**：`src/interior/interior.js` 只有 22 行家具数组，`src/build/build.js` 23 行骨架，`homestead.js` 66 行只够打包/选址/展开。H3 家具目录与 16 件模型已完成；室内壳、摆放、交互、室内环境还没有。**室内布局由另一位协作者接手，动工前先对齐。**
+2. **门与家具交互**：`interact` 已收口传送与商店；门、家具、房间还没注册成提供方，等 H4/H5 再接入。
 3. **猫娘空间化**：猫娘位置是抽象 location，companion 只做插值跟随；没有寻路、门、楼梯、家具互动点。
 4. **城市与内容**：只有两家店和每日库存；没有 NPC、房产、摊位经营、猫娘自主购物，也没有任务/节日/收集。
 5. **灵诀实战**：八系环境互动已完成，但没有敌人、HP、伤害数字、状态图标、锁定与弹反；`spells.json` 的 `damage` 尚未被生物消费。
@@ -69,6 +69,7 @@ catgirl:activity / catgirl:idea / catgirl:ideaAccepted / catgirl:ideaDeclined
 catgirl:guide / catgirl:guideArrived / catgirl:homeMoved / catgirl:stage
 homestead:packed / homestead:unpacked
 teleport:unlock / teleport:use
+actor:moved / interact:used / interact:refresh
 shop:opened / shop:closed / economy:buy / economy:sell / economy:use / city:restock
 flora:felled
 bag:opened / bag:closed / journal:opened / journal:closed / settings:opened / settings:closed
@@ -121,7 +122,7 @@ ui.panel
 
 | 阶段 | 先做什么 | 产出 | 依赖 |
 |---|---|---|---|
-| 1 | 定 Actor / Interact / Home 三份契约 | 位置、交互、家产状态统一 | 无 |
+| 1 | 定 Actor / Interact / Home 三份契约 | 位置、交互、家产状态统一（见 17） | 无 |
 | 2 | 收口 Interact | 传送/商店/门/家具统一提示与 `canUse/use` | Actor |
 | 3 | 做 H2.1 两层室内壳 | 能进 1F/2F/阳台 | Home 契约 |
 | 4 | 做 H3/H4 家具目录与摆放 | 家具能摆、收、存 | 室内壳 |

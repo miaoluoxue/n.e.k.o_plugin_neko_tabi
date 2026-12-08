@@ -104,7 +104,7 @@
 - 端到端目标：启动 → 观察 → 化身 → 出门 → 回家 → 建造 → 传送 → 重载。当前建造/家具/室内未实现，端到端脚本先用“灵诀施放 + 昼夜切换 + 传送”覆盖已落地链路。
 - 静态：`node --check`、`ruff`、素材清单、IP 关键词。
 - 所有测试用一次性存档，不碰玩家存档。
-- 当前自动化：frontend 67 + reference 6 + sprite 1，共 74 项；前端 `npm run test:frontend`，参考素材/精灵 `npm run test:reference`、`npm run test:sprite`；后端 `python -m unittest discover -s tests -p 'test_backend_memory.py' -v`。
+- 当前自动化：frontend 74 + reference 6 + sprite 1，共 81 项，另有家具目录 2 项；前端 `npm run test:frontend`，参考素材/精灵 `npm run test:reference`、`npm run test:sprite`，家具 `npm run test:furniture`；后端 `python -m unittest discover -s tests -p 'test_backend_memory.py' -v`。
 - 浏览器验收目前是手工/无头 Playwright 脚本，尚未纳入 CI；每次改渲染、输入或 UI 都要至少跑一次。
 - 提交前至少跑：语法、单测、存档往返、素材审计、`npm run build`。
 

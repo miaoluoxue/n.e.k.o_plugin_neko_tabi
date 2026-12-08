@@ -112,7 +112,7 @@ HostBridge {
 | `homestead` | 小屋打包/选址/展开/收回、房产 |
 | `build` | 模块化部件、放置、校验、撤销 |
 | `interior` | 室内场景、房间、家具摆放 |
-| `interact` | 交互锚点、提示、射线/距离 |
+| `interact` | 可交互物注册与提供方收集、同空间优先级/距离查询、统一提示与 `canUse/use` |
 | `city` | 商店/摊位/NPC/房产锚点 |
 | `economy` | 货币、库存、买卖、特价 |
 | `combat` | 八系灵诀、魔力/蓄力/冷却、元素状态与反应、树木受击与倒伏奖励 |
@@ -160,7 +160,7 @@ src/
   homestead/    小屋、房产、打包/展开
   build/        部件目录、放置、校验、撤销
   interior/     室内场景、房间、家具
-  interact/     交互锚点、提示
+  interact/     可交互物注册、查询、提示与 E 键分发
   city/         商店、NPC、房产锚点
   economy/      货币、库存、买卖
   combat/       灵诀数据、魔力/蓄力、元素反应、树木受击
@@ -223,7 +223,7 @@ Save {
 - 活动/想法/家具/部件用 id 引用数据表，不存函数或绝对路径。
 - 离线摘要最多保留 3–5 条。
 - 当前 v3 实际字段：`time / owner / catgirl / teleport / homestead / economy / city / combat / world3d / world / settings`；`properties / interior / furniture` 仍是规划字段，等 H2–H6 落地后再进迁移。
-- `build`、`interior` 目前只有骨架，`interact` 还没有被渲染层使用；详见 `14-SYSTEM-MAP.md`。
+- `build`、`interior` 目前只有骨架；`interact` 已接管传送与商店提示，门和家具交互待后续切片；详见 `14-SYSTEM-MAP.md`。
 
 ## 8. 两层模拟
 

@@ -57,7 +57,7 @@ data/
 | `economy/` | 11 件商品、2 家商店、每日库存 | 无家具商品、无房产、无摊位经营 |
 | `combat/` | 8 系灵诀，small/big 数值、蓄力与魔力 | 无敌人/掉落表；`damage` 暂无生物消费 |
 | `home/` | 5 家具、4 部件 | `rooms`、家具实例、footprint、交互锚点都缺 |
-| `physics/` | 31 个模型碰撞规格 | 动态家具碰撞待接 |
+| `physics/` | 47 个模型碰撞规格（含 16 件家具） | 家具摆放后接动态碰撞 |
 
 `data/world/discoveries.json` 每项字段：
 

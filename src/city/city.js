@@ -55,6 +55,47 @@ export const citySystem = {
     return hour >= shop.hours[0] && hour < shop.hours[1];
   },
 
+  interactables() {
+    const ok = { ok: true };
+    const list = [];
+    for (const shop of this.shops) {
+      if (!Number.isFinite(shop?.x) || !Number.isFinite(shop?.z)) continue;
+      const loc = { space: 'world', floor: null, x: shop.x, z: shop.z };
+      const params = { name: shop.name };
+      const openLabel = { key: 'interact.shop', params };
+      const closedLabel = { key: 'interact.shopClosed', params };
+      const deny = {
+        ok: false,
+        reasonKey: 'log.shopClosed',
+        params: { name: shop.name, open: shop.hours?.[0] ?? 0 },
+      };
+      list.push({
+        id: `shop:${shop.id}`,
+        kind: 'shop',
+        radius: 5,
+        priority: 10,
+        modes: ['avatar'],
+        where: () => {
+          loc.x = shop.x;
+          loc.z = shop.z;
+          return loc;
+        },
+        label: (g) => {
+          params.name = shop.name;
+          return this.isOpen(shop, g) ? openLabel : closedLabel;
+        },
+        canUse: (g) => {
+          if (this.isOpen(shop, g)) return ok;
+          deny.params.name = shop.name;
+          deny.params.open = shop.hours?.[0] ?? 0;
+          return deny;
+        },
+        use: (g) => g.ui?.openShop?.(shop.id),
+      });
+    }
+    return list;
+  },
+
   snapshot() {
     return { shops: this.shops.map((s) => s.id), sold: this.sold, day: this.day };
   },

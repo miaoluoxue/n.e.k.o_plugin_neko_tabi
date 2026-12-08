@@ -30,5 +30,21 @@
   "bld_guard_tower": { "shape": "box" },
   "bld_boat_rowing": { "shape": "box" },
   "bld_watch_tower_stone": { "shape": "box" },
-  "bld_sawmill": { "shape": "box" }
+  "bld_sawmill": { "shape": "box" },
+  "furn_bed": { "shape": "box" },
+  "furn_nightstand": { "shape": "box" },
+  "furn_wardrobe": { "shape": "box" },
+  "furn_desk": { "shape": "box" },
+  "furn_chair": { "shape": "box" },
+  "furn_dining_table": { "shape": "box" },
+  "furn_sofa": { "shape": "box" },
+  "furn_coffee_table": { "shape": "box" },
+  "furn_tv_stand": { "shape": "box" },
+  "furn_bookshelf": { "shape": "box" },
+  "furn_stove": { "shape": "box" },
+  "furn_bathtub": { "shape": "box" },
+  "furn_floor_lamp": { "shape": "box" },
+  "furn_plant": { "shape": "box" },
+  "furn_cat_bed": { "shape": "box" },
+  "furn_rug": { "shape": "none" }
 }

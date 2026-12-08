@@ -122,7 +122,7 @@ mute: false,
 
 - 10 段环境声：CC0，作者与来源逐条保留（freesound / OpenGameArt）。
 - 7 首配乐：majo-no-tabitabi 原创配乐，作者已授权 Nekotabi 使用；保留曲名与作者署名，不作为独立素材包再分发。
-- 77 个音效：多数 CC0（Kenney、rubberduck、PWL 等）；八系施法与受击中的 8 个音效为 leohpaz 的 CC BY 4.0，砍树用的 `hit_wood`、`wood_break` 与灵符命中的 `hit_sun` 来自 majo 素材表登记的 CC0 源。
+- 77 个音效：多数 CC0（Kenney、rubberduck、PWL 等）；八系施法与受击中的 8 个音效为 leohpaz 的 CC BY 4.0，砍树用的 `hit_wood`、`wood_break` 与灵诀命中的 `hit_sun` 来自 majo 素材表登记的 CC0 源。
 - `sfx_broom_tailwind` 为参考项目原创音频，按作者授权使用。
 
 新增音频必须先登记 `type: "audio"`、`file`、`author`、`license`、`source`，再写 `CREDITS.md`。

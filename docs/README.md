@@ -26,7 +26,7 @@
 
 ## 阅读顺序
 
-1. 新加入的人或 AI：先读 `00-VISION.md` 和 `01-GAME-DESIGN.md`。
+1. 新加入的人或 AI：先读 `00-VISION.md` 和 `01-GAME-DESIGN.md`，再看 `14-SYSTEM-MAP.md` 的「1.1 当前最大缺口」。
 2. 写代码前：读 `06-TECH-ARCHITECTURE.md` 和 `DEVELOPMENT-REQUIREMENTS.md`。
 3. 做玩法：读对应系统文档（`02`–`05`）。
 4. 提交前：读 `09-QA-RISKS.md` 的验收清单。

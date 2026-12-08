@@ -99,13 +99,14 @@
 
 ## 10. 测试
 
-- 单元：时间、需求、效用、存档迁移、传送、经济。
-- 集成：模式切换、猫娘活动、家/家具、存档往返。
-- 端到端：启动 → 观察 → 化身 → 出门 → 回家 → 建造 → 传送 → 重载。
+- 单元：时间、需求、效用、存档迁移、传送、经济、灵诀数据/元素反应/燃烧。
+- 集成：模式切换、猫娘活动、小屋打包/展开、商店买卖、灵诀施放、存档往返。
+- 端到端目标：启动 → 观察 → 化身 → 出门 → 回家 → 建造 → 传送 → 重载。当前建造/家具/室内未实现，端到端脚本先用“灵诀施放 + 昼夜切换 + 传送”覆盖已落地链路。
 - 静态：`node --check`、`ruff`、素材清单、IP 关键词。
 - 所有测试用一次性存档，不碰玩家存档。
-- 前端纯逻辑测试：`npm run test:frontend`；后端：`python -m unittest discover -s tests -p 'test_backend_memory.py' -v`。
-- 提交前至少跑：语法、单测、存档往返、素材审计。
+- 当前自动化：frontend 66 + reference 6 + sprite 1，共 73 项；前端 `npm run test:frontend`，参考素材/精灵 `npm run test:reference`、`npm run test:sprite`；后端 `python -m unittest discover -s tests -p 'test_backend_memory.py' -v`。
+- 浏览器验收目前是手工/无头 Playwright 脚本，尚未纳入 CI；每次改渲染、输入或 UI 都要至少跑一次。
+- 提交前至少跑：语法、单测、存档往返、素材审计、`npm run build`。
 
 ## 11. 性能
 

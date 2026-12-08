@@ -117,9 +117,9 @@ HostBridge {
 | `economy` | 货币、库存、买卖、特价 |
 | `combat` | 八系灵诀、魔力/蓄力/冷却、元素状态与反应、树木受击与倒伏奖励 |
 | `save` | v3 schema、v2 迁移、损坏备份、系统快照 provider |
-| `ui` | HUD、圆盘、请求/邀请、建造、商店、手记、设置 |
+| `ui` | HUD、圆盘、请求/邀请、建造、商店、手记、设置、法术栏 |
 | `audio` | WebAudio 总线、一次性音效、环境声床、音乐交叉淡入与事件映射 |
-| `world3d` | Three.js 地形/水面/天空/房屋/植被/角色占位、相机、扫帚飞行、尾迹、传送实景 |
+| `world3d` | Three.js 地形/水面/天空/房屋/植被/角色占位、相机、扫帚飞行、尾迹、传送实景、灵诀特效 |
 
 ### 保留的 majo 系统
 
@@ -150,7 +150,7 @@ src/
   app/          启动、主循环、模式切换
   core/         事件、命令、输入、存档、工具、i18n
   world/        地形、天空、昼夜色温、水面、植被、建筑、道具、天气
-  render/       后期、画质、LOD、Three.js 世界
+  render/       后期、画质、LOD、Three.js 世界、灵诀特效（magic-fx）
   player/       主人移动、飞行、相机、交互
   physics/      静态碰撞注册、模型碰撞代理、平台与地面查询
   catgirl/      需求、情感、想法、活动、决策、寻路
@@ -166,7 +166,7 @@ src/
   combat/       灵诀数据、魔力/蓄力、元素反应、树木受击
   audio/        WebAudio 总线、音效、环境声、音乐导演
   save/         schema、迁移、摘要
-  ui/           HUD、圆盘、面板、请求、建造、商店、手记、设置
+  ui/           HUD、圆盘、面板、请求、建造、商店、手记、设置、法术栏（spellbar）
   plugin/       HostBridge、mock 后端、宿主适配
 backend/
   plugin.py     宿主 SDK 入口、entry、UI context、message
@@ -210,6 +210,9 @@ Save {
   currentPropertyId,
   teleport: { unlocked: [nodeId...] },
   economy: { coins, inventory, shopStock, transactions[] },
+  city: { sold, day },
+  combat: { selected, mana },
+  world3d: { wreck: [tree...] },
   world: { flags },
   settings
 }
@@ -219,6 +222,8 @@ Save {
 - 版本号 + 迁移函数；破坏性变更必须写迁移。
 - 活动/想法/家具/部件用 id 引用数据表，不存函数或绝对路径。
 - 离线摘要最多保留 3–5 条。
+- 当前 v3 实际字段：`time / owner / catgirl / teleport / homestead / economy / city / combat / world3d / world / settings`；`properties / interior / furniture` 仍是规划字段，等 H2–H6 落地后再进迁移。
+- `build`、`interior` 目前只有骨架，`interact` 还没有被渲染层使用；详见 `14-SYSTEM-MAP.md`。
 
 ## 8. 两层模拟
 

@@ -43,9 +43,20 @@ data/
 - `catgirl/`：猫娘活动目录与后续行为数据。
 - `economy/`：商品、商店与价格数据；`items.json` 是食物/礼物/材料统一目录，字段为 `id/name/kind/price/sell/desc`，食物与礼物另有 `needs/relationship`。
 - `combat/`：灵诀定义；`spells.json` 的 `elements` 固定八系顺序，`spells.<id>` 含 `element/color/glyph` 与 `small/big` 两套 `cost/cooldown/power/damage/radius`，蓄力时间与魔力上限也在同一文件；`src/combat/combat.js` 读取数值，`src/render/magic-fx.js` 负责表现。
-- `home/`：房屋模块、家具与摆放数据。
+- `home/`：房屋模块（`parts.json` 4 条）与家具目录（`furniture.json` 5 条）。目前只有目录，没有家具实例、房间分区或摆放校验；H2–H6 落地后要补 `rooms` / `furniture instances` / `footprint` 字段。
 - `physics/`：每个模型的碰撞形状、尺寸与可站立面；新增模型必须同时登记 `model-colliders.json`。
 - `text/`：可轮换的内容文案；后续可以加 `loading-lines.*.json`、`catgirl-lines.*.json`。
+
+当前数据成熟度：
+
+| 目录 | 现状 | 缺口 |
+|---|---|---|
+| `world/` | 17 区域、17 传送、22 地标、10 天气、四季权重 | 区域内容仍偏背景 |
+| `catgirl/` | 13 个活动 | 无家具/房间/对话数据 |
+| `economy/` | 11 件商品、2 家商店、每日库存 | 无家具商品、无房产、无摊位经营 |
+| `combat/` | 8 系灵诀，small/big 数值、蓄力与魔力 | 无敌人/掉落表；`damage` 暂无生物消费 |
+| `home/` | 5 家具、4 部件 | `rooms`、家具实例、footprint、交互锚点都缺 |
+| `physics/` | 31 个模型碰撞规格 | 动态家具碰撞待接 |
 
 `data/world/discoveries.json` 每项字段：
 

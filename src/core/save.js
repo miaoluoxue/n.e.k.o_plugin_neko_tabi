@@ -1,10 +1,11 @@
 // Versioned save data and localStorage persistence.
 import { SETTINGS_DEFAULTS } from './settings.js';
+import { normalizeProperty } from '../homestead/property.js';
 
 const SAVE_KEY = 'nekotabi.save.v3';
 const LEGACY_KEYS = ['nekotabi.save.v2'];
 const BACKUP_PREFIX = 'nekotabi.save.corrupt.';
-const VERSION = 3;
+const VERSION = 4;
 const providers = new Map();
 let corruptOnLoad = false;
 
@@ -39,7 +40,10 @@ export function defaultSave() {
     catgirl: null,
     companion: { form: 'normal', command: 'follow', x: null, y: null, z: null },
     teleport: { unlocked: ['home_gate'] },
-    homestead: { packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter' },
+    homestead: {
+      id: 'cabin', kind: 'cabin', packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter',
+      floors: [], furniture: null, stock: null, functional: [], updatedAt: 0,
+    },
     economy: { coins: 30, inventory: {} },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
@@ -63,8 +67,12 @@ export function migrate(raw) {
   out.teleport.unlocked = Array.isArray(raw.teleport?.unlocked)
     ? raw.teleport.unlocked.filter((id) => typeof id === 'string')
     : [...base.teleport.unlocked];
-  out.homestead = section(base.homestead, raw.homestead);
-  out.homestead.site = section(base.homestead.site, raw.homestead?.site);
+  // v3 { packed, site, shellId } and v4 Property both normalise to a v4 Property; furniture stays null until seeded.
+  out.homestead = normalizeProperty({
+    ...base.homestead,
+    ...section({}, raw.homestead),
+    site: section(base.homestead.site, raw.homestead?.site),
+  }, null);
   out.economy = section(base.economy, raw.economy);
   out.economy.inventory = section({}, raw.economy?.inventory);
   const coins = Number(out.economy.coins);

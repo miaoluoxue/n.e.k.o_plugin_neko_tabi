@@ -28,6 +28,7 @@ import { collisionSystem as collision } from '../src/physics/collision.js';
 import { companionSystem as companion } from '../src/companion/companion.js';
 import { getActor, sameSpace, distance, trackActors, resetActorTracking } from '../src/core/actors.js';
 import { prepareCabinShell } from '../src/render/cabin-shell.js';
+import { roomOf } from '../src/homestead/property.js';
 import { MagicFX } from '../src/render/magic-fx.js';
 import * as THREE from 'three';
 
@@ -521,8 +522,7 @@ test('unpacking the cabin moves catgirl home spots and the home gate', () => {
   G.catgirl = catgirl;
   catgirl.location = 'home_living';
   catgirl.homeSite = { x: 300, z: 292 };
-  homestead.site = { x: 300, z: 292, yaw: 0 };
-  homestead.packed = true;
+  homestead.load({ packed: true, site: { x: 300, z: 292, yaw: 0 } });
 
   assert.equal(homestead.unpack(G, 140, 300).ok, true);
   assert.deepEqual(homestead.site, { x: 140, z: 300, yaw: 0 });
@@ -853,7 +853,7 @@ test('save migration deep-merges nested sections and keeps world flags', () => {
   assert.equal(migrated.homestead.site.x, 42);
   assert.equal(migrated.homestead.site.z, 292);
   assert.deepEqual(migrated.teleport.unlocked, ['town_gate']);
-  assert.equal(migrated.version, 3);
+  assert.equal(migrated.version, 4);
 });
 
 test('save providers own their sections without editing the save core', () => {
@@ -865,7 +865,7 @@ test('save providers own their sections without editing the save core', () => {
     time: { lastReal: 123 },
     reportError: () => {},
   });
-  assert.equal(state.version, 3);
+  assert.equal(state.version, 4);
   assert.equal(state.lastSeen, 123);
   assert.deepEqual(state.furniture, [{ id: 'bed' }]);
   off();
@@ -885,7 +885,7 @@ test('corrupt saves are backed up instead of silently replaced', () => {
   try {
     store.set('nekotabi.save.v2', '{broken');
     const save = loadSave();
-    assert.equal(save.version, 3);
+    assert.equal(save.version, 4);
     assert.equal(hasCorruptSave(), true);
     assert.ok([...store.keys()].some((key) => key.startsWith('nekotabi.save.corrupt.')));
   } finally {
@@ -907,7 +907,7 @@ test('valid v2 saves load into v3 without losing progress', () => {
   try {
     store.set('nekotabi.save.v2', JSON.stringify({ version: 2, economy: { coins: 77, inventory: { bread: 1 } } }));
     const save = loadSave();
-    assert.equal(save.version, 3);
+    assert.equal(save.version, 4);
     assert.equal(save.economy.coins, 77);
     assert.equal(save.economy.inventory.bread, 1);
   } finally {
@@ -1477,12 +1477,10 @@ test('interact query ignores items from a different space or floor', () => {
 test('home_gate interactable moves when homestead unpacks elsewhere', () => {
   const savedNodes = teleport.nodes;
   const savedShops = city.shops;
-  const savedSite = { ...homestead.site };
-  const savedPacked = homestead.packed;
+  const savedProperty = homestead.snapshot();
   teleport.nodes = teleports.map((n) => ({ ...n }));
   city.shops = [];
-  homestead.site = { x: 300, z: 292, yaw: 0 };
-  homestead.packed = true;
+  homestead.load({ packed: true, site: { x: 300, z: 292, yaw: 0 } });
   try {
     const h = interactHarness({ teleport });
     h.G.player.pos = { x: 152, y: 0, z: 320 };
@@ -1495,8 +1493,7 @@ test('home_gate interactable moves when homestead unpacks elsewhere', () => {
   } finally {
     teleport.nodes = savedNodes;
     city.shops = savedShops;
-    homestead.site = savedSite;
-    homestead.packed = savedPacked;
+    homestead.load(savedProperty);
   }
 });
 
@@ -1722,4 +1719,102 @@ test('only the companion system writes the catgirl position', () => {
   };
   walk(root);
   assert.deepEqual(offenders, []);
+});
+
+// --- T03 home Property + save v4 ---
+
+const homeData = JSON.parse(fs.readFileSync(new URL('../data/home/interior.json', import.meta.url), 'utf8'));
+
+test('v3 homestead migrates to a v4 Property with starter furniture and stock', () => {
+  const migrated = migrate({ version: 3, homestead: { packed: false, site: { x: 140, z: 300, yaw: 0 }, shellId: 'starter' } });
+  assert.equal(migrated.version, 4);
+  assert.equal(migrated.homestead.id, 'cabin');
+  assert.deepEqual(migrated.homestead.site, { x: 140, z: 300, yaw: 0 });
+  assert.equal(migrated.homestead.packed, false);
+  assert.equal(migrated.homestead.furniture, null);
+  const p = homestead.load(migrated.homestead, homeData);
+  assert.deepEqual(p.floors.map((f) => f.id), ['1F', '2F']);
+  const ids = p.furniture.map((f) => f.id).sort();
+  assert.deepEqual(ids, ['bathtub', 'bed', 'chair', 'chair', 'dining_table', 'floor_lamp', 'stove', 'wardrobe']);
+  assert.equal(new Set(p.furniture.map((f) => f.uid)).size, p.furniture.length);
+  for (const f of p.furniture) assert.ok(f.roomId, `${f.id} sits in a room`);
+  assert.equal(p.furniture.find((f) => f.id === 'bed').roomId, 'bedroom');
+  assert.equal(p.furniture.find((f) => f.id === 'stove').roomId, 'kitchen');
+  assert.deepEqual(Object.keys(p.stock).sort(), ['bookshelf', 'cat_bed', 'coffee_table', 'desk', 'nightstand', 'plant', 'rug', 'sofa', 'tv_stand']);
+});
+
+test('v4 Property round-trips and an emptied house stays empty', () => {
+  const p = homestead.load({ packed: false, site: { x: 1, z: 2, yaw: 0 } }, homeData);
+  const saved = JSON.parse(JSON.stringify(homestead.snapshot()));
+  const again = homestead.load(migrate({ version: 4, homestead: saved }).homestead, homeData);
+  assert.deepEqual(again, p);
+  const empty = homestead.load({ ...saved, furniture: [], stock: {} }, homeData);
+  assert.deepEqual(empty.furniture, []);
+  assert.deepEqual(empty.stock, {});
+});
+
+test('starter furniture lies inside the cabin rooms of its floor', () => {
+  for (const s of homeData.starterLayout) {
+    assert.ok(['1F', '2F'].includes(s.floorId));
+    assert.ok(roomOf(homeData, s.floorId, s.x, s.z).id, `${s.id} at ${s.x},${s.z}`);
+  }
+  assert.equal(roomOf(homeData, '2F', 0, 3).id, 'balcony');
+  assert.equal(roomOf(homeData, '2F', 0, 3).outdoor, true);
+  assert.equal(roomOf(homeData, '1F', 0, 3).id, null);
+});
+
+test('pack and unpack keep the furniture and emit home events', () => {
+  const G = fakeGame();
+  const events = [];
+  G.events.emit = (name, payload) => events.push([name, payload]);
+  G.world = { heightAt: () => 0, isWater: () => false, inBounds: () => true, regionAt: () => ({ name: 'x' }) };
+  const saved = homestead.snapshot();
+  const savedData = homestead.data;
+  homestead.data = homeData;
+  try {
+    homestead.load({ packed: false, site: { x: 300, z: 292, yaw: 0 } }, homeData);
+    const before = JSON.stringify(homestead.property.furniture);
+    homestead.pack(G);
+    assert.equal(homestead.packed, true);
+    assert.equal(homestead.unpack(G, 140, 300).ok, true);
+    assert.equal(JSON.stringify(homestead.property.furniture), before);
+    assert.deepEqual(events.map((e) => e[0]), ['home:packed', 'home:moved', 'home:unpacked']);
+    events.length = 0;
+    homestead.pack(G);
+    homestead.unpack(G, 140, 300);
+    assert.deepEqual(events.map((e) => e[0]), ['home:packed', 'home:unpacked']);
+  } finally {
+    homestead.data = savedData;
+    homestead.load(saved);
+  }
+});
+
+test('mutate is the only Property writer and a false return discards the draft', () => {
+  const saved = homestead.snapshot();
+  try {
+    homestead.load({ packed: false, site: { x: 0, z: 0 } }, homeData);
+    const n = homestead.property.furniture.length;
+    const rev = homestead.property.updatedAt;
+    assert.equal(homestead.mutate(null, (p) => { p.furniture.pop(); return false; }), false);
+    assert.equal(homestead.property.furniture.length, n);
+    assert.equal(homestead.mutate(null, (p) => { p.stock.sofa -= 1; }), true);
+    assert.equal(homestead.property.stock.sofa, undefined);
+    assert.equal(homestead.property.updatedAt, rev + 1);
+    assert.throws(() => { homestead.site = { x: 1, z: 1 }; });
+  } finally {
+    homestead.load(saved);
+  }
+  const files = ['src'].flatMap((d) => fs.readdirSync(new URL(`../${d}/`, import.meta.url), { recursive: true }).filter((f) => f.endsWith('.js') || f.endsWith('.mjs')).map((f) => `${d}/${f}`));
+  for (const f of files) {
+    if (f === 'src/homestead/homestead.js' || f === 'src/homestead/property.js') continue;
+    const src = fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /homestead\.property\s*=[^=]|homestead\.(site|packed|shellId)\s*=[^=]/, f);
+  }
+});
+
+test('audio follows the renamed home events', () => {
+  const src = fs.readFileSync(new URL('../src/audio/audio.js', import.meta.url), 'utf8');
+  assert.match(src, /'home:packed'/);
+  assert.match(src, /'home:unpacked'/);
+  assert.doesNotMatch(src, /homestead:/);
 });

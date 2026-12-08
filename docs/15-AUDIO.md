@@ -59,7 +59,11 @@ master → compressor → destination
 | 商店/手记/行囊 | `book_open` / `book_close` / `ui_open` / `ui_close` |
 | 模式切换 | `ui_toggle` |
 | 上下扫帚、闪避、挥击 | `broom_boost` / `broom_turn` |
-| 灵符命中/砍树 | `hit_sun` / `hit_wood` / `wood_break` |
+| 灵诀起手 | `charge`，蓄满再响一次 `bell` |
+| 八系施法 | `cast_fire` / `cast_water` / `cast_ice` / `cast_wind` / `cast_thunder` / `cast_earth` / `cast_sun` / `cast_moon` |
+| 灵诀命中 | `hit_fire` / `hit_water` / `hit_ice` / `hit_thunder` / `hit_sun` / `hit_wood`；大范围爆炸用 `explosion_small/large` |
+| 元素反应 | 蒸雾 `steam`、冻结/碎裂 `ice_shatter`、导电 `zap` |
+| 砍树 | `hit_wood` / `wood_break` |
 | 脚步 | 草地/石板/木地板/水面四类，按 `world.surfaceAt` 选 |
 | 扫帚飞行 | 循环 whoosh，速度低于 2.5 m/s 时不响 |
 
@@ -114,11 +118,11 @@ mute: false,
 
 ## 9. 素材与授权
 
-首批共 71 个音频文件，全部在 `assets/manifest.json` 登记：
+本切片共 94 个音频文件，全部在 `assets/manifest.json` 登记：
 
 - 10 段环境声：CC0，作者与来源逐条保留（freesound / OpenGameArt）。
 - 7 首配乐：majo-no-tabitabi 原创配乐，作者已授权 Nekotabi 使用；保留曲名与作者署名，不作为独立素材包再分发。
-- 58 个音效：CC0，主要来自 Kenney、rubberduck、PWL 等；砍树用的 `hit_wood`、`wood_break` 与灵符命中的 `hit_sun` 来自 majo 素材表登记的 CC0 源。
+- 77 个音效：多数 CC0（Kenney、rubberduck、PWL 等）；八系施法与受击中的 8 个音效为 leohpaz 的 CC BY 4.0，砍树用的 `hit_wood`、`wood_break` 与灵符命中的 `hit_sun` 来自 majo 素材表登记的 CC0 源。
 - `sfx_broom_tailwind` 为参考项目原创音频，按作者授权使用。
 
 新增音频必须先登记 `type: "audio"`、`file`、`author`、`license`、`source`，再写 `CREDITS.md`。

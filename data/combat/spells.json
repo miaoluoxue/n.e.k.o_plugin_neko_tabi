@@ -1,0 +1,203 @@
+{
+  "charge": 0.75,
+  "mana": {
+    "max": 100,
+    "regen": 7
+  },
+  "elements": [
+    "fire",
+    "water",
+    "ice",
+    "wind",
+    "thunder",
+    "earth",
+    "sun",
+    "moon"
+  ],
+  "spells": {
+    "fire": {
+      "element": "fire",
+      "color": "#ff7a2a",
+      "glyph": "火",
+      "small": {
+        "cost": 10,
+        "cooldown": 0.45,
+        "power": 0.45,
+        "damage": 18,
+        "speed": 34,
+        "life": 1.6,
+        "radius": 2.2,
+        "gravity": 3,
+        "size": 0.38
+      },
+      "big": {
+        "cost": 26,
+        "cooldown": 3.2,
+        "power": 1.5,
+        "damage": 55,
+        "speed": 24,
+        "life": 2.4,
+        "radius": 6.5,
+        "gravity": 7,
+        "size": 0.95
+      }
+    },
+    "water": {
+      "element": "water",
+      "color": "#58c6ff",
+      "glyph": "水",
+      "small": {
+        "cost": 9,
+        "cooldown": 0.4,
+        "power": 0.2,
+        "damage": 14,
+        "speed": 32,
+        "life": 1.6,
+        "radius": 3.2,
+        "gravity": 2,
+        "size": 0.36
+      },
+      "big": {
+        "cost": 28,
+        "cooldown": 7,
+        "power": 1.0,
+        "damage": 36,
+        "radius": 8,
+        "duration": 7
+      }
+    },
+    "ice": {
+      "element": "ice",
+      "color": "#bfefff",
+      "glyph": "冰",
+      "small": {
+        "cost": 12,
+        "cooldown": 0.5,
+        "power": 0.5,
+        "damage": 24,
+        "speed": 62,
+        "life": 1.2,
+        "radius": 1.6,
+        "pierce": 3,
+        "size": 0.5
+      },
+      "big": {
+        "cost": 30,
+        "cooldown": 4,
+        "power": 1.8,
+        "damage": 46,
+        "radius": 8,
+        "duration": 4
+      }
+    },
+    "wind": {
+      "element": "wind",
+      "color": "#b6f5d0",
+      "glyph": "风",
+      "small": {
+        "cost": 8,
+        "cooldown": 0.5,
+        "power": 0.6,
+        "damage": 10,
+        "radius": 6.2,
+        "range": 14
+      },
+      "big": {
+        "cost": 26,
+        "cooldown": 6,
+        "power": 1.5,
+        "damage": 22,
+        "radius": 5,
+        "duration": 5
+      }
+    },
+    "thunder": {
+      "element": "thunder",
+      "color": "#b98cff",
+      "glyph": "雷",
+      "small": {
+        "cost": 14,
+        "cooldown": 0.8,
+        "power": 0.8,
+        "damage": 30,
+        "radius": 2.8,
+        "delay": 0.35
+      },
+      "big": {
+        "cost": 34,
+        "cooldown": 5,
+        "power": 2.0,
+        "damage": 70,
+        "radius": 4.6,
+        "strikes": 5,
+        "delay": 0.5,
+        "heavy": true
+      }
+    },
+    "earth": {
+      "element": "earth",
+      "color": "#c49a6c",
+      "glyph": "土",
+      "small": {
+        "cost": 13,
+        "cooldown": 0.9,
+        "power": 0.85,
+        "damage": 28,
+        "radius": 3.4
+      },
+      "big": {
+        "cost": 36,
+        "cooldown": 7,
+        "power": 1.8,
+        "damage": 64,
+        "radius": 8,
+        "heavy": true
+      }
+    },
+    "sun": {
+      "element": "sun",
+      "color": "#ffd27a",
+      "glyph": "日",
+      "small": {
+        "cost": 16,
+        "cooldown": 2,
+        "power": 0.5,
+        "damage": 26,
+        "radius": 9
+      },
+      "big": {
+        "cost": 6,
+        "perSec": 18,
+        "cooldown": 2.5,
+        "power": 0.3,
+        "damage": 16,
+        "radius": 2.2,
+        "range": 32
+      }
+    },
+    "moon": {
+      "element": "moon",
+      "color": "#b9a8ff",
+      "glyph": "月",
+      "small": {
+        "cost": 10,
+        "cooldown": 0.7,
+        "power": 0.4,
+        "damage": 16,
+        "speed": 26,
+        "life": 2.2,
+        "radius": 2.4,
+        "size": 0.42,
+        "homing": 1
+      },
+      "big": {
+        "cost": 30,
+        "cooldown": 8,
+        "power": 1.2,
+        "damage": 28,
+        "radius": 6,
+        "duration": 5
+      }
+    }
+  }
+}

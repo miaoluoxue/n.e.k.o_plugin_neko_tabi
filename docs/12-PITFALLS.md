@@ -8,11 +8,11 @@
 - 原因：浏览器用 `file://` 打开时限制 ES module、`fetch` 和 import map。
 - 处理：用 `npm run dev`，打开 `http://127.0.0.1:5190/`。`index.html` 里保留了中文默认文案，并在 `file://` 下提示改用本地服务器。
 
-## 2. 鼠标攻击与拖拽视角
+## 2. 鼠标施法与拖拽视角
 
-- 现象：拖动鼠标环视时也会发射灵符。
-- 原因：在 `mousedown` 就写入攻击的 pressed 状态，无法区分点击和拖拽。
-- 处理：`mousedown` 只记录按键位置，`mouseup` 时移动距离小于阈值才写入 `attack`；见 `src/core/input.js`。不要改回按下即攻击。
+- 现象：拖动鼠标环视时也会放出灵诀。
+- 原因：左键同时承担“施法”和“拖动镜头”，只看 `isDown` 无法区分原地蓄力和拖拽。
+- 处理：`src/core/input.js` 暴露 `dragDistance()`；`combat.handleInput` 在位移 < 4 px 时开始蓄力，超过 8 px 立即取消这次施法。这样拖拽只转镜头，原地按住蓄力，松开才施放；`pressed('attack')` 仍只在无拖拽点击时产生。
 
 ## 3. Canvas 与 WebGL 抢上下文
 
@@ -263,3 +263,27 @@
 - 现象：在家或城镇附近打树，有木屑但没有砍伐进度，连续几发都不倒，容易误判为攻击系统坏了。
 - 原因：参考 `life.js` 的 `chop()` 会查 `world.carveGuard`；聚落/神社/任务点半径内 `guarded` 为真时直接跳过，只有重击 `fell()` 会绕过保护区。
 - 处理：灵符命中前先查 `carveGuard`，保护区里给一次「这片树木受结界保护」的手记提示；测试砍树要去远离家的林地（例如 `(620,620)` 一带）。
+
+## 44. 蓄力要用 `isDown`，不能等 `pressed('attack')`
+
+- 现象：按住左键蓄力没有反应，只有松开才触发一次攻击。
+- 原因：`src/core/input.js` 在鼠标抬起且位移小于 7 px 时才把 `Mouse0` 记成 `pressed`，所以 `pressed('attack')` 是“点击完成”而不是“按下”。
+- 处理：灵诀输入在 `combat.update` 里读 `input.isDown('Mouse0')` 判断按住，自己维护 `holding/charge`，松开时按蓄力值决定小法术或大法术；不要再在 `player.update` 里消费 `attack`。
+
+## 45. 法术落点要用水面高度，不能只用 `heightAt`
+
+- 现象：朝湖面放火球/陨石，爆炸看不见，只看到水花也没有。
+- 原因：`world.heightAt` 返回的是河床地形高度，湖面网格在 y=0；弹道落到河床以下才判定命中，特效被水面挡住。
+- 处理：落点用 `world3d.surfaceAt()` / `MagicFX.surfaceY()`：`isWater(x,z) ? 0 : heightAt(x,z)`；`aimInfo` 的射线检测也走同一函数。
+
+## 46. 参考植被的燃烧状态要本地推进
+
+- 现象：`element:applied` 发出了，树也注册成反应器，但只亮一下，不会持续燃烧、不会焦黑，也不会倒。
+- 原因：参考 bundle 没有导出 `elementsSystem`，`reactor.burning` 不会自己递减，`burnTick/burnout` 也没人调用。
+- 处理：`combat.updateStatuses` 维护 `active` 集合，逐帧递减 `burning/wet/frozen/shocked`，并按参考的生命周期调用 `on.burnTick(reactor, dt)`、`on.burnout(reactor)`、`on.thaw`；倒伏后由 `onFelled` 发木料。
+
+## 47. 无头验收里的法术计时会被低帧率拖慢
+
+- 现象：截图里水/冰/土的大法术迟迟不出现，明明已经等了 1.5 秒。
+- 原因：无头 SwiftShader 每帧数秒，`dt` 被钳到 0.05，`MagicFX` 的 `after(0.55, ...)` 需要真实十几秒才触发。
+- 处理：验收脚本在施法后手动 `for (...) magic.update(0.05)` 推进，或冻结 `magic.update` 后截图；正常游戏 60 fps 不需要这样做。

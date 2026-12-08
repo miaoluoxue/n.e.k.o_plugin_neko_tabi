@@ -1513,5 +1513,195 @@
     "loop": true,
     "loopStart": 4.090917,
     "notes": "City of Magic: a waltz on the magic motif (accordion, mandolin, pizzicato, celesta), a street tune in E minor, a rooftop lift into C; G major with a Lydian C#, 132 bpm. | Author-authorized for Nekotabi; keep title/author credit."
+  },
+  "sfx_cast_fire": {
+    "file": "audio/sfx/sfx_cast_fire.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "duration": 1.39,
+    "loop": false,
+    "notes": "Derived: spell_fire_03"
+  },
+  "sfx_cast_fire_2": {
+    "file": "audio/sfx/sfx_cast_fire_2.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "duration": 0.697,
+    "loop": false,
+    "notes": "Derived: spell_fire_01"
+  },
+  "sfx_cast_water": {
+    "file": "audio/sfx/sfx_cast_water.ogg",
+    "type": "audio",
+    "license": "CC-BY-4.0",
+    "author": "leohpaz",
+    "source": "https://opengameart.org/content/8-magic-attacks",
+    "duration": 1.469,
+    "loop": false,
+    "notes": "Derived: 22_Water_02"
+  },
+  "sfx_cast_ice": {
+    "file": "audio/sfx/sfx_cast_ice.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "artisticdude",
+    "source": "https://opengameart.org/content/freeze-spell-0",
+    "duration": 1.806,
+    "loop": false,
+    "notes": "Derived: freeze"
+  },
+  "sfx_cast_wind": {
+    "file": "audio/sfx/sfx_cast_wind.ogg",
+    "type": "audio",
+    "license": "CC-BY-4.0",
+    "author": "leohpaz",
+    "source": "https://opengameart.org/content/8-magic-attacks",
+    "duration": 1.007,
+    "loop": false,
+    "notes": "Derived: 25_Wind_01"
+  },
+  "sfx_cast_thunder": {
+    "file": "audio/sfx/sfx_cast_thunder.ogg",
+    "type": "audio",
+    "license": "CC-BY-4.0",
+    "author": "leohpaz",
+    "source": "https://opengameart.org/content/8-magic-attacks",
+    "duration": 1.806,
+    "loop": false,
+    "notes": "Derived: 18_Thunder_02"
+  },
+  "sfx_cast_earth": {
+    "file": "audio/sfx/sfx_cast_earth.ogg",
+    "type": "audio",
+    "license": "CC-BY-4.0",
+    "author": "leohpaz",
+    "source": "https://opengameart.org/content/8-magic-attacks",
+    "duration": 1.607,
+    "loop": false,
+    "notes": "Derived: 30_Earth_02"
+  },
+  "sfx_cast_sun": {
+    "file": "audio/sfx/sfx_cast_sun.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "JaggedStone",
+    "source": "https://opengameart.org/content/magic-spell-sfx",
+    "duration": 1.568,
+    "loop": false,
+    "notes": "Derived: magical_4"
+  },
+  "sfx_cast_moon": {
+    "file": "audio/sfx/sfx_cast_moon.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "JaggedStone",
+    "source": "https://opengameart.org/content/magic-spell-sfx",
+    "duration": 1.806,
+    "loop": false,
+    "notes": "Derived: magical_3"
+  },
+  "sfx_hit_fire": {
+    "file": "audio/sfx/sfx_hit_fire.ogg",
+    "type": "audio",
+    "license": "CC-BY-4.0",
+    "author": "leohpaz",
+    "source": "https://opengameart.org/content/8-magic-attacks",
+    "duration": 1.736,
+    "loop": false,
+    "notes": "Derived: 04_Fire_explosion_04_medium"
+  },
+  "sfx_hit_water": {
+    "file": "audio/sfx/sfx_hit_water.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+    "duration": 0.738,
+    "loop": false,
+    "notes": "Derived: splash_05"
+  },
+  "sfx_hit_ice": {
+    "file": "audio/sfx/sfx_hit_ice.ogg",
+    "type": "audio",
+    "license": "CC-BY-4.0",
+    "author": "leohpaz",
+    "source": "https://opengameart.org/content/8-magic-attacks",
+    "duration": 1.016,
+    "loop": false,
+    "notes": "Derived: 13_Ice_explosion_01"
+  },
+  "sfx_hit_thunder": {
+    "file": "audio/sfx/sfx_hit_thunder.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/100-cc0-sfx-2",
+    "duration": 2.506,
+    "loop": false,
+    "notes": "Derived: sfx100v2_thunder_01"
+  },
+  "sfx_charge": {
+    "file": "audio/sfx/sfx_charge.ogg",
+    "type": "audio",
+    "license": "CC-BY-4.0",
+    "author": "leohpaz",
+    "source": "https://opengameart.org/content/8-magic-attacks",
+    "duration": 2.006,
+    "loop": false,
+    "notes": "Derived: 45_Charge_05"
+  },
+  "sfx_zap_1": {
+    "file": "audio/sfx/sfx_zap_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "Augmentality (Brandon Morris)",
+    "source": "https://opengameart.org/content/spell-sounds",
+    "duration": 1.206,
+    "loop": false,
+    "notes": "Derived: electricspell"
+  },
+  "sfx_ice_shatter_1": {
+    "file": "audio/sfx/sfx_ice_shatter_1.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "IgnasD",
+    "source": "https://opengameart.org/content/ice-breakingshattering",
+    "duration": 0.448,
+    "loop": false,
+    "notes": "Derived: LedasLuzta"
+  },
+  "sfx_steam_sizzle": {
+    "file": "audio/sfx/sfx_steam_sizzle.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+    "duration": 1.607,
+    "loop": false,
+    "notes": "Derived: loop_bubbles_02"
+  },
+  "sfx_explosion_small": {
+    "file": "audio/sfx/sfx_explosion_small.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/25-cc0-bang-firework-sfx",
+    "duration": 0.875,
+    "loop": false,
+    "notes": "Derived: bang_04"
+  },
+  "sfx_explosion_large": {
+    "file": "audio/sfx/sfx_explosion_large.ogg",
+    "type": "audio",
+    "license": "CC0",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/25-cc0-bang-firework-sfx",
+    "duration": 1.12,
+    "loop": false,
+    "notes": "Derived: cannon_02"
   }
 }

@@ -6,6 +6,7 @@ import { BroomFX } from './broom-fx.js';
 import { BroomAirTrail } from './broom-air-trail.js';
 import { prepareCabinShell } from './cabin-shell.js';
 import { daylightMood } from '../world/daylight.js';
+import { MagicFX } from './magic-fx.js';
 
 const MODEL_IDS = {
   house: 'bld_house_fantasy',
@@ -250,6 +251,8 @@ export const world3dSystem = {
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, this.refMode ? 0.3 : 0.1, this.refMode ? 4000 : 6000);
     this.camera.position.set(300, 50, 340);
     this.scene.add(this.camera);
+    this.magic = new MagicFX(G, this.scene);
+    this.magic.setAim((game) => this.aimInfo(game));
 
     this.hemi = null;
     this.sun = null;
@@ -267,7 +270,6 @@ export const world3dSystem = {
     this.broomHolder = new THREE.Object3D();
     this.broomHolder.visible = false;
     this.scene.add(this.broomHolder);
-    this.projectiles = [];
     this.bursts = [];
     this.shakeT = 0;
     this.shakeAmp = 0;
@@ -1097,7 +1099,7 @@ export const world3dSystem = {
     } else {
       this.updateSky(G);
     }
-    this.updateProjectiles(G, dt);
+    this.magic?.update(dt);
     this.updateBursts(dt);
     this.updateInteraction(G);
     this.qpetMixer?.update(dt);
@@ -1503,106 +1505,48 @@ export const world3dSystem = {
     }
   },
 
+  aimInfo(G) {
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const start = this.camera.position.clone().addScaledVector(dir, 1.2);
+    const point = start.clone().addScaledVector(dir, 45);
+    for (let d = 1.2; d <= 60; d += 1) {
+      const p = start.clone().addScaledVector(dir, d);
+      const h = this.surfaceAt(G, p.x, p.z);
+      if (Number.isFinite(h) && p.y <= h + 0.2) { point.set(p.x, h, p.z); break; }
+    }
+    const pos = G.player?.pos || { x: start.x, y: start.y, z: start.z };
+    const yaw = G.player?.yaw || 0;
+    const origin = new THREE.Vector3(
+      pos.x + Math.sin(yaw) * 0.5,
+      pos.y + (G.player?.flying ? 1.45 : 1.28),
+      pos.z + Math.cos(yaw) * 0.5,
+    );
+    const shot = point.clone().sub(origin);
+    if (shot.lengthSq() < 0.01) shot.copy(dir);
+    return { origin, point, dir: shot.normalize(), cameraDir: dir.clone() };
+  },
+
+  surfaceAt(G, x, z) {
+    const h = G.world?.heightAt?.(x, z);
+    if (!Number.isFinite(h)) return 0;
+    return G.world?.isWater?.(x, z) ? 0 : h;
+  },
+
+  castSpell(G, id, form = 'small', onImpact) {
+    const spell = G.combat?.spells?.[id];
+    if (!spell) return false;
+    const aim = this.aimInfo(G);
+    return this.magic.cast(spell, form, aim, onImpact);
+  },
+
+  setCharge(G, ratio, color, release = false) {
+    if (release) this.magic?.clearCharge?.(G, true);
+    else this.magic?.setCharge?.(G, ratio, color);
+  },
+
   snapshot() {
     return { wreck: this.ref?.G?.flora?.wreck?.records?.() || [] };
-  },
-
-  castAttack(G, attack = {}) {
-    if (!this.ready) return false;
-    const p = G.player?.pos;
-    if (!p) return false;
-    const yaw = G.player.yaw || 0;
-    const dx = Math.sin(yaw);
-    const dz = Math.cos(yaw);
-    const color = attack.color ?? 0x9fe8ff;
-    const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 10, 8),
-      new THREE.MeshBasicMaterial({
-        color, transparent: true, opacity: 0.95,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-      }),
-    );
-    orb.position.set(p.x + dx * 1.1, p.y + 1.25, p.z + dz * 1.1);
-    this.scene.add(orb);
-    const speed = Number(attack.speed) || 22;
-    let vy = 0;
-    if (!G.player?.flying) {
-      const tx = p.x + dx * 12;
-      const tz = p.z + dz * 12;
-      const ty = (G.world?.heightAt?.(tx, tz) ?? p.y) + 1.2;
-      vy = (ty - (p.y + 1.25)) / Math.max(0.15, 12 / speed);
-    }
-    this.projectiles.push({
-      mesh: orb, vx: dx * speed, vz: dz * speed, vy,
-      life: Number(attack.life) || 0.9, max: Number(attack.life) || 0.9,
-      element: attack.element || 'sun', power: Number(attack.power) || 0.35,
-      radius: Number(attack.radius) || 0.35, heavy: !!attack.heavy,
-      pierce: Math.max(0, Number(attack.pierce) || 0), hits: new Set(),
-    });
-    return true;
-  },
-
-  removeProjectile(index) {
-    const b = this.projectiles[index];
-    if (!b) return;
-    this.scene.remove(b.mesh);
-    b.mesh.geometry.dispose();
-    b.mesh.material.dispose();
-    this.projectiles.splice(index, 1);
-  },
-
-  hitEnvironment(projectile, G) {
-    const elements = this.ref?.elements;
-    if (!elements?.query) return null;
-    const pos = projectile.mesh.position;
-    const hits = elements.query(pos, projectile.radius);
-    for (const { reactor } of hits) {
-      if (reactor.kind !== 'tree' || projectile.hits.has(reactor)) continue;
-      projectile.hits.add(reactor);
-      const guard = this.ref?.G?.world?.carveGuard?.(reactor.pos.x, reactor.pos.z) || 0;
-      if (guard > 0) {
-        if ((this._guardLogAt ?? -99) + 3 < this.elapsed) {
-          this._guardLogAt = this.elapsed;
-          G.log?.(G.t('log.treeGuard'));
-        }
-        return { reactor, guarded: true };
-      }
-      const owner = reactor.owner;
-      const wasFelled = !!owner?.felled;
-      try {
-        reactor.on?.hit?.(reactor, projectile.element, projectile.power, {
-          team: 'player',
-          source: { pos: G.player?.pos },
-          dir: { x: projectile.vx, z: projectile.vz },
-          heavy: projectile.heavy,
-        });
-      } catch (err) {
-        G.reportError?.('combat:hit', err);
-      }
-      const felled = !!owner?.felled;
-      if (!wasFelled && felled) G.combat?.onFelled?.(G, reactor, projectile);
-      return { reactor, felled };
-    }
-    return null;
-  },
-
-  updateProjectiles(G, dt) {
-    if (!this.projectiles?.length) return;
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const b = this.projectiles[i];
-      b.life -= dt;
-      if (b.life <= 0) { this.removeProjectile(i); continue; }
-      b.mesh.position.x += b.vx * dt;
-      b.mesh.position.y += (b.vy || 0) * dt;
-      b.mesh.position.z += b.vz * dt;
-      if (this.hitEnvironment(b, G)) {
-        if (b.pierce > 0) b.pierce -= 1;
-        else { this.removeProjectile(i); continue; }
-      }
-      const k = b.life / b.max;
-      b.mesh.scale.setScalar(0.7 + k * 1.4);
-      b.mesh.material.opacity = k * 0.95;
-    }
   },
 
   spawnBurst(name, pos, opts = {}) {

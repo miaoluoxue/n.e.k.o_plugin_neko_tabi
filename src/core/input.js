@@ -117,6 +117,7 @@ export function createInput() {
     },
 
     isDown: (code) => keys.has(code),
+    dragDistance: () => (down && down.code === 'Mouse0' ? down.moved : 0),
     take: (code) => {
       if (!pressedCodes.has(code)) return false;
       pressedCodes.delete(code);

@@ -42,6 +42,7 @@ export function defaultSave() {
     economy: { coins: 30, inventory: {} },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
+    combat: { selected: 'fire', mana: 100 },
     world3d: { wreck: [] },
     settings: { ...SETTINGS_DEFAULTS },
   };
@@ -72,6 +73,10 @@ export function migrate(raw) {
     ? raw.world.discovered.filter((id) => typeof id === 'string')
     : [];
   out.world.flags = section(base.world.flags, raw.world?.flags);
+  out.combat = section(base.combat, raw.combat);
+  out.combat.selected = typeof raw.combat?.selected === 'string' ? raw.combat.selected : base.combat.selected;
+  const mana = Number(out.combat.mana);
+  out.combat.mana = Number.isFinite(mana) ? Math.max(0, Math.min(100, mana)) : base.combat.mana;
   out.world3d = section(base.world3d, raw.world3d);
   out.world3d.wreck = Array.isArray(raw.world3d?.wreck)
     ? raw.world3d.wreck.filter((value) => typeof value === 'number' && Number.isFinite(value))

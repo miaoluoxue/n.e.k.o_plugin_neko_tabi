@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { timeSystem as time } from '../src/time/time.js';
 import { catgirlSystem as catgirl } from '../src/catgirl/catgirl.js';
 import { economySystem as economy } from '../src/economy/economy.js';
-import { combatSystem as combat } from '../src/combat/combat.js';
+import { combatSystem as combat, reactionOf } from '../src/combat/combat.js';
 import { homesteadSystem as homestead } from '../src/homestead/homestead.js';
 import { teleportSystem as teleport } from '../src/teleport/teleport.js';
 import { locationOf } from '../src/world/locations.js';
@@ -31,7 +31,7 @@ const teleports = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/worl
 const discoveries = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/discoveries.json', import.meta.url)), 'utf8'));
 const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/shops.json', import.meta.url)), 'utf8'));
 const itemCatalog = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/items.json', import.meta.url)), 'utf8'));
-const attacks = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/combat/attacks.json', import.meta.url)), 'utf8'));
+const spellData = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/combat/spells.json', import.meta.url)), 'utf8'));
 const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
 const terrainBuf = fs.readFileSync(fileURLToPath(new URL('../data/world/terrain.bin', import.meta.url)));
 const terrain = new Float32Array(terrainBuf.buffer, terrainBuf.byteOffset, terrainBuf.byteLength / 4);
@@ -302,23 +302,107 @@ test('bag groups materials after gifts and exposes resale hints', () => {
   assert.equal(rows[2].desc, '材料');
 });
 
-test('combat data drives a sun talisman and felling pays wood', () => {
-  assert.equal(attacks.talisman.element, 'sun');
-  assert.ok(attacks.talisman.speed > 0 && attacks.talisman.cooldown > 0);
+test('spellbook ships eight elements with small and big forms', () => {
+  assert.deepEqual(spellData.elements, ['fire', 'water', 'ice', 'wind', 'thunder', 'earth', 'sun', 'moon']);
+  const locale = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../locales/zh-CN.json', import.meta.url)), 'utf8'));
+  for (const id of spellData.elements) {
+    const spell = spellData.spells[id];
+    assert.ok(spell, `missing ${id}`);
+    assert.equal(spell.element, id);
+    assert.match(spell.color, /^#[0-9a-f]{6}$/i);
+    assert.ok(spell.glyph);
+    assert.ok(spell.small.cost > 0 && spell.small.cooldown > 0 && spell.small.power > 0);
+    assert.ok(spell.big.cost > 0 && spell.big.cooldown > 0);
+    assert.ok(locale[`spell.${id}.name`] && locale[`spell.${id}.desc`] && locale[`spell.${id}.big`]);
+  }
+  assert.ok(spellData.spells.ice.small.pierce > 0);
+  assert.ok(spellData.spells.sun.big.perSec > 0);
+});
+
+test('element reactions follow wet, frozen and burning states', () => {
+  assert.equal(reactionOf('fire', { wet: true }), 'steam');
+  assert.equal(reactionOf('fire', { frozen: true }), 'melt');
+  assert.equal(reactionOf('fire', { flammable: true }), 'ignite');
+  assert.equal(reactionOf('ice', { wet: true }), 'freeze');
+  assert.equal(reactionOf('ice', { burning: true }), 'extinguish');
+  assert.equal(reactionOf('thunder', { wet: true }), 'conduct');
+  assert.equal(reactionOf('earth', { frozen: true }), 'shatter');
+  assert.equal(reactionOf('wind', { burning: true }), 'fan');
+  assert.equal(reactionOf('water', { burning: true }), 'steam');
+  assert.equal(reactionOf('moon', { wet: true }), null);
+});
+
+test('casting spends mana, sets cooldown and starts the sun beam', async () => {
+  combat.active = new Set();
+  combat.cooldowns = {};
+  const G = fakeGame();
+  G.state = { combat: { selected: 'fire', mana: 60 } };
+  G.commands = { register() {} };
+  G.audio = { play() {} };
+  G.events = { emit() {}, on() {} };
+  G.mode = 'avatar';
+  let casts = 0;
+  G.world3d = { ready: true, addShake() {}, magic: { burst() {} }, castSpell: () => { casts++; return { alive: true, stop() {} }; } };
+  await combat.init(G);
+  assert.equal(combat.selected, 'fire');
+  assert.equal(combat.mana, 60);
+  assert.equal(combat.cast(G, 'fire', 'small'), true);
+  assert.equal(casts, 1);
+  assert.ok(combat.mana < 60);
+  assert.ok(combat.cooldownLeft('fire', 'small') > 0);
+  assert.equal(combat.cast(G, 'nope'), false);
+
+  combat.mana = 100;
+  combat.cooldowns = {};
+  assert.equal(combat.cast(G, 'sun', 'big'), true);
+  assert.ok(combat.beam?.alive);
+  combat.stopBeam();
+  assert.equal(combat.beam, null);
+  assert.equal(combat.snapshot().selected, 'fire');
+});
+
+test('burning advances, burns out and rain blocks ignition', () => {
+  const G = fakeGame();
+  G.time = { weather: 'sunny' };
+  const calls = [];
+  const reactor = {
+    pos: { x: 0, y: 0, z: 0 }, height: 5, material: 'wood',
+    burning: 0, wet: 0, frozen: 0, shocked: 0, chilled: 0, muddy: 0,
+    on: { ignite: () => calls.push('ignite'), burnTick: () => {}, burnout: () => calls.push('burnout') },
+  };
+  combat.active = new Set();
+  assert.equal(combat.ignite(G, reactor, 1), true);
+  assert.ok(reactor.burning > 0);
+  assert.deepEqual(calls, ['ignite']);
+  combat.updateStatuses(G, reactor.burning + 0.1);
+  assert.equal(reactor.burning, 0);
+  assert.equal(reactor.charred, true);
+  assert.ok(calls.includes('burnout'));
+
+  const dry = { ...reactor, burning: 0, charred: false, on: {} };
+  combat.soak(G, dry, 8);
+  assert.ok(dry.wet > 0);
+  assert.equal(combat.ignite(G, dry, 1), false);
+
+  G.time.weather = 'rain';
+  const rainy = { ...reactor, burning: 0, wet: 0, frozen: 0, charred: false, on: {} };
+  assert.equal(combat.ignite(G, rainy, 1), false);
+});
+
+test('felling pays wood once and emits the event', () => {
   const added = [];
   const emitted = [];
   const G = fakeGame();
   G.economy = { addItem: (id, n) => { added.push([id, n]); return n; } };
   G.events = { emit: (name, payload) => emitted.push([name, payload]) };
-  G.log = () => {};
   G.t = (key, vars) => (vars ? key + JSON.stringify(vars) : key);
   const reactor = { pos: { x: 12, z: 34 }, height: 8 };
-  combat.onFelled(G, reactor, { element: 'sun' });
+  combat.onFelled(G, reactor, { element: 'fire' });
   assert.deepEqual(added.map(([id]) => id), ['wood']);
   assert.ok(added[0][1] >= 1);
   assert.equal(emitted[0][0], 'flora:felled');
   assert.equal(emitted[0][1].wood, added[0][1]);
-  combat.onFelled(G, reactor, { element: 'sun' });
+  combat.onFelled(G, reactor, { element: 'fire' });
   assert.equal(added.length, 1);
 });
 
@@ -597,6 +681,16 @@ test('bag lists owned items in food-then-gift order with effects', () => {
   assert.equal(rows[0].effect, 'need.hunger+20');
   assert.equal(rows[1].effect, 'need.mood+10');
   assert.deepEqual(bagRows({ t, economy: { inventory: {} }, city }), []);
+});
+
+test('save includes spell selection and clamps mana', () => {
+  assert.deepEqual(defaultSave().combat, { selected: 'fire', mana: 100 });
+  const migrated = migrate({ combat: { selected: 'moon', mana: 240 } });
+  assert.equal(migrated.combat.selected, 'moon');
+  assert.equal(migrated.combat.mana, 100);
+  const bad = migrate({ combat: { selected: 7, mana: 'x' } });
+  assert.equal(bad.combat.selected, 'fire');
+  assert.equal(bad.combat.mana, 100);
 });
 
 test('minimap centres on the player and keeps nearby marks in view', () => {

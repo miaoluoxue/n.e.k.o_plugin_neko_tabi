@@ -153,6 +153,36 @@ button[hidden] { display: none; }
 .boot-status { color: #6c93aa; font-size: 12px; letter-spacing: .04em; }
 .boot-version { position: absolute; left: 50%; bottom: 16px; z-index: 2; transform: translateX(-50%); color: #8aa9bb; font-size: 11px; letter-spacing: .1em; white-space: nowrap; }
 @keyframes bootfill { 0% { width: 0; } 55% { width: 46%; } 100% { width: 88%; } }
+#spellbar { position: fixed; left: 50%; bottom: 18px; z-index: 12; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; color: #fff; }
+#spellbar[hidden] { display: none; }
+.spell-head { display: flex; align-items: baseline; gap: 12px; font-size: 12px; letter-spacing: .16em; text-shadow: 0 2px 10px rgba(20, 40, 55, .55); }
+#spell-name { font-weight: 600; }
+#spell-mana-text { font-size: 10px; opacity: .78; font-variant-numeric: tabular-nums; }
+.spell-slots { display: flex; gap: 7px; padding: 7px 10px; border-radius: 18px; background: rgba(20, 40, 55, .34); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(8px); pointer-events: auto; box-shadow: 0 10px 28px rgba(20, 40, 55, .18); }
+.spell-slot { position: relative; width: 38px; height: 38px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 253, 247, .88); border: 1px solid rgba(36, 50, 61, .16); color: var(--spell, #ffd27a); box-shadow: inset 0 0 12px rgba(255, 255, 255, .35); transition: transform .12s ease, box-shadow .18s ease, background .18s ease, opacity .18s ease; }
+.spell-slot:hover { transform: translateY(-2px); background: #fff; }
+.spell-glyph { font-size: 17px; font-weight: 600; line-height: 1; text-shadow: 0 0 10px currentColor, 0 1px 0 rgba(255, 255, 255, .6); }
+.spell-slot.on { background: #fffdf7; box-shadow: 0 0 0 2px var(--spell, #ffd27a), 0 0 20px color-mix(in srgb, var(--spell, #ffd27a) 55%, transparent), inset 0 0 14px rgba(255, 255, 255, .5); transform: translateY(-2px); }
+.spell-slot.low { opacity: .48; }
+.spell-slot.cooling .spell-cd { opacity: 1; }
+.spell-cd { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 40, 55, .55); color: #fff; font-size: 10px; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .12s; }
+.spell-bigcd { position: absolute; left: 2px; top: 2px; width: 6px; height: 6px; border-radius: 50%; background: #ff9a5a; opacity: 0; box-shadow: 0 0 6px rgba(255, 154, 90, .8); transition: opacity .15s; }
+.spell-slot.big-cooling .spell-bigcd { opacity: 1; }
+.spell-key { position: absolute; right: -2px; bottom: -2px; width: 13px; height: 13px; border-radius: 50%; background: rgba(20, 40, 55, .72); color: #fff; font-size: 8px; line-height: 13px; text-align: center; letter-spacing: 0; }
+.spell-bars { width: min(320px, 78vw); display: flex; flex-direction: column; gap: 3px; }
+.spell-mana, .spell-charge { height: 4px; border-radius: 99px; background: rgba(20, 40, 55, .34); overflow: hidden; }
+#spell-mana-fill, #spell-charge-fill { display: block; height: 100%; width: 100%; border-radius: inherit; transition: width .12s linear; }
+#spell-mana-fill { background: linear-gradient(90deg, #8fe4ff, #3f9fe8); }
+#spell-charge-fill { width: 0; background: linear-gradient(90deg, #ffe9a8, #ffb454); }
+.spell-hint { font-size: 9.5px; letter-spacing: .08em; opacity: .72; text-shadow: 0 1px 6px rgba(20, 40, 55, .5); }
+#spellbar.ready .spell-slot.on { animation: spellready 1s ease-in-out infinite; }
+@keyframes spellready { 0%, 100% { box-shadow: 0 0 0 2px var(--spell, #ffd27a), 0 0 16px color-mix(in srgb, var(--spell, #ffd27a) 45%, transparent); } 50% { box-shadow: 0 0 0 3px var(--spell, #ffd27a), 0 0 28px color-mix(in srgb, var(--spell, #ffd27a) 75%, transparent); } }
+@media (max-width: 760px) {
+  #spellbar { bottom: 10px; }
+  .spell-slot { width: 33px; height: 33px; }
+  .spell-glyph { font-size: 15px; }
+  .spell-hint { display: none; }
+}
 @media (max-width: 760px) {
   #hud { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; }
   .owner, .log { grid-column: 1; }

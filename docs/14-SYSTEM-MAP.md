@@ -17,20 +17,20 @@
 | 基础运行层 | 生命周期、事件、命令、输入、循环、语言、设置、宿主桥 | `src/core/`、`src/app/`、`systems.manifest.json` | `game.js`、`systems.js`、`commands.js`、`loop.js`、`input.js`、`i18n.js`、`settings.js`、`save.js`、`plugin/` | 可用 | 无系统依赖图；命令契约仍靠代码约定 |
 | 世界与环境 | 地形、水面、天空、昼夜、天气、季节、植被、地标、区域、发现 | `src/world/world.js`、`src/world/daylight.js`、`data/world/` | 17 区域、17 传送点、22 地标、参考世界完整地形与植被、天气感知的黎明黄昏 | 成熟 | 区域内容偏背景；缺通用地面/障碍/楼层查询 |
 | 模型碰撞与实体化 | 模型碰撞规格、静态碰撞体、平台、分组、参考世界代理 | `src/physics/collision.js`、`data/physics/model-colliders.json` | 盒/圆柱/平台/立柱、8 m 网格、小屋 110+ 局部碰撞、参考世界 69k 碰撞代理 | 可用 | 家具动态碰撞待接；斜坡屋顶用 AABB；后门暂不可通行 |
-| 主人移动与相机 | 步行、跑步、跳跃、缓降、闪避、扫帚、飞行、攻击、相机 | `src/player/player.js` | 移动/飞行/相机/扫帚姿态/灵符起手/水面最低高度 | 可用 | 无建筑与家具碰撞；无室内模式、楼梯、相机防穿墙 |
+| 主人移动与相机 | 步行、跑步、跳跃、缓降、闪避、扫帚、飞行、攻击、相机 | `src/player/player.js` | 移动/飞行/相机/扫帚姿态/灵诀蓄力/水面最低高度 | 可用 | 无建筑与家具碰撞；无室内模式、楼梯、相机防穿墙 |
 | 猫娘 AI | 需求、情绪、活动、决策、关系、想法、带路、离线补算 | `src/catgirl/catgirl.js`、`data/catgirl/activities.json` | 13 个活动、评分决策、关系阶段、主动邀请、带路、离线摘要 | 可用但抽象 | 位置是抽象偏移；活动不依赖家具/房间；无真实寻路 |
 | 陪伴与 Q 版 | 跟随、Q 版形态、呼唤/留下、协助接口 | `src/companion/companion.js` | 跟随插值、Q 版形态、跟随/留下命令 | 基础 | 无寻路、碰撞、门、楼梯；Q 版判定用 42m 家半径 |
 | 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理 | 基础 | 见第 4 节；室内、家具、家具交互仍缺失 |
 | 城市 | 商店、摊位、NPC、房产、营业时间 | `src/city/city.js`、`data/economy/shops.json` | 2 个商店、每日库存、营业时间、购买/出售页签 | 基础 | 无 NPC、无房产、无摊位经营、无猫娘自主购物 |
 | 经济与物品 | 货币、背包、买卖、物品目录 | `src/economy/economy.js`、`data/economy/items.json` | 星屑、食物/礼物/材料统一目录、购买/出售、喂食/送礼、木料掉落 | 可用 v1 | 无格子容量、无排序/筛选、无家具物品 |
-| 攻击与环境受击 | 灵符弹道、冷却、扫掠命中、树木受击/倒伏、奖励 | `src/combat/combat.js`、`src/render/three-world.js`、`src/render/reference-world.js` | 灵符、树木 HP、倒伏动画、树桩、木料、wreck 存档 | 基础 | 无敌人、伤害数字、元素反应、近战与锁定 |
+| 灵诀与环境受击 | 八系灵诀、魔力/蓄力/冷却、元素状态、弹道与区域、树木受击/倒伏 | `src/combat/combat.js`、`src/render/magic-fx.js`、`src/render/three-world.js`、`src/render/reference-world.js` | 八系小/大法术、法阵/光束/雨云/龙卷/陨石、燃烧冻结潮湿导电、木料与 wreck 存档 | 可用 | 无敌人与伤害数字；法术对生物的数值尚未接入 |
 | 交互 | 交互注册、提示、动词、可达性 | `src/interact/interact.js`、`three-world.updateInteraction` | 注册表、最近查询；传送/商店提示硬编码在 render | 骨架 | 未收口；家具交互接入会形成第三套逻辑 |
 | UI | HUD、圆盘、手记、行囊、商店、设置、地图、标题 | `src/ui/` | HUD、10 项圆盘、手记、分类行囊、商店买卖页签、设置、小地图、标题页 | 可用 | 无建造/家具/室内 UI；`ui.js` 单体化 |
 | 音频 | 总线、音量、音效、环境声、音乐导演 | `src/audio/`、`src/audio/sounds.js` | WebAudio 图、24 声部、解码缓存、10 环境声床、7 首配乐、58 个音效、事件映射、设置面板 | 可用 | 无室内/家具音效；无战斗/结局曲目；OGG 在 Safari 兼容性待补 |
 | 关系与叙事 | 请求/邀请、共同活动、关系阶段、手记、对话 | `src/catgirl/catgirl.js`、`src/ui/ui.js` | 关系值/阶段、抚摸/喂食/送礼、主动邀请、日志 | 可用 | 无对话 UI、无结构化手记、共同活动未绑定到达与家具 |
 | 宿主与后端记忆 | 人设读取、记忆、情绪弧、事件推送、离线摘要 | `backend/`、`src/plugin/` | 记忆、五条情绪弧、人设、`push_message` 适配、事件队列 | 可用 | 前端事件粒度偏粗；家园/家具事件未接入 |
 | 存档与迁移 | schema、迁移、损坏备份、各系统快照 | `src/core/save.js` | v3、v2 迁移、损坏备份、系统注册快照 provider、wreck 记录 | 稳定 | Home/Interior/Furniture schema 仍待室内切片定义 |
-| 内容与数据 | 活动、商品、家具、部件、地标、区域数据 | `data/`、`assets/manifest.json` | 13 活动、11 商品、5 家具、4 部件、22 地标、1 攻击 | 基础 | 内容量小；无家具/房间校验器；无家具模型管线 |
+| 内容与数据 | 活动、商品、家具、部件、地标、区域数据 | `data/`、`assets/manifest.json` | 13 活动、11 商品、5 家具、4 部件、22 地标、8 灵诀 | 基础 | 内容量小；无家具/房间校验器；无家具模型管线 |
 | 性能与资源 | 画质档位、动态分辨率、启动与加载、资源回收 | `src/render/`、`src/core/loop.js` | 参考世界渲染、尾迹、植被、画质设置 | 可用 | 无自动画质、动态分辨率、30fps 调度；启动偏慢 |
 
 ## 2. 领域边界

@@ -22,7 +22,6 @@ export const playerSystem = {
   vy: 0,
   dodgeT: 0,
   dodgeCd: 0,
-  attackCd: 0,
   dashX: 0,
   dashZ: 1,
   flightState: 'hover',
@@ -40,7 +39,6 @@ export const playerSystem = {
     this.vy = 0;
     this.dodgeT = 0;
     this.dodgeCd = 0;
-    this.attackCd = 0;
     this.flightState = 'hover';
     this.input = G.input || createInput();
     G.input = this.input;
@@ -58,17 +56,9 @@ export const playerSystem = {
     }
 
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
-    this.attackCd = Math.max(0, this.attackCd - dt);
     if (input.pressed('broom')) this.toggleBroom(G);
     if (input.pressed('pet')) G.catgirl?.pet?.(G);
     if (input.pressed('dodge')) this.tryDodge(G);
-    if (input.pressed('attack') && this.attackCd <= 0) {
-      const cast = G.combat?.cast?.(G, 'talisman');
-      if (cast !== false) {
-        this.attackCd = 0.32;
-        G.events.emit('player:attack', { x: this.pos.x, z: this.pos.z, yaw: this.yaw });
-      }
-    }
 
     const axis = input.axis();
     const moving = !!(axis.x || axis.y);

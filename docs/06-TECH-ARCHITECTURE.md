@@ -115,7 +115,7 @@ HostBridge {
 | `interact` | 交互锚点、提示、射线/距离 |
 | `city` | 商店/摊位/NPC/房产锚点 |
 | `economy` | 货币、库存、买卖、特价 |
-| `combat` | 攻击数据、冷却、灵符弹道、树木受击与倒伏奖励 |
+| `combat` | 八系灵诀、魔力/蓄力/冷却、元素状态与反应、树木受击与倒伏奖励 |
 | `save` | v3 schema、v2 迁移、损坏备份、系统快照 provider |
 | `ui` | HUD、圆盘、请求/邀请、建造、商店、手记、设置 |
 | `audio` | WebAudio 总线、一次性音效、环境声床、音乐交叉淡入与事件映射 |
@@ -163,7 +163,7 @@ src/
   interact/     交互锚点、提示
   city/         商店、NPC、房产锚点
   economy/      货币、库存、买卖
-  combat/       攻击数据、冷却、弹道、树木受击
+  combat/       灵诀数据、魔力/蓄力、元素反应、树木受击
   audio/        WebAudio 总线、音效、环境声、音乐导演
   save/         schema、迁移、摘要
   ui/           HUD、圆盘、面板、请求、建造、商店、手记、设置

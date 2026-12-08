@@ -3,6 +3,7 @@ import { reportHostEvent } from '../plugin/host-events.js';
 import { MAP_SPAN, mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from './minimap.js';
 import { renderSettings } from './settings.js';
 import { createRadialMenu } from './radial.js';
+import { createSpellbar } from './spellbar.js';
 
 const REGION_FILL = {
   water: 'rgba(120, 180, 214, .55)',
@@ -99,6 +100,7 @@ export const uiSystem = {
     }
     document.title = G.t('title');
     this.radial = createRadialMenu(G);
+    this.spellbar = createSpellbar(G);
     this.bind(G);
     G.commands?.register('ui.panel', (payload = {}) => this.runPanel(payload), { owner: 'ui' });
     G.events.on('log', ({ text }) => this.addLog(text));
@@ -515,6 +517,7 @@ export const uiSystem = {
     this.acc = Math.max(0, this.acc + dt);
     if (this.acc < 0.15) return;
     this.acc = 0;
+    this.spellbar?.update?.();
     if (!this.el?.clock) return;
     this.updateCoins();
     const t = G.time;

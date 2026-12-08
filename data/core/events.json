@@ -11,7 +11,6 @@
     "weather:changed": "天气切换，附带云量/雨雪/风/雾强度",
     "player:jump": "主人起跳",
     "player:dodge": "主人闪避",
-    "player:attack": "主人挥出灵符",
     "flora:felled": "树木被击倒，附带木料数量",
     "player:broom": "扫帚开启或收起",
     "catgirl:pet": "主人摸猫娘",
@@ -43,6 +42,11 @@
     "settings:opened": "设置打开",
     "settings:closed": "设置关闭",
     "world:discovered": "发现新地点",
-    "world:discoveredAll": "发现全部地点"
+    "world:discoveredAll": "发现全部地点",
+    "spell:select": "切换当前灵诀",
+    "spell:cast": "施放灵诀，附元素、形态与位置",
+    "spell:charged": "蓄力完成",
+    "spell:impact": "灵诀命中地形或反应物",
+    "element:reaction": "元素相生反应（蒸雾、冻结、导电、碎裂等）"
   }
 }

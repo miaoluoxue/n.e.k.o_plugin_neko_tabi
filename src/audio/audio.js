@@ -752,7 +752,7 @@ export const audioSystem = {
     }
   },
 
-  snapshot() {
+  debugSnapshot() {
     return {
       supported: this.supported,
       unlocked: !!this.ctx,

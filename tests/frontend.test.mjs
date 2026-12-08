@@ -23,6 +23,7 @@ import { BroomAirTrail, wakeDrive } from '../src/render/broom-air-trail.js';
 import { SOUNDS, LOOPS, MUSIC, pickVariant, stepSoundFor, moodFor, ambienceTargets } from '../src/audio/sounds.js';
 import { collisionSystem as collision } from '../src/physics/collision.js';
 import { prepareCabinShell } from '../src/render/cabin-shell.js';
+import { MagicFX } from '../src/render/magic-fx.js';
 import * as THREE from 'three';
 
 const DAY = 86400;
@@ -317,6 +318,20 @@ test('spellbook ships eight elements with small and big forms', () => {
   }
   assert.ok(spellData.spells.ice.small.pierce > 0);
   assert.ok(spellData.spells.sun.big.perSec > 0);
+});
+
+test('moon bubble zone keeps its lattice and updates without throwing', () => {
+  const fx = Object.create(MagicFX.prototype);
+  const shell = { rotation: { x: 0, y: 0 } };
+  const lattice = { rotation: { x: 0, y: 0 } };
+  const motes = { rotation: { y: 0 } };
+  fx.zones = [{
+    type: 'bubble', group: { position: { x: 0, y: 2, z: 0 }, traverse() {} },
+    shell, lattice, motes, pos: { x: 0, y: 2, z: 0 },
+    radius: 4, age: 0, dur: 5, tick: 1, color: '#dbe8ff',
+  }];
+  assert.doesNotThrow(() => fx.updateZones(0.1));
+  assert.ok(lattice.rotation.y < 0);
 });
 
 test('element reactions follow wet, frozen and burning states', () => {
@@ -683,11 +698,11 @@ test('bag lists owned items in food-then-gift order with effects', () => {
   assert.deepEqual(bagRows({ t, economy: { inventory: {} }, city }), []);
 });
 
-test('save includes spell selection and clamps mana', () => {
+test('save keeps spell selection and leaves the mana cap to combat', () => {
   assert.deepEqual(defaultSave().combat, { selected: 'fire', mana: 100 });
   const migrated = migrate({ combat: { selected: 'moon', mana: 240 } });
   assert.equal(migrated.combat.selected, 'moon');
-  assert.equal(migrated.combat.mana, 100);
+  assert.equal(migrated.combat.mana, 240);
   const bad = migrate({ combat: { selected: 7, mana: 'x' } });
   assert.equal(bad.combat.selected, 'fire');
   assert.equal(bad.combat.mana, 100);

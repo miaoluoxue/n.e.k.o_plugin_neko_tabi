@@ -239,6 +239,7 @@
   "log.mapReference": "地图：参考世界（原版地形、湖泊与河流）。",
   "log.mapFlat": "地图：轻量自建地图（调试用，?world=flat）。",
   "spell.hint": "1-8 切换灵诀 · 左键点按 · 长按蓄力",
+  "spell.hold": "长按蓄力：{name}",
   "spell.noMana": "魔力不足，等一会儿再施法。",
   "spell.fire.name": "火",
   "spell.fire.desc": "火球在命中处炸开，点燃草木；雨天会蒸成白雾。",

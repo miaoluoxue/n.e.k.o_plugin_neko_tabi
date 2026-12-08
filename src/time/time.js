@@ -3,7 +3,7 @@ const DAY = 86400;
 const MAX_STEP = 7 * 86400;
 
 const FALLBACK = {
-  seasonDays: 28,
+  seasonDays: 7,
   weather: {
     sunny: { minHours: 3, maxHours: 7, cloud: 0.08, rain: 0, snow: 0, wind: 0.2, fog: 0.02, lightning: 0 },
     cloudy: { minHours: 2, maxHours: 5, cloud: 0.42, rain: 0, snow: 0, wind: 0.3, fog: 0.06, lightning: 0 },

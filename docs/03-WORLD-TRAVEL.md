@@ -114,6 +114,7 @@ TeleportNode {
   - 农业/泳池（后续）。
 - 表现：天空覆盖与降雨接入参考天空层；本地雨、雪、风粒子围绕相机；季节色罩负责色调，天气色罩负责明暗，雷雨叠加闪电与低音轰鸣；音频总线切换 `amb_rain` / `amb_wind_high`，并压低草地、森林与夜晚底噪。
 - 昼夜：`src/world/daylight.js` 按季节给出日出/日落时间，用太阳高度角平滑混合白天、夜晚、黎明与黄昏。`#sky-glow` 在黎明/黄昏叠加暖色，`#weather-tint` 按天气压暗或提亮；晴天的晚霞最暖，阴雨风雪会压低暖色、增加灰雾，雷雨夜里连星光也一起收起。参考世界把这份暖度写进 `journeyWeather.warmth`，轻量世界则用带渐变的天空穹顶呈现同一套颜色。
+- 参考模式下的雾雪风：`reference-world.js` 把 `fog/snow/wind` 真正喂给参考层——雾和雪乘到 `scene.fog.density` 与自定义 shader 的 `mvFogDensity`，雾色朝灰白偏移，曝光用 `G.sky.exposure` 压低，风写入 `journeyWeather.state.wind` 带动植被。默认画面里雾天和暴风雪不再只靠粒子与屏幕叠色。
 - 天气切换有过渡（约 2–4 秒），预报先于切换显示；天气、结束时间与预报写入 v3 存档。
 
 ## 7. 家与院子

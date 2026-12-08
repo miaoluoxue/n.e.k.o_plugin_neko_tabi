@@ -113,7 +113,36 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
   await structuresSystem.init(R);
   for (const system of [skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem]) system.start?.();
 
-  const weather = { rain: 0, cover: 0.2, warmth: 0.2 };
+  const weather = { rain: 0, cover: 0.2, warmth: 0.2, wind: 0, snow: 0, fog: 0, fogMul: 1 };
+  const fog = R.scene?.fog;
+  let fogBase = fog?.density ?? 0;
+  if (fog) {
+    // Sky writes density every frame; scale it without losing the base value.
+    Object.defineProperty(fog, 'density', {
+      configurable: true,
+      get: () => fogBase * weather.fogMul,
+      set: (value) => { fogBase = Number(value) || 0; },
+    });
+    // Fog weather should read pale, not just darker.
+    const pale = new THREE.Color(0.8, 0.84, 0.86);
+    const baseColor = fog.color;
+    const copy = baseColor.copy.bind(baseColor);
+    baseColor.copy = (value) => {
+      copy(value);
+      baseColor.lerp(pale, Math.min(0.7, weather.fog * 0.5 + weather.snow * 0.25));
+      return baseColor;
+    };
+  }
+  const fogUniform = R.sky?.uniforms?.mvFogDensity;
+  if (fogUniform) {
+    // Custom world shaders read this uniform instead of scene.fog.
+    let uniformBase = Number(fogUniform.value) || 0;
+    Object.defineProperty(fogUniform, 'value', {
+      configurable: true,
+      get: () => uniformBase * weather.fogMul,
+      set: (value) => { uniformBase = Number(value) || 0; },
+    });
+  }
   const journey = R.journeyWeather;
   const journeyUpdate = journey.update.bind(journey);
   journey.update = (dt) => {
@@ -122,6 +151,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
       journey.state.rain = weather.rain;
       journey.state.cover = weather.cover;
       journey.state.warmth = weather.warmth;
+      journey.state.wind = weather.wind;
     }
   };
 
@@ -152,14 +182,17 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
                   : kind === 'cloudy' ? { cloud: 0.42, rain: 0 }
                     : { cloud: 0.12, rain: 0 };
       const amount = weatherAmount || fallback;
+      const ease = (value, target) => value + (target - value) * Math.min(1, dt / 2.5);
       weather.rain = amount.rain ?? fallback.rain;
       weather.cover = amount.cloud ?? fallback.cloud;
-      weather.snow = amount.snow ?? 0;
-      weather.wind = amount.wind ?? 0;
-      weather.fog = amount.fog ?? 0;
+      weather.snow = ease(weather.snow, amount.snow ?? 0);
+      weather.wind = ease(weather.wind, amount.wind ?? 0);
+      weather.fog = ease(weather.fog, amount.fog ?? 0);
       weather.kind = kind;
       weather.season = season || 'spring';
       weather.warmth = daylight?.referenceWarmth ?? weather.warmth ?? 0.2;
+      weather.fogMul = 1 + weather.fog * 14 + weather.snow * 4;
+      if (R.sky) R.sky.exposure = 1 - weather.fog * 0.2 - weather.snow * 0.1 - weather.wind * 0.02;
 
       R.time.rdt = dt;
       R.time.dt = dt;

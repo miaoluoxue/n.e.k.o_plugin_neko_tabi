@@ -385,7 +385,7 @@ export class MagicFX {
     }));
     group.add(motes);
     this.scene.add(group);
-    const zone = { type: 'bubble', group, shell, motes, pos: group.position, radius, age: 0, dur: duration, tick: 0.7, onImpact, color: colorOf(color) };
+    const zone = { type: 'bubble', group, shell, lattice, motes, pos: group.position, radius, age: 0, dur: duration, tick: 0.7, onImpact, color: colorOf(color) };
     this.zones.push(zone);
     return zone;
   }

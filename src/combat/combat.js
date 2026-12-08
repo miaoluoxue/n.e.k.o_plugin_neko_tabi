@@ -332,7 +332,7 @@ export const combatSystem = {
     if (reaction === 'extinguish') { this.extinguish(reactor); this.burst(G, this.top(reactor), '#dfeef2', { count: 12 }); return 'extinguish'; }
     if (reaction === 'freeze') { this.freeze(G, reactor, 6); return 'freeze'; }
     if (reaction === 'chill') { reactor.chilled = Math.max(reactor.chilled || 0, 2); this.touch(reactor); return 'chill'; }
-    if (reaction === 'fan') { reactor.burning = Math.max(reactor.burning, 0); this.touch(reactor); return 'fan'; }
+    if (reaction === 'fan') { reactor.burning = Math.min(reactor.burning + 2, (Number(reactor.burnTime) || 10) + 4); this.touch(reactor); return 'fan'; }
     if (reaction === 'conduct') { reactor.shocked = Math.max(reactor.shocked || 0, 1.4); this.touch(reactor); return 'conduct'; }
     if (reaction === 'shatter') {
       this.thaw(reactor);

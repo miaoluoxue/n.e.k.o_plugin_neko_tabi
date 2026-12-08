@@ -54,7 +54,7 @@ export function createSpellbar(G) {
       slot.cd.style.setProperty('--cd', String(Math.min(1, left / Math.max(0.05, total))));
       slot.cd.textContent = left > 0.03 ? left.toFixed(1) : '';
       slot.button.classList.toggle('big-cooling', combat.cooldownLeft(id, 'big') > 0.03);
-      slot.button.title = `${slot.name} · ${slot.desc}\n长按蓄力：${G.t(`spell.${id}.big`)}`;
+      slot.button.title = `${slot.name} · ${slot.desc}\n${G.t('spell.hold', { name: G.t(`spell.${id}.big`) })}`;
     }
     const spell = combat.spells[combat.selected];
     if (nameEl) nameEl.textContent = spell ? G.t(`spell.${combat.selected}.name`) : '';

@@ -287,3 +287,15 @@
 - 现象：截图里水/冰/土的大法术迟迟不出现，明明已经等了 1.5 秒。
 - 原因：无头 SwiftShader 每帧数秒，`dt` 被钳到 0.05，`MagicFX` 的 `after(0.55, ...)` 需要真实十几秒才触发。
 - 处理：验收脚本在施法后手动 `for (...) magic.update(0.05)` 推进，或冻结 `magic.update` 后截图；正常游戏 60 fps 不需要这样做。
+
+## 48. 新 zone 必须把动画部件存进 zone 对象
+
+- 现象：月之大招的结界一出现，其他法术、粒子和定时器全部停住 5 秒，控制台每帧报 `Cannot read properties of undefined`。
+- 原因：`zoneBubble` 建了 `lattice` 网格并加进 group，却没写进返回的 zone；`updateZones` 统一走 `z.lattice.rotation`，抛错后 `MagicFX.update` 后面的步骤全被跳过。
+- 处理：`zoneBubble` 的 zone 现在带 `lattice`；新增 `moon bubble zone keeps its lattice` 测试，用假 zone 跑 `updateZones`。新特效加入 zone 时，凡是 update 里要动的部件都必须一起存。
+
+## 49. 参考世界的雾要改 `mvFogDensity`，只改 `scene.fog` 不够
+
+- 现象：在默认参考世界切到雾天，数值上 `scene.fog.density` 已经变大，画面却几乎没变化。
+- 原因：参考地形/植被/天空用自定义 shader，读的是 `G.sky.uniforms.mvFogDensity`；`scene.fog` 只影响 Three 内置材质。而且这些值在 render 阶段才写入，update 阶段改完会被覆盖。
+- 处理：`reference-world.js` 给 `scene.fog.density` 和 `mvFogDensity.value` 都加乘数访问器，由天气的 `fog/snow` 驱动；雾色朝灰白偏移，曝光用 `G.sky.exposure` 压低，风写进 `journeyWeather.state.wind`。验收时看截图而不是只读数值。

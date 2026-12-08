@@ -76,7 +76,7 @@ export function migrate(raw) {
   out.combat = section(base.combat, raw.combat);
   out.combat.selected = typeof raw.combat?.selected === 'string' ? raw.combat.selected : base.combat.selected;
   const mana = Number(out.combat.mana);
-  out.combat.mana = Number.isFinite(mana) ? Math.max(0, Math.min(100, mana)) : base.combat.mana;
+  out.combat.mana = Number.isFinite(mana) ? Math.max(0, mana) : base.combat.mana;
   out.world3d = section(base.world3d, raw.world3d);
   out.world3d.wreck = Array.isArray(raw.world3d?.wreck)
     ? raw.world3d.wreck.filter((value) => typeof value === 'number' && Number.isFinite(value))

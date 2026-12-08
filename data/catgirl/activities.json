@@ -10,6 +10,6 @@
   { "id": "bath", "name": "洗澡", "location": "home_bath", "duration": 1200, "base": 1, "needs": { "hygiene": 45, "mood": 5 }, "tags": ["home"] },
   { "id": "sleep", "name": "睡觉", "location": "home_bed", "duration": 28800, "base": 3, "needs": { "energy": 80, "mood": 5 }, "tags": ["home", "night"] },
   { "id": "shop", "name": "去小卖部", "location": "shop", "duration": 1800, "base": 1, "needs": { "hunger": 10, "mood": 8, "social": 6 }, "tags": ["outdoor", "day", "town"] },
-  { "id": "rain_window", "name": "在窗边看雨", "location": "home_living", "duration": 1200, "base": 2, "needs": { "mood": 7, "energy": -2 }, "tags": ["home", "calm"], "weather": ["rain", "fog"] },
-  { "id": "snow_warm", "name": "在炉边烤火", "location": "home_living", "duration": 1500, "base": 2, "needs": { "mood": 6, "energy": 4 }, "tags": ["home", "calm"], "weather": ["snow", "wind"] }
+  { "id": "rain_window", "name": "在窗边看雨", "location": "home_living", "duration": 1200, "base": 2, "needs": { "mood": 7, "energy": -2 }, "tags": ["home", "calm"], "weather": ["drizzle", "rain", "storm", "fog"] },
+  { "id": "snow_warm", "name": "在炉边烤火", "location": "home_living", "duration": 1500, "base": 2, "needs": { "mood": 6, "energy": 4 }, "tags": ["home", "calm"], "weather": ["snow", "blizzard", "wind"] }
 ]

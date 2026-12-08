@@ -98,6 +98,36 @@ test('weather pools follow seasons instead of a fixed chain', () => {
   assert.equal(G.time, time);
 });
 
+test('weather data defines intensity and seasonal pools only use known types', () => {
+  for (const [id, def] of Object.entries(calendar.weather)) {
+    for (const key of ['minHours', 'maxHours', 'cloud', 'rain', 'snow', 'wind', 'fog', 'lightning']) {
+      assert.ok(Number.isFinite(Number(def[key])), `${id}.${key}`);
+    }
+  }
+  assert.ok(calendar.weather.storm.lightning > 0);
+  assert.ok(calendar.weather.blizzard.snow > 0.8);
+  for (const season of calendar.seasons) {
+    for (const id of Object.keys(season.weather)) assert.ok(calendar.weather[id], `${season.id} -> ${id}`);
+  }
+});
+
+test('weather amount clamps and the forecast stays inside the current season', () => {
+  const G = fakeGame();
+  time.calendar = calendar;
+  time.now = 5 * DAY + 3600;
+  time.sync(G);
+  time.weather = 'storm';
+  const storm = time.weatherAmount();
+  assert.equal(storm.cloud, 0.98);
+  assert.equal(storm.rain, 1);
+  assert.equal(storm.lightning, 1);
+  time.nextWeather = 'snow';
+  const next = time.rollWeather();
+  assert.notEqual(next, 'snow', 'spring must not forecast winter snow');
+  assert.equal(time.seasonWeight('snow'), 0);
+  assert.ok(time.seasonWeight(next) > 0);
+});
+
 test('real-time tick advances and weather stays valid', () => {
   const G = fakeGame();
   time.calendar = calendar;
@@ -774,7 +804,10 @@ test('ambience beds swap to night, rain and wind without stacking dry beds', () 
   assert.equal(night.amb_meadow, 0);
   assert.equal(night.amb_night, 1);
   const rain = ambienceTargets({ band: 'afternoon', weather: 'rain' });
-  assert.equal(rain.amb_rain, 0.9);
+  assert.equal(rain.amb_rain, 0.85);
+  assert.ok(ambienceTargets({ band: 'afternoon', weather: 'storm' }).amb_rain >= 0.95);
+  assert.ok(ambienceTargets({ band: 'afternoon', weather: 'drizzle' }).amb_rain > 0.2);
+  assert.equal(ambienceTargets({ band: 'afternoon', weather: 'overcast' }).amb_rain, 0);
   const wind = ambienceTargets({ band: 'noon', weather: 'wind', flying: true, speed: 20 });
   assert.ok(wind.amb_wind_high > 0.5);
   const lake = ambienceTargets({ band: 'noon', wet: 1 });

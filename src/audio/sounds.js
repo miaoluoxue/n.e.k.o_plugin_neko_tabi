@@ -89,15 +89,18 @@ export function ambienceTargets({ band = 'afternoon', weather = 'sunny', wet = 0
   const open = Math.max(0, 1 - town);
   const dry = Math.max(0, 1 - wet);
   const quiet = title ? 0.45 : 1;
+  const rain = { drizzle: 0.42, rain: 0.85, storm: 1 }[weather] || 0;
+  const wind = { drizzle: 0.16, rain: 0.3, storm: 1, wind: 0.7, snow: 0.28, blizzard: 0.95 }[weather] || 0;
+  const muffle = 1 - Math.max(rain * 0.4, weather === 'blizzard' ? 0.25 : 0);
   const out = {
-    amb_meadow: day * open * dry * quiet,
-    amb_forest_dusk: evening * open * dry * quiet,
-    amb_night: night * open * dry * quiet,
+    amb_meadow: day * open * dry * quiet * muffle,
+    amb_forest_dusk: evening * open * dry * quiet * muffle,
+    amb_night: night * open * dry * quiet * muffle,
     amb_town: town * 0.9 * quiet,
     amb_lake: wet * open * 0.9 * quiet,
     amb_mountain: mountain * open * 0.8 * quiet,
-    amb_rain: weather === 'rain' ? 0.9 : 0,
-    amb_wind_high: Math.min(1, (weather === 'wind' ? 0.55 : weather === 'snow' ? 0.25 : 0) + (flying ? 0.18 + Math.min(speed / 26, 1) * 0.32 : 0)),
+    amb_rain: rain * open * quiet,
+    amb_wind_high: Math.min(1, wind + (flying ? 0.18 + Math.min(speed / 26, 1) * 0.32 : 0)),
   };
   for (const key of Object.keys(out)) if (out[key] < 0.01) out[key] = 0;
   return out;

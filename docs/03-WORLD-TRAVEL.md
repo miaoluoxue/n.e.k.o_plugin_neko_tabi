@@ -105,12 +105,14 @@ TeleportNode {
 
 - 1:1 真实时间；时段影响光照、天气、店铺、需求。
 - 四季：春、夏、秋、冬，各 7 天；季节来自日期，驱动天气权重、环境色调与猫娘活动倾向。
-- 天气：晴、多云、雨、风、雾、雪；按季节权重切换，冬季才会下雪。
+- 天气类型：晴、多云、阴、毛毛雨、雨、雷雨、雾、风、雪、暴雪；每种的 `minHours/maxHours` 控制持续时间，`cloud/rain/snow/wind/fog/lightning` 六项 0–1 强度描述当前表现。
+- 季节权重：春多毛毛雨与雷雨，夏多雷雨，秋多风与雾，冬季才出现雪与暴雪；`pickWeather` 按权重抽取并排除当前天气，`nextWeather` 作为预报提前显示在 HUD。
 - 影响：
-  - 猫娘活动选择（下雨、下雪、起雾更想在家/商店）。
-  - 飞行手感/能见度（雾天能见度降低）。
+  - 猫娘活动选择（雨、雪、雾、阴天更想在家/商店，恶劣天气会打断户外活动）。
+  - 飞行手感/能见度（雾与暴雪降低能见度）。
   - 农业/泳池（后续）。
-- 天气切换有过渡，不要瞬间变天；昼夜由太阳轨迹与天空色温连续变化。
+- 表现：天空覆盖与降雨接入参考天空层；本地雨、雪、风粒子围绕相机；季节色罩负责色调，天气色罩负责明暗，雷雨叠加闪电与低音轰鸣；音频总线切换 `amb_rain` / `amb_wind_high`，并压低草地、森林与夜晚底噪。
+- 天气切换有过渡（约 2–4 秒），预报先于切换显示；天气、结束时间与预报写入 v3 存档。
 
 ## 7. 家与院子
 
@@ -140,7 +142,7 @@ data/world/teleports.json
 data/world/discoveries.json
   region id, display name, first-visit reward
 data/world/seasons.json
-  seasonDays, season weather weights, weather duration ranges
+  seasonDays, per-season weather weights, weather duration ranges and 0-1 intensities
 data/world/landmarks.json
   building model key, position, scale and rotation
 data/catgirl/activities.json

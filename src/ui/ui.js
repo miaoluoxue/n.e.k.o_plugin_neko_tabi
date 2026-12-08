@@ -382,8 +382,20 @@ export const uiSystem = {
     while (this.el.log.children.length > 12) this.el.log.lastElementChild.remove();
   },
 
+  applySeasonWash(G) {
+    const season = G.time?.season || 'spring';
+    if (this._washSeason === season) return;
+    this._washSeason = season;
+    const el = document.getElementById('season-wash');
+    if (!el) return;
+    const color = { spring: '#ffd5e3', summer: '#fff1b0', autumn: '#ffb36b', winter: '#cfe4ff' }[season] || '#ffd5e3';
+    el.style.background = color;
+    el.style.opacity = season === 'winter' ? '.14' : '.1';
+  },
+
   update(G, dt) {
     const settings = G.state?.settings || {};
+    this.applySeasonWash(G);
     this.idle = (this.idle || 0) + dt;
     const hud = document.getElementById('hud');
     if (settings.autoFade && !G.settingsOpen && !G.titleOpen && !G.shopOpen && !G.bagOpen && !G.journalOpen && !G.radialOpen) {
@@ -404,14 +416,15 @@ export const uiSystem = {
       this.mapAcc = 0;
       this.renderMap();
     }
-    this.acc += dt;
+    this.acc = Math.max(0, this.acc + dt);
     if (this.acc < 0.15) return;
     this.acc = 0;
     if (!this.el?.clock) return;
     this.updateCoins();
     const t = G.time;
     this.el.clock.textContent = `${G.t('hud.date', { season: G.t(`season.${t.season}`), day: t.seasonDay })} · ${G.t(`band.${t.band}`)} ${t.clock()}`;
-    this.el.weather.textContent = G.t(`weather.${t.weather}`);
+    this.el.weather.textContent = G.t(`weather.${t.weather}`)
+      + (t.nextWeather && t.nextWeather !== t.weather ? ` · ${G.t('weather.next', { name: G.t(`weather.${t.nextWeather}`) })}` : '');
     this.el.modeLabel.textContent = G.t(`mode.${G.mode}`);
     const a = G.catgirl?.activity;
     this.el.catActivity.textContent = a ? a.name : '--';

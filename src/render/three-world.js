@@ -89,11 +89,70 @@ const SEASONS = {
 const WEATHERS = {
   sunny: { fogNear: 120, fogFar: 1800, sun: 1, hemi: 1, exposure: 1.05, stars: 1 },
   cloudy: { fogNear: 100, fogFar: 1400, sun: 0.7, hemi: 1.05, exposure: 0.95, stars: 0.4 },
+  overcast: { fogNear: 90, fogFar: 1200, sun: 0.55, hemi: 1.1, exposure: 0.9, stars: 0.15 },
+  drizzle: { fogNear: 80, fogFar: 1100, sun: 0.62, hemi: 1, exposure: 0.88, stars: 0 },
   rain: { fogNear: 60, fogFar: 900, sun: 0.4, hemi: 0.9, exposure: 0.82, stars: 0 },
+  storm: { fogNear: 45, fogFar: 650, sun: 0.25, hemi: 0.8, exposure: 0.68, stars: 0 },
   wind: { fogNear: 110, fogFar: 1600, sun: 0.95, hemi: 1.02, exposure: 1, stars: 0.8 },
   fog: { fogNear: 24, fogFar: 280, sun: 0.5, hemi: 1.15, exposure: 0.85, stars: 0 },
   snow: { fogNear: 50, fogFar: 800, sun: 0.55, hemi: 1, exposure: 0.9, stars: 0 },
+  blizzard: { fogNear: 22, fogFar: 260, sun: 0.35, hemi: 0.8, exposure: 0.78, stars: 0 },
 };
+
+const WEATHER_TINT = {
+  sunny: [0, 0, 0, 'multiply', 0],
+  cloudy: [96, 110, 124, 'multiply', 0.05],
+  overcast: [72, 84, 98, 'multiply', 0.12],
+  drizzle: [58, 80, 104, 'multiply', 0.11],
+  rain: [46, 66, 90, 'multiply', 0.17],
+  storm: [18, 26, 40, 'multiply', 0.32],
+  fog: [198, 206, 214, 'screen', 0.2],
+  wind: [120, 130, 120, 'multiply', 0.02],
+  snow: [210, 224, 240, 'screen', 0.1],
+  blizzard: [214, 226, 240, 'screen', 0.42],
+};
+
+let _rainTex = null;
+let _dotTex = null;
+
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function rainTexture() {
+  if (!_rainTex) {
+    _rainTex = canvasTexture(16, 64, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.9)');
+      g.addColorStop(0.8, 'rgba(255,255,255,0.5)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(w * 0.43, 0, w * 0.14, h);
+    });
+  }
+  return _rainTex;
+}
+
+function softDotTexture() {
+  if (!_dotTex) {
+    _dotTex = canvasTexture(64, 64, (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.45, 'rgba(255,255,255,0.8)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    });
+  }
+  return _dotTex;
+}
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -357,6 +416,8 @@ export const world3dSystem = {
       focus: this.camTarget,
       secondsOfDay: G.time?.secondsOfDay,
       weather: G.time?.weather,
+      weatherAmount: G.time?.weatherAmount?.(),
+      season: G.time?.season,
     });
     this.ref.render();
     console.info('[world3d] reference world layer ready');
@@ -474,46 +535,61 @@ export const world3dSystem = {
   },
 
   buildRain() {
-    const n = 500;
+    const n = 900;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 40;
-      pos[i * 3 + 1] = Math.random() * 24;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 40;
+      pos[i * 3] = (Math.random() - 0.5) * 32;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 34;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 32;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.rain = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xbfdcff, size: 0.12, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.rain = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: 0xcfe6ff, size: 0.5, map: rainTexture(), alphaTest: 0.02,
+      transparent: true, opacity: 0.7,
+      depthWrite: false, depthTest: false, sizeAttenuation: true,
+    }));
+    this.rain.renderOrder = 20;
     this.rain.visible = false;
     this.scene.add(this.rain);
   },
 
   buildSnow() {
-    const n = 620;
+    const n = 900;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 52;
-      pos[i * 3 + 1] = Math.random() * 30;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 52;
+      pos[i * 3] = (Math.random() - 0.5) * 34;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 34;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 34;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.9, depthWrite: false }));
+    this.snow = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: 0xffffff, size: 0.4, map: softDotTexture(), alphaTest: 0.02,
+      transparent: true, opacity: 0.95,
+      depthWrite: false, depthTest: false, sizeAttenuation: true,
+    }));
+    this.snow.renderOrder = 20;
     this.snow.visible = false;
     this.scene.add(this.snow);
   },
 
   buildWindMotes() {
-    const n = 180;
+    const n = 260;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 50;
-      pos[i * 3 + 1] = Math.random() * 24;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 50;
+      pos[i * 3] = (Math.random() - 0.5) * 36;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 24;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 36;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffe1b0, size: 0.14, transparent: true, opacity: 0.7, depthWrite: false }));
+    this.motes = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: 0xffe1b0, size: 0.22, map: softDotTexture(), alphaTest: 0.02,
+      transparent: true, opacity: 0.7,
+      depthWrite: false, depthTest: false,
+    }));
+    this.motes.renderOrder = 19;
     this.motes.visible = false;
     this.scene.add(this.motes);
   },
@@ -984,6 +1060,7 @@ export const world3dSystem = {
         focus: focus || this.camTarget,
         secondsOfDay: G.time?.secondsOfDay,
         weather: G.time?.weather,
+        weatherAmount: G.time?.weatherAmount?.(),
         season: G.time?.season,
         hidden: G.mode === 'avatar' && !!G.player?.flying,
       });
@@ -1214,58 +1291,104 @@ export const world3dSystem = {
 
   updateWeather(G, dt) {
     const weather = G.time?.weather || 'sunny';
-    const season = G.time?.season || 'spring';
-    const raining = weather === 'rain';
-    const snowing = weather === 'snow';
-    const windy = weather === 'wind' || (season === 'autumn' && !raining && !snowing);
+    const amount = G.time?.weatherAmount?.() || {
+      cloud: 0, rain: weather === 'rain' ? 1 : 0, snow: weather === 'snow' ? 1 : 0,
+      wind: weather === 'wind' ? 1 : 0, fog: weather === 'fog' ? 1 : 0, lightning: 0,
+    };
+    const raining = amount.rain > 0.02;
+    const snowing = amount.snow > 0.02;
+    const windy = amount.wind > 0.4;
     if (this.weatherView !== weather) {
       this.weatherPrev = this.weatherView;
       this.weatherView = weather;
       this.weatherMix = this.weatherPrev ? 0 : 1;
     }
     this.weatherMix = Math.min(1, (this.weatherMix ?? 1) + dt / 4);
+
+    const rainCount = Math.max(1, Math.round(this.rain.geometry.attributes.position.count * amount.rain));
     this.rain.visible = raining;
+    if (this.rain.material) {
+      this.rain.material.opacity = 0.42 + amount.rain * 0.5;
+      this.rain.material.size = 0.55 + amount.rain * 0.4;
+    }
+    this.rain.geometry.setDrawRange(0, rainCount);
+
+    const snowCount = Math.max(1, Math.round(this.snow.geometry.attributes.position.count * amount.snow));
     this.snow.visible = snowing;
+    if (this.snow.material) {
+      this.snow.material.opacity = 0.62 + amount.snow * 0.36;
+      this.snow.material.size = 0.12 + amount.snow * 0.1;
+    }
+    this.snow.geometry.setDrawRange(0, snowCount);
+
     this.motes.visible = windy;
+    if (this.motes.material) this.motes.material.opacity = 0.28 + amount.wind * 0.55;
 
     if (raining) {
-      this.rain.position.set(this.camTarget.x, this.camTarget.y + 10, this.camTarget.z);
+      this.rain.position.copy(this.camera.position);
       const pos = this.rain.geometry.attributes.position.array;
+      const speed = 12 + amount.rain * 16;
+      const drift = amount.rain * 2.2;
       for (let i = 0; i < pos.length; i += 3) {
-        pos[i + 1] -= dt * 18;
-        if (pos[i + 1] < -2) pos[i + 1] = 24;
+        pos[i + 1] -= dt * speed;
+        pos[i] += dt * drift;
+        if (pos[i + 1] < -17) {
+          pos[i + 1] = 17;
+          pos[i] = (Math.random() - 0.5) * 32;
+          pos[i + 2] = (Math.random() - 0.5) * 32;
+        }
+        if (pos[i] > 16) pos[i] = -16;
       }
       this.rain.geometry.attributes.position.needsUpdate = true;
     }
 
     if (snowing) {
-      this.snow.position.set(this.camTarget.x, this.camTarget.y + 12, this.camTarget.z);
+      this.snow.position.copy(this.camera.position);
       const pos = this.snow.geometry.attributes.position.array;
+      const speed = 1.5 + amount.snow * 2.5;
       for (let i = 0; i < pos.length; i += 3) {
-        pos[i] += Math.sin(this.elapsed * 0.8 + i) * dt * 0.35;
-        pos[i + 1] -= dt * 2.4;
-        if (pos[i + 1] < -2) {
-          pos[i + 1] = 30;
-          pos[i] = (Math.random() - 0.5) * 52;
-          pos[i + 2] = (Math.random() - 0.5) * 52;
+        pos[i] += Math.sin(this.elapsed * 0.8 + i) * dt * (0.35 + amount.wind * 0.8);
+        pos[i + 1] -= dt * speed;
+        if (pos[i + 1] < -17) {
+          pos[i + 1] = 17;
+          pos[i] = (Math.random() - 0.5) * 34;
+          pos[i + 2] = (Math.random() - 0.5) * 34;
         }
       }
       this.snow.geometry.attributes.position.needsUpdate = true;
     }
 
     if (windy) {
-      this.motes.position.set(this.camTarget.x, this.camTarget.y + 8, this.camTarget.z);
+      this.motes.position.copy(this.camera.position);
       const pos = this.motes.geometry.attributes.position.array;
+      const speed = 2 + amount.wind * 6;
       for (let i = 0; i < pos.length; i += 3) {
-        pos[i] += dt * 4.2;
-        pos[i + 1] += Math.sin(this.elapsed * 1.5 + i) * dt * 0.6;
-        pos[i + 2] += dt * 1.4;
-        if (pos[i] > 26) pos[i] = -26;
-        if (pos[i + 1] > 26) pos[i + 1] = 0;
-        if (pos[i + 2] > 26) pos[i + 2] = -26;
+        pos[i] += dt * speed;
+        pos[i + 1] += Math.sin(this.elapsed * 1.5 + i) * dt * (0.4 + amount.wind * 0.8);
+        pos[i + 2] += dt * speed * 0.35;
+        if (pos[i] > 18) pos[i] = -18;
+        if (pos[i + 1] > 12) pos[i + 1] = -12;
+        if (pos[i + 2] > 18) pos[i + 2] = -18;
       }
       this.motes.geometry.attributes.position.needsUpdate = true;
     }
+
+    this.lightningAcc = (this.lightningAcc || 0) + dt;
+    if (amount.lightning > 0 && this.lightningAcc > 2.6 + Math.random() * 3.8) {
+      this.lightningAcc = 0;
+      this.flashT = 0.18;
+      G.audio?.play?.('broom_tailwind', { volume: 0.18, pitch: -0.35 });
+    }
+    this.flashT = Math.max(0, (this.flashT || 0) - dt);
+    const tintEl = document.getElementById('weather-tint');
+    if (tintEl) {
+      const tint = WEATHER_TINT[weather] || WEATHER_TINT.sunny;
+      tintEl.style.backgroundColor = `rgb(${tint[0]}, ${tint[1]}, ${tint[2]})`;
+      tintEl.style.mixBlendMode = tint[3];
+      tintEl.style.opacity = String(tint[4]);
+    }
+    const flash = document.getElementById('weather-flash');
+    if (flash) flash.style.opacity = String(this.flashT > 0 ? 0.42 * (this.flashT / 0.18) : 0);
   },
 
   updateInteraction(G) {

@@ -223,12 +223,14 @@ export const catgirlSystem = {
     const season = G.time?.season || 'spring';
     if (activity.seasons && !activity.seasons.includes(season)) s -= 14;
     const weather = G.time?.weather;
+    const outdoor = tags.includes('outdoor');
     if (activity.weather) s += activity.weather.includes(weather) ? 12 : -16;
-    if (weather === 'rain' && tags.includes('outdoor')) s -= 8;
-    if (weather === 'snow' && tags.includes('outdoor')) s -= 14;
-    if (weather === 'fog' && tags.includes('outdoor')) s -= 5;
-    if (weather === 'wind' && tags.includes('outdoor')) s -= 2;
-    if (tags.includes('outdoor') && this._wetAt && (G.time?.now ?? 0) - this._wetAt < 1800) s -= 30;
+    if (outdoor && ['drizzle', 'rain', 'storm'].includes(weather)) s -= weather === 'storm' ? 18 : 8;
+    if (outdoor && ['snow', 'blizzard'].includes(weather)) s -= weather === 'blizzard' ? 22 : 14;
+    if (outdoor && weather === 'fog') s -= 5;
+    if (outdoor && (weather === 'wind' || weather === 'storm' || weather === 'blizzard')) s -= weather === 'wind' ? 2 : 8;
+    if (outdoor && weather === 'overcast' && tags.includes('day')) s -= 2;
+    if (outdoor && this._wetAt && (G.time?.now ?? 0) - this._wetAt < 1800) s -= 30;
     if (activity.id === this.recent[this.recent.length - 1]?.id) s -= 4;
     return s + Math.random() * 1.5;
   },
@@ -263,7 +265,7 @@ export const catgirlSystem = {
   checkWeather(G) {
     const weather = G.time?.weather;
     const activity = this.activity;
-    if (!activity || !['rain', 'snow'].includes(weather)) return false;
+    if (!activity || !['rain', 'storm', 'snow', 'blizzard'].includes(weather)) return false;
     if (!activity.tags?.includes('outdoor')) return false;
     this._wetAt = G.time?.now ?? 0;
     G.log(G.t('log.catgirlRain', { name: activity.name, weather: G.t(`weather.${weather}`) }));

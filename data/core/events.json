@@ -7,6 +7,8 @@
     "mode:changed": "观察/化身模式切换",
     "title:start": "标题页开始旅行",
     "time:jump": "离线或快进后的时间补算",
+    "season:changed": "季节切换",
+    "weather:changed": "天气切换，附带云量/雨雪/风/雾强度",
     "player:jump": "主人起跳",
     "player:dodge": "主人闪避",
     "player:attack": "主人挥出灵符",

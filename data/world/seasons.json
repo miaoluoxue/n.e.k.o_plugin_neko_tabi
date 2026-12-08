@@ -1,33 +1,37 @@
 {
   "seasonDays": 7,
   "weather": {
-    "sunny": { "minHours": 3, "maxHours": 7 },
-    "cloudy": { "minHours": 2, "maxHours": 5 },
-    "rain": { "minHours": 1, "maxHours": 3 },
-    "wind": { "minHours": 2, "maxHours": 5 },
-    "fog": { "minHours": 1, "maxHours": 3 },
-    "snow": { "minHours": 1, "maxHours": 4 }
+    "sunny": { "minHours": 3, "maxHours": 7, "cloud": 0.08, "rain": 0, "snow": 0, "wind": 0.2, "fog": 0.02, "lightning": 0 },
+    "cloudy": { "minHours": 2, "maxHours": 5, "cloud": 0.42, "rain": 0, "snow": 0, "wind": 0.3, "fog": 0.06, "lightning": 0 },
+    "overcast": { "minHours": 2, "maxHours": 5, "cloud": 0.78, "rain": 0, "snow": 0, "wind": 0.35, "fog": 0.12, "lightning": 0 },
+    "drizzle": { "minHours": 1, "maxHours": 3, "cloud": 0.7, "rain": 0.35, "snow": 0, "wind": 0.3, "fog": 0.18, "lightning": 0 },
+    "rain": { "minHours": 1, "maxHours": 3, "cloud": 0.86, "rain": 0.75, "snow": 0, "wind": 0.5, "fog": 0.28, "lightning": 0 },
+    "storm": { "minHours": 1, "maxHours": 2, "cloud": 0.98, "rain": 1, "snow": 0, "wind": 0.95, "fog": 0.3, "lightning": 1 },
+    "fog": { "minHours": 1, "maxHours": 3, "cloud": 0.55, "rain": 0, "snow": 0, "wind": 0.08, "fog": 1, "lightning": 0 },
+    "wind": { "minHours": 2, "maxHours": 5, "cloud": 0.35, "rain": 0, "snow": 0, "wind": 1, "fog": 0.08, "lightning": 0 },
+    "snow": { "minHours": 1, "maxHours": 4, "cloud": 0.8, "rain": 0, "snow": 0.7, "wind": 0.35, "fog": 0.3, "lightning": 0 },
+    "blizzard": { "minHours": 1, "maxHours": 2, "cloud": 0.96, "rain": 0, "snow": 1, "wind": 1, "fog": 0.65, "lightning": 0 }
   },
   "seasons": [
     {
       "id": "spring",
       "name": "春",
-      "weather": { "sunny": 3, "cloudy": 2, "rain": 3, "wind": 2, "fog": 1 }
+      "weather": { "sunny": 3, "cloudy": 2, "overcast": 1, "drizzle": 2, "rain": 2, "storm": 1, "wind": 2, "fog": 1 }
     },
     {
       "id": "summer",
       "name": "夏",
-      "weather": { "sunny": 5, "cloudy": 2, "rain": 1, "wind": 2, "fog": 1 }
+      "weather": { "sunny": 5, "cloudy": 2, "overcast": 1, "drizzle": 1, "rain": 1, "storm": 2, "wind": 1 }
     },
     {
       "id": "autumn",
       "name": "秋",
-      "weather": { "sunny": 3, "cloudy": 2, "rain": 1, "wind": 4, "fog": 2 }
+      "weather": { "sunny": 3, "cloudy": 2, "overcast": 2, "drizzle": 1, "rain": 1, "storm": 1, "wind": 4, "fog": 2 }
     },
     {
       "id": "winter",
       "name": "冬",
-      "weather": { "sunny": 2, "cloudy": 2, "rain": 0, "wind": 1, "fog": 1, "snow": 4 }
+      "weather": { "sunny": 2, "cloudy": 2, "overcast": 2, "snow": 4, "blizzard": 1, "wind": 1, "fog": 1 }
     }
   ]
 }

@@ -922,7 +922,10 @@ export class BroomFX {
     const dayT = clamp((hours - 6) / 12, 0, 1);
     const elev = Math.sin(Math.PI * dayT);
     const weather = G.time?.weather;
-    const dim = weather === 'rain' ? 0.5 : weather === 'snow' ? 0.65 : weather === 'fog' ? 0.6 : weather === 'cloudy' ? 0.8 : 1;
+    const dim = {
+      drizzle: 0.72, rain: 0.5, storm: 0.34, fog: 0.6, cloudy: 0.8,
+      overcast: 0.74, snow: 0.65, blizzard: 0.42, wind: 0.9,
+    }[weather] ?? 1;
     this.sunVis = clamp(elev, 0, 1) * dim;
     this.lit = 0.25 + 0.75 * this.sunVis;
 

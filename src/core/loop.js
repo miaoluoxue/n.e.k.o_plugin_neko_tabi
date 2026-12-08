@@ -9,7 +9,7 @@ export function startLoop(G, render) {
   let acc = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000 || 0));
     last = now;
     G.time.dt = dt;
     acc = Math.min(acc + dt, FIXED_STEP * MAX_STEPS);

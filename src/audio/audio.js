@@ -150,6 +150,10 @@ export const audioSystem = {
     on('player:broom', ({ on: active }) => this.play(active ? 'broom_boost' : 'broom_turn'));
     on('player:dodge', () => this.play('broom_turn', { volume: 0.6 }));
     on('player:attack', () => this.play('broom_turn', { volume: 0.4 }));
+    on('season:changed', () => this.play('chime', { volume: 0.45 }));
+    on('weather:changed', ({ weather }) => {
+      if (weather === 'storm' || weather === 'blizzard') this.play('broom_tailwind', { volume: 0.16, pitch: -0.35 });
+    });
   },
 
   unlock() {

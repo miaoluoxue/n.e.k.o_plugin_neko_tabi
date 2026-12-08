@@ -76,7 +76,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
     camera,
     renderer,
 
-    update(dt, { focus: at, secondsOfDay, weather: kind, hidden }) {
+    update(dt, { focus: at, secondsOfDay, weather: kind, weatherAmount = null, season, hidden }) {
       const f = at || camera.position;
       R.player.hidden = !!hidden;
       R.player.pos.copy(f);
@@ -87,9 +87,22 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
       refWorld.moonDirAt(f.x, f.z, R.env.moonDir);
       R.state.playTime = ((secondsOfDay || 0) / 60 + 885) % 1440;
 
-      weather.rain = kind === 'rain' ? 1 : kind === 'snow' ? 0.2 : 0;
-      weather.cover = kind === 'rain' ? 0.92 : kind === 'snow' ? 0.9 : kind === 'fog' ? 0.85
-        : kind === 'cloudy' ? 0.6 : kind === 'wind' ? 0.3 : 0.12;
+      const fallback = kind === 'rain' ? { cloud: 0.86, rain: 0.75 }
+        : kind === 'storm' ? { cloud: 0.98, rain: 1 }
+          : kind === 'drizzle' ? { cloud: 0.7, rain: 0.35 }
+            : kind === 'snow' || kind === 'blizzard' ? { cloud: 0.9, rain: 0 }
+              : kind === 'fog' ? { cloud: 0.55, rain: 0 }
+                : kind === 'overcast' ? { cloud: 0.78, rain: 0 }
+                  : kind === 'cloudy' ? { cloud: 0.42, rain: 0 }
+                    : { cloud: 0.12, rain: 0 };
+      const amount = weatherAmount || fallback;
+      weather.rain = amount.rain ?? fallback.rain;
+      weather.cover = amount.cloud ?? fallback.cloud;
+      weather.snow = amount.snow ?? 0;
+      weather.wind = amount.wind ?? 0;
+      weather.fog = amount.fog ?? 0;
+      weather.kind = kind;
+      weather.season = season || 'spring';
 
       R.time.rdt = dt;
       R.time.dt = dt;

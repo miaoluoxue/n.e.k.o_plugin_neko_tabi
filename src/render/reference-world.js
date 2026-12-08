@@ -113,7 +113,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
   await structuresSystem.init(R);
   for (const system of [skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem]) system.start?.();
 
-  const weather = { rain: 0, cover: 0.2 };
+  const weather = { rain: 0, cover: 0.2, warmth: 0.2 };
   const journey = R.journeyWeather;
   const journeyUpdate = journey.update.bind(journey);
   journey.update = (dt) => {
@@ -121,6 +121,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
     if (journey.state) {
       journey.state.rain = weather.rain;
       journey.state.cover = weather.cover;
+      journey.state.warmth = weather.warmth;
     }
   };
 
@@ -131,7 +132,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
     renderer,
     elements,
 
-    update(dt, { focus: at, secondsOfDay, weather: kind, weatherAmount = null, season, hidden }) {
+    update(dt, { focus: at, secondsOfDay, weather: kind, weatherAmount = null, season, daylight = null, hidden }) {
       const f = at || camera.position;
       R.player.hidden = !!hidden;
       R.player.pos.copy(f);
@@ -158,6 +159,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
       weather.fog = amount.fog ?? 0;
       weather.kind = kind;
       weather.season = season || 'spring';
+      weather.warmth = daylight?.referenceWarmth ?? weather.warmth ?? 0.2;
 
       R.time.rdt = dt;
       R.time.dt = dt;

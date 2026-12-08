@@ -13,6 +13,7 @@ import { locationOf } from '../src/world/locations.js';
 import { citySystem as city } from '../src/city/city.js';
 import { citySystem as shop } from '../src/city/city.js';
 import { bagRows } from '../src/ui/ui.js';
+import { daylightMood, sunTimes, sunAltitudeAt } from '../src/world/daylight.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState, registerSaveProvider, resetSaveProviders } from '../src/core/save.js';
 import { createCommands } from '../src/core/commands.js';
@@ -73,6 +74,74 @@ test('seasons rotate by seasonDays and wrap to spring', () => {
     assert.equal(time.season, season);
     assert.equal(time.seasonDay, 1);
   }
+});
+
+test('sun times shift by season and altitude peaks at noon', () => {
+  assert.ok(sunTimes('summer').rise < sunTimes('spring').rise);
+  assert.ok(sunTimes('summer').set > sunTimes('spring').set);
+  assert.ok(sunTimes('winter').rise > sunTimes('autumn').rise);
+  assert.ok(sunAltitudeAt(12, 'spring') > 0.95);
+  assert.ok(sunAltitudeAt(0, 'spring') < -0.5);
+  assert.ok(Math.abs(sunAltitudeAt(sunTimes('winter').rise, 'winter')) < 0.02);
+});
+
+test('daylight mood is bright at noon and starry at midnight', () => {
+  const noon = daylightMood({ secondsOfDay: 12 * 3600, weather: 'sunny' });
+  assert.ok(noon.day > 0.95);
+  assert.ok(noon.night < 0.02);
+  assert.ok(noon.glow.opacity < 0.02);
+  assert.equal(noon.phase, 'day');
+  assert.equal(noon.shade.opacity, 0);
+
+  const midnight = daylightMood({ secondsOfDay: 23 * 3600, weather: 'sunny' });
+  assert.ok(midnight.night > 0.95);
+  assert.ok(midnight.starOpacity > 0.9);
+  assert.equal(midnight.phase, 'night');
+  assert.ok(midnight.flat.top[0] < noon.flat.top[0]);
+});
+
+test('golden hour warms dawn and dusk, and weather cools them down', () => {
+  const dawn = daylightMood({ secondsOfDay: 5.8 * 3600, weather: 'sunny' });
+  const dusk = daylightMood({ secondsOfDay: 18.2 * 3600, weather: 'sunny' });
+  assert.ok(dawn.golden > 0.3 && dusk.golden > 0.3);
+  assert.ok(dawn.phase === 'dawn' || dawn.phase === 'twilight');
+  assert.ok(dusk.phase === 'dusk' || dusk.phase === 'twilight');
+  assert.ok(dawn.glow.opacity > 0.1);
+  assert.ok(dawn.referenceWarmth > 0.5 && dusk.referenceWarmth > 0.5);
+  assert.notDeepEqual(dawn.glow.rgb, dusk.glow.rgb);
+
+  const storm = daylightMood({ secondsOfDay: 18.2 * 3600, weather: 'storm' });
+  assert.equal(storm.glow.opacity, 0);
+  assert.ok(storm.referenceWarmth < dusk.referenceWarmth - 0.2);
+  assert.ok(storm.shade.opacity > dusk.shade.opacity);
+  assert.equal(storm.starOpacity, 0);
+});
+
+test('weather shade keeps night dark and snow pale', () => {
+  const nightRain = daylightMood({ secondsOfDay: 1 * 3600, weather: 'rain' });
+  const nightClear = daylightMood({ secondsOfDay: 1 * 3600, weather: 'sunny' });
+  assert.ok(nightRain.shade.opacity > nightClear.shade.opacity);
+  assert.equal(nightRain.shade.blend, 'multiply');
+
+  const noonSnow = daylightMood({ secondsOfDay: 12 * 3600, weather: 'snow' });
+  assert.equal(noonSnow.shade.blend, 'screen');
+  assert.ok(noonSnow.shade.opacity > 0.05);
+  assert.ok(noonSnow.gray > 0);
+});
+
+test('sunset glow ramps smoothly into night', () => {
+  const { set } = sunTimes('spring');
+  let prev = daylightMood({ secondsOfDay: 15 * 3600, weather: 'sunny' });
+  let peak = { at: 0, glow: -1 };
+  for (let s = 15 * 3600 + 300; s <= 21 * 3600; s += 300) {
+    const m = daylightMood({ secondsOfDay: s, weather: 'sunny' });
+    assert.ok(Math.abs(m.glow.opacity - prev.glow.opacity) < 0.12, `glow jump at ${m.hour}`);
+    assert.ok(Math.abs(m.night - prev.night) < 0.3, `night jump at ${m.hour}`);
+    if (m.glow.opacity > peak.glow) peak = { at: m.hour, glow: m.glow.opacity };
+    prev = m;
+  }
+  assert.equal(prev.phase, 'night');
+  assert.ok(Math.abs(peak.at - set) < 0.9, `glow peak ${peak.at} vs sunset ${set}`);
 });
 
 test('weather pools follow seasons instead of a fixed chain', () => {

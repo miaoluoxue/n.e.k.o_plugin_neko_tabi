@@ -5,6 +5,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { BroomFX } from './broom-fx.js';
 import { BroomAirTrail } from './broom-air-trail.js';
 import { prepareCabinShell } from './cabin-shell.js';
+import { daylightMood } from '../world/daylight.js';
 
 const MODEL_IDS = {
   house: 'bld_house_fantasy',
@@ -70,15 +71,6 @@ const MODELS = {
   grass: 'assets/models/nature/plants/plant_grass_1.glb',
 };
 
-const SKY = {
-  night: { top: 0x111a33, bottom: 0x2b3b5b, fog: 0x1b2740, sun: 0x8ba2d6, hemi: 0.22 },
-  evening: { top: 0x7c8fbd, bottom: 0xf0b58f, fog: 0xd8a88c, sun: 0xffc58a, hemi: 0.75 },
-  morning: { top: 0xa9d6ee, bottom: 0xf4e8cf, fog: 0xcfe2e8, sun: 0xfff1cf, hemi: 1.15 },
-  forenoon: { top: 0x9fd0ec, bottom: 0xe8f2f4, fog: 0xcfe2e8, sun: 0xfff7df, hemi: 1.25 },
-  noon: { top: 0x9fd0ec, bottom: 0xe8f2f4, fog: 0xcfe2e8, sun: 0xffffff, hemi: 1.3 },
-  afternoon: { top: 0xa9d6ee, bottom: 0xe8f2f4, fog: 0xcfe2e8, sun: 0xfff0ce, hemi: 1.2 },
-};
-
 const SEASONS = {
   spring: { tint: 0xffffff, hemiSky: 0xcfe4ff, hemiGround: 0x516443 },
   summer: { tint: 0xfffaf0, hemiSky: 0xd8f0ff, hemiGround: 0x587a46 },
@@ -97,19 +89,6 @@ const WEATHERS = {
   fog: { fogNear: 24, fogFar: 280, sun: 0.5, hemi: 1.15, exposure: 0.85, stars: 0 },
   snow: { fogNear: 50, fogFar: 800, sun: 0.55, hemi: 1, exposure: 0.9, stars: 0 },
   blizzard: { fogNear: 22, fogFar: 260, sun: 0.35, hemi: 0.8, exposure: 0.78, stars: 0 },
-};
-
-const WEATHER_TINT = {
-  sunny: [0, 0, 0, 'multiply', 0],
-  cloudy: [96, 110, 124, 'multiply', 0.05],
-  overcast: [72, 84, 98, 'multiply', 0.12],
-  drizzle: [58, 80, 104, 'multiply', 0.11],
-  rain: [46, 66, 90, 'multiply', 0.17],
-  storm: [18, 26, 40, 'multiply', 0.32],
-  fog: [198, 206, 214, 'screen', 0.2],
-  wind: [120, 130, 120, 'multiply', 0.02],
-  snow: [210, 224, 240, 'screen', 0.1],
-  blizzard: [214, 226, 240, 'screen', 0.42],
 };
 
 let _rainTex = null;
@@ -280,6 +259,7 @@ export const world3dSystem = {
       this.buildTerrain(G);
       this.buildWater(G);
       this.buildStars();
+      this.buildSkyDome();
     }
     this.buildAvatars();
     this.broomFx = new BroomFX(this.scene);
@@ -335,6 +315,7 @@ export const world3dSystem = {
         this.buildTerrain(G);
         this.buildWater(G);
         this.buildStars();
+        this.buildSkyDome();
         this.placeVegetation(G);
         this.placeLandmarks(G);
         this.updateSky(G);
@@ -543,6 +524,35 @@ export const world3dSystem = {
     this.stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
     this.stars.visible = false;
     this.scene.add(this.stars);
+  },
+
+  buildSkyDome() {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        top: { value: new THREE.Color(0x9fd0ec) },
+        bottom: { value: new THREE.Color(0xe8f2f4) },
+      },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 top;
+        uniform vec3 bottom;
+        varying vec3 vDir;
+        void main() {
+          float k = pow(clamp(vDir.y + 0.08, 0.0, 1.0), 0.55);
+          gl_FragColor = vec4(mix(bottom, top, k), 1.0);
+          #include <colorspace_fragment>
+        }`,
+      side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+    });
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(2600, 32, 18), mat);
+    this.skyDome.frustumCulled = false;
+    this.skyDome.renderOrder = -20;
+    this.scene.add(this.skyDome);
   },
 
   buildAvatars() {
@@ -1081,6 +1091,7 @@ export const world3dSystem = {
         weather: G.time?.weather,
         weatherAmount: G.time?.weatherAmount?.(),
         season: G.time?.season,
+        daylight: this.daylightMood,
         hidden: G.mode === 'avatar' && !!G.player?.flying,
       });
     } else {
@@ -1273,8 +1284,11 @@ export const world3dSystem = {
 
   updateSky(G) {
     if (this.refMode) return;
-    const band = G.time?.band || 'afternoon';
-    const s = SKY[band] || SKY.afternoon;
+    const mood = this.daylightMood || daylightMood({
+      secondsOfDay: G.time?.secondsOfDay,
+      season: G.time?.season,
+      weather: G.time?.weather,
+    });
     const season = SEASONS[G.time?.season] || SEASONS.spring;
     const target = WEATHERS[G.time?.weather] || WEATHERS.sunny;
     const from = WEATHERS[this.weatherPrev] || target;
@@ -1287,25 +1301,36 @@ export const world3dSystem = {
       exposure: mix(from.exposure, target.exposure, k),
       stars: mix(from.stars, target.stars, k),
     };
-    this.scene.background.setHex(s.top);
-    this.scene.fog.color.setHex(s.fog);
+    const gray = (rgb, amount) => rgb.map((value) => mix(value, 112, amount));
+    const top = gray(mood.flat.top, mood.gray * 0.5);
+    const bottom = gray(mood.flat.bottom, mood.gray * 0.45);
+    const fog = gray(mood.flat.fog, mood.gray * 0.45);
+    const sun = gray(mood.flat.sun, mood.gray * 0.3);
+    this.scene.background.setRGB(top[0] / 255, top[1] / 255, top[2] / 255);
+    if (this.skyDome) {
+      this.skyDome.position.copy(this.camera.position);
+      const uniforms = this.skyDome.material.uniforms;
+      uniforms.top.value.setRGB(top[0] / 255, top[1] / 255, top[2] / 255);
+      uniforms.bottom.value.setRGB(bottom[0] / 255, bottom[1] / 255, bottom[2] / 255);
+    }
+    this.scene.fog.color.setRGB(fog[0] / 255, fog[1] / 255, fog[2] / 255);
     this.scene.fog.near = weather.fogNear;
     this.scene.fog.far = weather.fogFar;
     this.hemi.color.setHex(season.hemiSky);
     this.hemi.groundColor.setHex(season.hemiGround);
-    this.hemi.intensity = s.hemi * weather.hemi;
-    this.sun.color.setHex(s.sun);
-    this.sun.intensity = (band === 'night' ? 0.35 : 2.1) * weather.sun;
-    this.renderer.toneMappingExposure = weather.exposure;
+    this.hemi.intensity = mood.flat.hemi * weather.hemi;
+    this.sun.color.setRGB(sun[0] / 255, sun[1] / 255, sun[2] / 255);
+    this.sun.intensity = mix(0.3, 2.1, mood.day) * weather.sun;
+    this.renderer.toneMappingExposure = weather.exposure * (0.92 + 0.08 * mood.day);
     if (this.terrain?.material) this.terrain.material.color.setHex(season.tint);
-    this.stars.visible = band === 'night' && weather.stars > 0.02;
+    this.stars.visible = mood.night > 0.18 && weather.stars > 0.02;
     if (this.stars.visible) {
-      this.stars.material.opacity = weather.stars;
+      this.stars.material.opacity = Math.min(weather.stars, mood.starOpacity);
       this.stars.rotation.y += 0.0002;
     }
     const hour = (G.time?.secondsOfDay ?? 0) / 3600;
-    const dayT = Math.max(0, Math.min(1, (hour - 6) / 12));
-    const elevation = Math.sin(Math.PI * dayT);
+    const dayT = Math.max(0, Math.min(1, (hour - mood.rise) / Math.max(0.1, mood.set - mood.rise)));
+    const elevation = Math.max(0, Math.sin(Math.PI * dayT));
     this.sun.position.set(
       this.camTarget.x + Math.cos(Math.PI * dayT) * 220,
       this.camTarget.y + 20 + elevation * 340,
@@ -1406,12 +1431,23 @@ export const world3dSystem = {
       G.audio?.play?.('broom_tailwind', { volume: 0.18, pitch: -0.35 });
     }
     this.flashT = Math.max(0, (this.flashT || 0) - dt);
+    const mood = daylightMood({
+      secondsOfDay: G.time?.secondsOfDay,
+      season: G.time?.season,
+      weather,
+    });
+    this.daylightMood = mood;
     const tintEl = document.getElementById('weather-tint');
     if (tintEl) {
-      const tint = WEATHER_TINT[weather] || WEATHER_TINT.sunny;
-      tintEl.style.backgroundColor = `rgb(${tint[0]}, ${tint[1]}, ${tint[2]})`;
-      tintEl.style.mixBlendMode = tint[3];
-      tintEl.style.opacity = String(tint[4]);
+      tintEl.style.backgroundColor = `rgb(${mood.shade.rgb[0]}, ${mood.shade.rgb[1]}, ${mood.shade.rgb[2]})`;
+      tintEl.style.mixBlendMode = mood.shade.blend;
+      tintEl.style.opacity = String(mood.shade.opacity);
+    }
+    const glowEl = document.getElementById('sky-glow');
+    if (glowEl) {
+      const glow = mood.glow.rgb;
+      glowEl.style.background = `radial-gradient(ellipse at 50% 60%, rgba(${glow[0]}, ${glow[1]}, ${glow[2]}, 0.95), rgba(${glow[0]}, ${glow[1]}, ${glow[2]}, 0.42) 42%, rgba(${glow[0]}, ${glow[1]}, ${glow[2]}, 0) 68%)`;
+      glowEl.style.opacity = String(mood.glow.opacity);
     }
     const flash = document.getElementById('weather-flash');
     if (flash) flash.style.opacity = String(this.flashT > 0 ? 0.42 * (this.flashT / 0.18) : 0);

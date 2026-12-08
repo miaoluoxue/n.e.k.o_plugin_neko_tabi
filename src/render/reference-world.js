@@ -162,7 +162,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
     renderer,
     elements,
 
-    update(dt, { focus: at, secondsOfDay, weather: kind, weatherAmount = null, season, daylight = null, hidden }) {
+    update(dt, { focus: at, secondsOfDay, weather: kind, weatherAmount = null, season, daylight = null, exposure = 1, hidden }) {
       const f = at || camera.position;
       R.player.hidden = !!hidden;
       R.player.pos.copy(f);
@@ -192,7 +192,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
       weather.season = season || 'spring';
       weather.warmth = daylight?.referenceWarmth ?? weather.warmth ?? 0.2;
       weather.fogMul = 1 + weather.fog * 14 + weather.snow * 4;
-      if (R.sky) R.sky.exposure = 1 - weather.fog * 0.2 - weather.snow * 0.1 - weather.wind * 0.02;
+      if (R.sky) R.sky.exposure = (1 - weather.fog * 0.2 - weather.snow * 0.1 - weather.wind * 0.02) * exposure;
 
       R.time.rdt = dt;
       R.time.dt = dt;

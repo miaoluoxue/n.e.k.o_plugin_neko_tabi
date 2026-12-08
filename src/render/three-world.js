@@ -271,6 +271,16 @@ export const world3dSystem = {
     this.broomHolder.visible = false;
     this.scene.add(this.broomHolder);
     this.bursts = [];
+    this.homeLamps = [];
+    this.homeGlows = [];
+    this.fireflies = null;
+    this.fireflySeeds = null;
+    this.lakeLamp = null;
+    this.lakeGlow = null;
+    this.lakeDetail = null;
+    this.scenicDetail = null;
+    this.scenicLamps = [];
+    this.scenicGlows = [];
     this.shakeT = 0;
     this.shakeAmp = 0;
     this.shakeDur = 0.3;
@@ -305,6 +315,7 @@ export const world3dSystem = {
     }
     if (!this.refMode) this.placeVegetation(G);
     this.placeNodes(G);
+    this.buildScenicDetails(G);
     if (this.refMode) {
       try {
         await this.setupReferenceWorld(G);
@@ -356,6 +367,7 @@ export const world3dSystem = {
         ? { pixelRatio: 1.25, shadowSize: 2048, bloom: true, viewDist: 1600 }
         : { pixelRatio: 1.5, shadowSize: 2048, bloom: true, viewDist: 2400 };
     this.broomFx?.setQuality(quality);
+    this.userExposure = Math.min(1.2, Math.max(0.8, Number(s.exposure) || 1));
     const explicit = s.pixelRatio && s.pixelRatio !== 'auto' ? Number(s.pixelRatio) : 0;
     const ratio = explicit > 0
       ? Math.min(2, Math.max(0.5, explicit))
@@ -382,6 +394,16 @@ export const world3dSystem = {
         bloom: s.bloom !== false && preset.bloom,
         viewDist: preset.viewDist,
       });
+    }
+    if (this.ref?.G?.settings) {
+      const ref = this.ref.G;
+      const post = {
+        postAO: s.postAO !== false,
+        postShafts: s.postShafts !== false,
+        postBloom: s.bloom !== false && preset.bloom,
+      };
+      Object.assign(ref.settings, { look: s.look === 'vivid' ? 'vivid' : 'soft', ...post });
+      ref.events?.emit?.('settings:changed', post);
     }
     if (this.ref) {
       this.ref.G?.post?.set?.('bloom', s.bloom !== false && preset.bloom);
@@ -833,8 +855,180 @@ export const world3dSystem = {
     this.homeProp('barrel', hw + 1.8, G.world.heightAt(site.x + hw + 1.8, site.z - 2) - ground.hi, -2, 0.7, 0.3);
     this.homeProp('crate', hw + 1.2, G.world.heightAt(site.x + hw + 1.2, site.z - 4) - ground.hi, -4, 1, 0.8);
     this.homeProp('barrel', hw + 2.3, G.world.heightAt(site.x + hw + 2.3, site.z - 4) - ground.hi, -4, 0.6, 1.2);
+    this.buildHomeDetail(G, site, ground, hw, hd, front);
     this.syncHomeColliders(G, site, ground.hi);
     this.homeGroup.visible = !G.homestead?.packed;
+  },
+
+  addWarmLamp(parent, x, y, z, lamps, glows) {
+    const light = new THREE.PointLight(0xffc98a, 0, 13, 2);
+    light.position.set(x, y, z);
+    light.castShadow = false;
+    parent.add(light);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDotTexture(), color: 0xffd59a, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    glow.position.copy(light.position);
+    glow.scale.set(2.1, 2.1, 1);
+    parent.add(glow);
+    lamps.push(light);
+    glows.push(glow);
+    return light;
+  },
+
+  buildHomeDetail(G, site, ground, hw, hd, front) {
+    this.homeLamps = [];
+    this.homeGlows = [];
+    const stones = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.34, 0.4, 0.07, 7),
+      new THREE.MeshLambertMaterial({ color: 0x9d978a }),
+      9,
+    );
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8;
+      const z = front + 4.2 - (front + 2.6) * t;
+      const x = Math.sin(t * Math.PI * 1.4) * 0.7;
+      const y = G.world.heightAt(site.x + x, site.z + z) - ground.hi + 0.04;
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, i * 0.7, 0);
+      dummy.scale.set(1, 1, 0.9);
+      dummy.updateMatrix();
+      stones.setMatrixAt(i, dummy.matrix);
+    }
+    stones.instanceMatrix.needsUpdate = true;
+    stones.receiveShadow = true;
+    this.homeGroup.add(stones);
+
+    const flowerScale = (this.models.flower?.scale || 1) * 0.9;
+    const bushScale = (this.models.bush?.scale || 1) * 0.65;
+    const flowers = [
+      [-hw + 2.2, front - 1.1], [-hw + 3.0, front - 0.4], [hw - 2.4, front - 0.8],
+      [hw - 1.6, front - 0.2], [-hw + 1.4, -1.8], [hw - 1.5, -2.6], [0.8, hd - 0.6],
+    ];
+    for (let i = 0; i < flowers.length; i++) {
+      const [x, z] = flowers[i];
+      const y = G.world.heightAt(site.x + x, site.z + z) - ground.hi;
+      this.addClone(this.homeGroup, 'flower', x, y, z, flowerScale * (0.85 + (i % 3) * 0.12), i * 1.3, { collide: false });
+    }
+    for (const [x, z] of [[-hw + 0.9, front - 2.0], [hw - 0.8, -3.6], [-hw + 1.2, -4.2], [hw - 2.8, front - 2.6]]) {
+      const y = G.world.heightAt(site.x + x, site.z + z) - ground.hi;
+      this.addClone(this.homeGroup, 'bush', x, y, z, bushScale, x * 0.4, { collide: false });
+    }
+
+    const lanternY = G.world.heightAt(site.x - hw + 1.2, site.z + front) - ground.hi;
+    this.addWarmLamp(this.homeGroup, -(hw - 1.2), lanternY + 1.55, front, this.homeLamps, this.homeGlows);
+    this.addWarmLamp(this.homeGroup, 0, 2.5, front - 1.2, this.homeLamps, this.homeGlows);
+
+    const count = 56;
+    const pos = new Float32Array(count * 3);
+    this.fireflySeeds = [];
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 3 + Math.random() * 13;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const y = G.world.heightAt(site.x + x, site.z + z) - ground.hi + 0.6 + Math.random() * 2.4;
+      pos[i * 3] = x;
+      pos[i * 3 + 1] = y;
+      pos[i * 3 + 2] = z;
+      this.fireflySeeds.push({ x, y, z, a: Math.random() * Math.PI * 2, speed: 0.2 + Math.random() * 0.5 });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.fireflies = new THREE.Points(geo, new THREE.PointsMaterial({
+      map: softDotTexture(), color: 0xffe3a0, size: 0.18, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    this.fireflies.frustumCulled = false;
+    this.homeGroup.add(this.fireflies);
+  },
+
+  buildScenicDetails(G) {
+    const node = (G.teleport?.nodes || []).find((n) => n.id === 'lake_dock') || { x: 290, z: 405 };
+    const group = new THREE.Group();
+    this.scene.add(group);
+    this.lakeDetail = group;
+
+    const reeds = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.026, 0.045, 1.7, 4),
+      new THREE.MeshLambertMaterial({ color: 0x7f9452 }),
+      34,
+    );
+    const dummy = new THREE.Object3D();
+    let placed = 0;
+    for (let i = 0; i < 70 && placed < 34; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 7 + Math.random() * 9;
+      const x = node.x + Math.cos(a) * r;
+      const z = node.z + Math.sin(a) * r;
+      if (G.world.isWater?.(x, z)) continue;
+      const h = G.world.heightAt(x, z);
+      if (!Number.isFinite(h) || h < 0.15) continue;
+      const s = 0.75 + Math.random() * 0.6;
+      dummy.position.set(x, h + 0.85 * s, z);
+      dummy.rotation.set((Math.random() - 0.5) * 0.16, Math.random() * Math.PI, (Math.random() - 0.5) * 0.16);
+      dummy.scale.set(1, s, 1);
+      dummy.updateMatrix();
+      reeds.setMatrixAt(placed++, dummy.matrix);
+    }
+    reeds.count = placed;
+    reeds.instanceMatrix.needsUpdate = true;
+    reeds.castShadow = false;
+    group.add(reeds);
+
+    this.lakeLamps = [];
+    this.lakeGlows = [];
+    const lampY = G.world.heightAt(node.x, node.z) + 3.1;
+    this.addWarmLamp(group, node.x, lampY, node.z, this.lakeLamps, this.lakeGlows);
+
+    this.scenicDetail = new THREE.Group();
+    this.scene.add(this.scenicDetail);
+    const meadow = { x: 170, z: 285 };
+    const benchY = G.world.heightAt(meadow.x, meadow.z);
+    this.addClone(this.scenicDetail, 'bench', meadow.x, benchY, meadow.z, 0.7, -0.7);
+    this.addClone(this.scenicDetail, 'bench', meadow.x - 3.2, G.world.heightAt(meadow.x - 3.2, meadow.z + 1.4), meadow.z + 1.4, 0.7, -0.5);
+    const mFlower = (this.models.flower?.scale || 1) * 0.9;
+    for (let i = 0; i < 7; i++) {
+      const x = meadow.x - 5 + (i % 4) * 2.6 + (i > 3 ? 1.1 : 0);
+      const z = meadow.z + 2.2 + Math.floor(i / 4) * 1.4;
+      this.addClone(this.scenicDetail, 'flower', x, G.world.heightAt(x, z), z, mFlower, i * 0.9, { collide: false });
+    }
+    this.addClone(this.scenicDetail, 'lantern', meadow.x + 3.6, G.world.heightAt(meadow.x + 3.6, meadow.z - 0.8), meadow.z - 0.8, 0.7, 0);
+    this.scenicLamps = [];
+    this.scenicGlows = [];
+    this.addWarmLamp(this.scenicDetail, meadow.x + 3.6, G.world.heightAt(meadow.x + 3.6, meadow.z - 0.8) + 1.5, meadow.z - 0.8, this.scenicLamps, this.scenicGlows);
+  },
+
+  updateAmbientDetails(G) {
+    const mood = this.daylightMood;
+    if (!mood) return;
+    const level = Math.min(1, Math.max(mood.night, mood.dusk * 0.55));
+    const amount = G.time?.weatherAmount?.() || {};
+    const wet = 1 - (Number(amount.rain) || 0) * 0.75;
+    for (const lamp of this.homeLamps || []) lamp.intensity = 32 * level;
+    for (const glow of this.homeGlows || []) glow.material.opacity = 0.78 * level;
+    for (const lamp of this.lakeLamps || []) lamp.intensity = 24 * level;
+    for (const glow of this.lakeGlows || []) glow.material.opacity = 0.7 * level;
+    for (const lamp of this.scenicLamps || []) lamp.intensity = 26 * level;
+    for (const glow of this.scenicGlows || []) glow.material.opacity = 0.72 * level;
+    if (this.fireflies) {
+      const live = level * wet;
+      this.fireflies.visible = live > 0.06;
+      this.fireflies.material.opacity = 0.95 * live;
+      if (this.fireflies.visible) {
+        const pos = this.fireflies.geometry.attributes.position.array;
+        for (let i = 0; i < this.fireflySeeds.length; i++) {
+          const s = this.fireflySeeds[i];
+          const t = this.elapsed * s.speed + s.a;
+          pos[i * 3] = s.x + Math.sin(t) * 0.8;
+          pos[i * 3 + 1] = s.y + Math.sin(t * 1.7) * 0.35;
+          pos[i * 3 + 2] = s.z + Math.cos(t * 0.8) * 0.7;
+        }
+        this.fireflies.geometry.attributes.position.needsUpdate = true;
+      }
+    }
   },
 
   placeMarket(G) {
@@ -1085,6 +1279,7 @@ export const world3dSystem = {
     this.updateWake(G, dt);
     this.broomFx?.update(dt, G);
     this.updateWeather(G, dt);
+    this.updateAmbientDetails(G);
     if (this.ref) {
       const focus = G.mode === 'avatar' ? G.player?.pos : G.companion?.pos;
       this.ref.update(dt, {
@@ -1094,6 +1289,7 @@ export const world3dSystem = {
         weatherAmount: G.time?.weatherAmount?.(),
         season: G.time?.season,
         daylight: this.daylightMood,
+        exposure: this.userExposure ?? 1,
         hidden: G.mode === 'avatar' && !!G.player?.flying,
       });
     } else {
@@ -1322,7 +1518,7 @@ export const world3dSystem = {
     this.hemi.intensity = mood.flat.hemi * weather.hemi;
     this.sun.color.setRGB(sun[0] / 255, sun[1] / 255, sun[2] / 255);
     this.sun.intensity = mix(0.3, 2.1, mood.day) * weather.sun;
-    this.renderer.toneMappingExposure = weather.exposure * (0.92 + 0.08 * mood.day);
+    this.renderer.toneMappingExposure = weather.exposure * (0.92 + 0.08 * mood.day) * (this.userExposure ?? 1);
     if (this.terrain?.material) this.terrain.material.color.setHex(season.tint);
     this.stars.visible = mood.night > 0.18 && weather.stars > 0.02;
     if (this.stars.visible) {

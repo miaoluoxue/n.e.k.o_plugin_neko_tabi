@@ -128,6 +128,13 @@ export function renderSettings(G, root, onChange) {
     { value: 'high', label: 'settings.quality.high' },
   ]));
   row(picture, 'settings.shadows', checkbox('shadows'));
+  row(picture, 'settings.look', select('look', [
+    { value: 'soft', label: 'settings.look.soft' },
+    { value: 'vivid', label: 'settings.look.vivid' },
+  ]));
+  row(picture, 'settings.exposure', range('exposure', 0.8, 1.2, 0.05, (v) => `${Math.round(v * 100)}%`));
+  row(picture, 'settings.ao', checkbox('postAO'));
+  row(picture, 'settings.shafts', checkbox('postShafts'));
   row(picture, 'settings.pixelRatio', select('pixelRatio', [
     { value: 'auto', label: 'settings.pixelRatio.auto' },
     { value: '1', label: 'settings.pixelRatio.1' },

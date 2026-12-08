@@ -1101,10 +1101,16 @@ test('audio settings default to audible levels and can be muted', () => {
   assert.ok(SETTINGS_DEFAULTS.sfx > 0);
   assert.ok(SETTINGS_DEFAULTS.ambience > 0);
   assert.equal(SETTINGS_DEFAULTS.mute, false);
-  const G = { state: { settings: { master: 0.3, mute: true } } };
+  assert.equal(SETTINGS_DEFAULTS.look, 'soft');
+  assert.equal(SETTINGS_DEFAULTS.exposure, 1);
+  assert.equal(SETTINGS_DEFAULTS.postAO, true);
+  assert.equal(SETTINGS_DEFAULTS.postShafts, true);
+  const G = { state: { settings: { master: 0.3, mute: true, look: 'vivid', exposure: 1.15 } } };
   const s = settingsOf(G);
   assert.equal(s.master, 0.3);
   assert.equal(s.mute, true);
+  assert.equal(s.look, 'vivid');
+  assert.equal(s.exposure, 1.15);
   assert.equal(s.sfx, SETTINGS_DEFAULTS.sfx);
 });
 

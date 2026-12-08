@@ -1,4 +1,6 @@
 // Unified interactable registry, spatial query, prompt and E-key dispatch.
+import { getActor } from '../core/actors.js';
+
 export const interactSystem = {
   name: 'interact',
   items: [],
@@ -12,7 +14,7 @@ export const interactSystem = {
   _collectedG: null,
   _boundEvents: null,
   _offRefresh: null,
-  _actor: { id: 'owner', space: 'world', floor: null, x: 0, z: 0 },
+  _actor: null,
 
   init(G) {
     G.interact = this;
@@ -135,8 +137,7 @@ export const interactSystem = {
       this._promptKey = null;
       return;
     }
-    this._actor.x = G.player.pos.x;
-    this._actor.z = G.player.pos.z;
+    this._actor = getActor(G, 'owner');
     const hit = this.query(G, this._actor);
     this.target = hit;
     if (hit) {
@@ -157,7 +158,7 @@ export const interactSystem = {
           const res = typeof hit.use === 'function' ? hit.use(G, this._actor) : undefined;
           if (res !== false) G.events?.emit?.('interact:used', { id: hit.id, kind: hit.kind });
         } else if (check.reasonKey) {
-          const now = Number.isFinite(G.time?.now) ? G.time.now : performance.now() / 1000;
+          const now = typeof G.realNow === 'function' ? G.realNow() : performance.now() / 1000;
           const denyKey = `${hit.id}:${check.reasonKey}`;
           if (!(this._denyKey === denyKey && now >= this._denyAt && now - this._denyAt < 1)) {
             this._denyKey = denyKey;
@@ -172,7 +173,7 @@ export const interactSystem = {
     this.prompt = null;
     if (G.input?.pressed?.('interact')) {
       const home = G.world?.data?.home;
-      if (home && Math.hypot(G.player.pos.x - home.x, G.player.pos.z - home.z) < 18) {
+      if (home && Math.hypot(this._actor.x - home.x, this._actor.z - home.z) < 18) {
         G.log?.(G.t('log.homeNear'));
       }
     }

@@ -61,11 +61,7 @@ export const teleportSystem = {
       G.player.pos.y = G.world?.heightAt(n.x, n.z) ?? 0;
       G.player.flying = false;
     }
-    if (G.companion) {
-      G.companion.pos.x = n.x + 1;
-      G.companion.pos.z = n.z + 1;
-      G.companion.pos.y = G.world?.heightAt(n.x + 1, n.z + 1) ?? 0;
-    }
+    G.companion?.placeAt?.(G, n.x + 1, n.z + 1);
     G.log(G.t('log.teleport', { name: n.name }));
     G.events.emit('teleport:use', { id: n.id, name: n.name });
     return true;

@@ -30,6 +30,8 @@
     "teleport:unlock": "传送法阵点亮",
     "teleport:use": "使用传送法阵",
     "actor:moved": "角色跨空间或跨楼层移动",
+    "home:entered": "角色走进小屋（推算空间由 world 变 home）",
+    "home:exited": "角色走出小屋",
     "interact:used": "触发可交互物",
     "interact:refresh": "重收系统可交互物提供方",
     "shop:opened": "商店打开",

@@ -9,7 +9,7 @@ import { economySystem as economy } from '../src/economy/economy.js';
 import { combatSystem as combat, reactionOf } from '../src/combat/combat.js';
 import { homesteadSystem as homestead } from '../src/homestead/homestead.js';
 import { teleportSystem as teleport } from '../src/teleport/teleport.js';
-import { locationOf } from '../src/world/locations.js';
+import { locationOf, anchorOf, HOME_OFFSETS } from '../src/world/locations.js';
 import { citySystem as city } from '../src/city/city.js';
 import { citySystem as shop } from '../src/city/city.js';
 import { interactSystem as interact } from '../src/interact/interact.js';
@@ -25,6 +25,8 @@ import { SETTINGS_DEFAULTS, settingsOf } from '../src/core/settings.js';
 import { BroomAirTrail, wakeDrive } from '../src/render/broom-air-trail.js';
 import { SOUNDS, LOOPS, MUSIC, pickVariant, stepSoundFor, moodFor, ambienceTargets } from '../src/audio/sounds.js';
 import { collisionSystem as collision } from '../src/physics/collision.js';
+import { companionSystem as companion } from '../src/companion/companion.js';
+import { getActor, sameSpace, distance, trackActors, resetActorTracking } from '../src/core/actors.js';
 import { prepareCabinShell } from '../src/render/cabin-shell.js';
 import { MagicFX } from '../src/render/magic-fx.js';
 import * as THREE from 'three';
@@ -737,7 +739,7 @@ test('minimap centres on the player and keeps nearby marks in view', () => {
   assert.deepEqual(mapCenter(G), { x: 205, z: -125 });
   assert.deepEqual(nearbyRegions(G, { x: 205, z: -125 }).map((r) => r.id), ['town']);
   assert.deepEqual(nearbyMarks(G, { x: 205, z: -125 }).map((m) => m.kind), ['gate', 'shop']);
-  assert.deepEqual(mapCenter({ mode: 'observation', catgirl: { position: () => ({ x: 10, z: 20 }) } }), { x: 10, z: 20 });
+  assert.deepEqual(mapCenter({ mode: 'observation', companion: { pos: { x: 10, y: 0, z: 20 } } }), { x: 10, z: 20 });
 });
 
 test('the minimap arrow points where the player looks', () => {
@@ -1279,6 +1281,7 @@ function interactHarness(overrides = {}) {
       },
     },
     ui: { openShop: (id) => { openedShop = id; return true; } },
+    realNow() { return this.time.now; },
     t: (key, params = {}) => String(localeZh[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? `{${k}}`)),
     log: (text) => logs.push(text),
     ...overrides,
@@ -1540,4 +1543,183 @@ test('world map markers merge regions, gates, shops, home and landmarks', () => 
   assert.equal(byType.home.name, 'map.homeName');
   assert.equal(byType.landmark.name, 'bell');
   assert.equal(marks.filter((m) => m.type === 'home').length, 1);
+});
+
+
+// --- Actor contract (docs/17 C-ACTOR) ---
+
+function actorGame(extra = {}) {
+  const emitted = [];
+  const G = {
+    ...fakeGame(),
+    mode: 'observation',
+    events: { emit: (name, payload) => emitted.push({ name, payload }) },
+    world: { heightAt: () => 0, isHome: () => true },
+    player: { pos: { x: 1, y: 2, z: 3 }, yaw: 0.5, flying: false },
+    ...extra,
+  };
+  return { G, emitted };
+}
+
+function withCatgirl(fn) {
+  const saved = { location: catgirl.location, tripAt: catgirl.tripAt, homeSite: catgirl.homeSite };
+  const savedPos = { ...companion.pos };
+  const savedMode = companion.mode;
+  try { return fn(); } finally {
+    Object.assign(catgirl, saved);
+    Object.assign(companion.pos, savedPos);
+    companion.mode = savedMode;
+  }
+}
+
+test('getActor reads owner from player and catgirl from companion without allocating', () => {
+  withCatgirl(() => {
+    const { G } = actorGame();
+    G.companion = companion;
+    companion.pos.x = 10; companion.pos.y = 0; companion.pos.z = 20;
+    const o = getActor(G, 'owner');
+    assert.deepEqual([o.x, o.y, o.z, o.space, o.floor], [1, 2, 3, 'world', null]);
+    assert.strictEqual(getActor(G, 'owner'), o, 'same cached object each call');
+    const c = getActor(G, 'catgirl');
+    assert.deepEqual([c.x, c.z], [10, 20]);
+  });
+});
+
+test('sameSpace and distance treat other spaces and floors as unreachable', () => {
+  const a = { space: 'world', floor: null, x: 0, z: 0 };
+  const b = { space: 'world', floor: null, x: 3, z: 4 };
+  assert.equal(sameSpace(a, b), true);
+  assert.equal(distance(a, b), 5);
+  assert.equal(distance(a, { ...b, space: 'home', floor: '1F' }), Infinity);
+  assert.equal(distance({ ...a, space: 'home', floor: '1F' }, { ...b, space: 'home', floor: '2F' }), Infinity);
+});
+
+test('catgirl intent is a location normally and a trip point while guiding', () => {
+  withCatgirl(() => {
+    catgirl.tripAt = null;
+    catgirl.location = 'meadow';
+    assert.deepEqual({ ...catgirl.intent() }, { kind: 'location', location: 'meadow', x: catgirl.intent().x, z: catgirl.intent().z });
+    catgirl.tripAt = { x: 12, z: 34 };
+    const it = catgirl.intent();
+    assert.equal(it.kind, 'trip');
+    assert.deepEqual([it.x, it.z], [12, 34]);
+  });
+});
+
+test('anchorOf follows the cabin for home spots and the map for outdoor spots', () => {
+  const site = { x: 140, z: 300 };
+  for (const [id, off] of Object.entries(HOME_OFFSETS)) {
+    assert.deepEqual(anchorOf(id, site), { x: site.x + off.x, z: site.z + off.z });
+  }
+  assert.deepEqual(anchorOf('meadow', site), { ...locationOf('meadow') });
+  const out = { x: 0, z: 0 };
+  assert.strictEqual(anchorOf('lake', null, out), out, 'writes into the given object');
+});
+
+test('observation mode eases the catgirl toward her target and snaps only when far', () => {
+  withCatgirl(() => {
+    const { G } = actorGame();
+    G.catgirl = catgirl;
+    G.companion = companion;
+    companion.mode = 'observation';
+    catgirl.tripAt = null;
+    catgirl.location = 'meadow';
+    const t = locationOf('meadow');
+    companion.placeAt(G, t.x + 10, t.z);
+    companion.update(G, 0.1);
+    const d1 = Math.hypot(companion.pos.x - t.x, companion.pos.z - t.z);
+    assert.ok(d1 < 10 && d1 > 0.5, `eases, not jumps (d=${d1})`);
+    companion.placeAt(G, t.x + 200, t.z);
+    companion.update(G, 0.016);
+    assert.ok(Math.hypot(companion.pos.x - t.x, companion.pos.z - t.z) < 1e-6, 'snaps when farther than 80 m');
+  });
+});
+
+test('switching from avatar to observation does not teleport the catgirl', () => {
+  withCatgirl(() => {
+    const { G } = actorGame();
+    G.catgirl = catgirl;
+    G.companion = companion;
+    catgirl.tripAt = null;
+    catgirl.location = 'home_living';
+    catgirl.homeSite = { x: 300, z: 292 };
+    companion.mode = 'avatar';
+    G.player.pos = { x: 330, y: 0, z: 300 };
+    for (let i = 0; i < 60; i++) companion.update(G, 1 / 60);
+    const before = { x: companion.pos.x, z: companion.pos.z };
+    companion.setMode(G, 'observation');
+    companion.update(G, 1 / 60);
+    assert.ok(Math.hypot(companion.pos.x - before.x, companion.pos.z - before.z) < 1, 'first observation frame stays put');
+  });
+});
+
+test('teleport moves the catgirl through companion.placeAt', () => {
+  withCatgirl(() => {
+    const { G } = actorGame();
+    G.companion = companion;
+    const saved = teleport.nodes;
+    teleport.nodes = [{ id: 'n1', name: 'N', x: 50, z: 60, unlocked: true }];
+    try {
+      assert.equal(teleport.use(G, 'n1'), true);
+      assert.deepEqual([companion.pos.x, companion.pos.z], [51, 61]);
+    } finally { teleport.nodes = saved; }
+  });
+});
+
+test('trackActors emits actor:moved and home enter/exit only when the derived space changes', () => {
+  withCatgirl(() => {
+    resetActorTracking();
+    let where = { space: 'world' };
+    const { G, emitted } = actorGame({ interior: { locate: () => where } });
+    G.companion = companion;
+    trackActors(G);
+    assert.equal(emitted.length, 0, 'still in the world');
+    where = { space: 'home', floor: '1F', room: 'hall' };
+    trackActors(G);
+    trackActors(G);
+    const names = emitted.map((e) => `${e.name}:${e.payload.id}`);
+    assert.deepEqual(names, ['actor:moved:owner', 'home:entered:owner', 'actor:moved:catgirl', 'home:entered:catgirl']);
+    where = { space: 'home', floor: '2F', room: 'bedroom' };
+    trackActors(G);
+    assert.equal(emitted.filter((e) => e.name === 'actor:moved').length, 4, 'floor change emits again');
+    where = { space: 'world' };
+    trackActors(G);
+    assert.ok(emitted.some((e) => e.name === 'home:exited' && e.payload.id === 'owner'));
+    resetActorTracking();
+  });
+});
+
+test('companion position and command survive a save round trip; old saves get defaults', () => {
+  withCatgirl(() => {
+    const savedCommand = companion.command;
+    companion.command = 'stay';
+    companion.pos.x = 111; companion.pos.y = 5; companion.pos.z = 222;
+    const state = migrate(JSON.parse(JSON.stringify(captureState({ state: {}, mode: 'avatar', companion, time: { lastReal: 1, snapshot: () => ({}) } }))));
+    assert.deepEqual([state.companion.command, state.companion.x, state.companion.y, state.companion.z], ['stay', 111, 5, 222]);
+    const old = migrate({ version: 3, owner: { x: 1, z: 2 } });
+    assert.deepEqual(old.companion, { form: 'normal', command: 'follow', x: null, y: null, z: null });
+    const { G } = actorGame({ state: { companion: { command: 'stay', x: 7, y: 1, z: 8 } } });
+    G.catgirl = catgirl;
+    companion.init(G);
+    assert.deepEqual([companion.command, companion.pos.x, companion.pos.y, companion.pos.z], ['stay', 7, 1, 8]);
+    companion.command = savedCommand;
+  });
+});
+
+test('only the companion system writes the catgirl position', () => {
+  const root = fileURLToPath(new URL('../src/', import.meta.url));
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const path = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.js') && !path.endsWith('/companion/companion.js')) {
+        const text = fs.readFileSync(path, 'utf8');
+        if (/companion\??\.pos\.[xyz]\s*=[^=]/.test(text)) offenders.push(path.slice(root.length));
+        if (/catgirl\??\.position\??\.?\(/.test(text) && !path.endsWith('/catgirl/catgirl.js')) offenders.push(`${path.slice(root.length)} (catgirl.position)`);
+      }
+    }
+  };
+  walk(root);
+  assert.deepEqual(offenders, []);
 });

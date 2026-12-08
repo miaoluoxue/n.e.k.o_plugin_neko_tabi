@@ -1,4 +1,5 @@
 // Full-screen world map: cached top-down base, markers, fog and pan/zoom.
+import { getActor } from '../core/actors.js';
 const DEFAULT_BOUNDS = { x0: -2450, z0: -2450, x1: 2450, z1: 2450 };
 
 const REGION_TINT = {
@@ -309,7 +310,7 @@ export function createWorldMap(G, { onClose } = {}) {
   }
 
   function drawDynamic() {
-    const cat = G.catgirl?.position?.();
+    const cat = G.companion ? getActor(G, 'catgirl') : null;
     const catAt = cat && Number.isFinite(cat.x) ? screenOf(cat.x, cat.z) : null;
     if (catAt) {
       ctx.beginPath();

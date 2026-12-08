@@ -447,6 +447,89 @@ export const world3dSystem = {
     console.info('[world3d] reference world layer ready');
   },
 
+  captureWorldMap(size = 1536) {
+    if (this.mapBase) return this.mapBase;
+    if (!this.renderer || !this.scene) return null;
+    const b = this.G?.world?.data?.bounds || { x0: -2450, z0: -2450, x1: 2450, z1: 2450 };
+    const cx = (b.x0 + b.x1) / 2;
+    const cz = (b.z0 + b.z1) / 2;
+    const half = Math.max(b.x1 - b.x0, b.z1 - b.z0) * 0.5;
+    const cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 8000);
+    cam.position.set(cx, 3600, cz);
+    cam.up.set(0, 0, -1);
+    cam.lookAt(cx, 0, cz);
+    cam.updateMatrixWorld();
+    const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, stencilBuffer: false });
+    const renderer = this.renderer;
+    const prevTarget = renderer.getRenderTarget();
+    const prevShadow = renderer.shadowMap.enabled;
+    const prevFog = this.scene.fog;
+    const prevBackground = this.scene.background;
+    const hidden = [];
+    const hide = (obj) => { if (obj?.visible) { obj.visible = false; hidden.push(obj); } };
+    hide(this.skyDome);
+    hide(this.stars);
+    hide(this.rain);
+    hide(this.snow);
+    hide(this.motes);
+    hide(this.fireflies);
+    hide(this.qpet);
+    hide(this.owner);
+    hide(this.catgirl);
+    hide(this.catgirlSprite?.mesh);
+    hide(this.magic?.group);
+    hide(this.ref?.G?.sky?.mesh);
+    this.scene.fog = null;
+    this.scene.background = new THREE.Color(0x9fc3cf);
+    renderer.shadowMap.enabled = false;
+    let canvas = null;
+    try {
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(this.scene, cam);
+      const buf = new Uint8Array(size * size * 4);
+      renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf);
+      canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const row = size * 4;
+      for (let y = 0; y < size; y++) {
+        img.data.set(buf.subarray((size - 1 - y) * row, (size - y) * row), y * row);
+      }
+      let sum = 0;
+      let samples = 0;
+      for (let i = 0; i < img.data.length; i += 64) {
+        sum += img.data[i] * 0.2126 + img.data[i + 1] * 0.7152 + img.data[i + 2] * 0.0722;
+        samples++;
+      }
+      const mean = sum / Math.max(1, samples);
+      const boost = Math.min(3.2, Math.max(1, 118 / Math.max(8, mean)));
+      ctx.putImageData(img, 0, 0);
+      const lit = document.createElement('canvas');
+      lit.width = size;
+      lit.height = size;
+      const lctx = lit.getContext('2d');
+      lctx.filter = `brightness(${boost.toFixed(2)}) saturate(1.12)`;
+      lctx.drawImage(canvas, 0, 0);
+      canvas = lit;
+    } catch (err) {
+      this.G?.reportError?.('world3d:map', err);
+      canvas = null;
+    } finally {
+      renderer.setRenderTarget(prevTarget);
+      renderer.shadowMap.enabled = prevShadow;
+      this.scene.fog = prevFog;
+      this.scene.background = prevBackground;
+      for (const obj of hidden) obj.visible = true;
+      rt.dispose();
+    }
+    if (!canvas) return null;
+    this.mapBase = { canvas, bounds: b, size };
+    return this.mapBase;
+  },
+
   referenceReserved(G) {
     const sites = [];
     const home = G.homestead?.site || G.world?.data?.home;

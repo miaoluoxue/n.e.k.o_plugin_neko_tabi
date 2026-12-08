@@ -46,7 +46,7 @@ export const playerSystem = {
   },
 
   update(G, dt) {
-    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.radialOpen) return;
+    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.radialOpen || G.mapOpen) return;
     const input = this.input;
     if (!input) return;
     if (G.mode !== 'avatar') {

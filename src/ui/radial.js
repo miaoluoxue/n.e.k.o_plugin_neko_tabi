@@ -178,7 +178,7 @@ export function createRadialMenu(G) {
 
   function open(px, py) {
     if (state.open) return;
-    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen) return;
+    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen) return;
     state.roots = buildRoots();
     state.lift = state.roots.map(() => 0);
     state.active = -1;
@@ -795,7 +795,7 @@ export function createRadialMenu(G) {
     if (state.open) return;
     if (e.button !== 2) return;
     if (e.target?.id !== 'view') return;
-    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen) return;
+    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen) return;
     open(window.innerWidth / 2, window.innerHeight / 2);
     e.preventDefault();
   }
@@ -807,14 +807,14 @@ export function createRadialMenu(G) {
       return;
     }
     if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen) return;
+      if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen) return;
       open(window.innerWidth / 2, window.innerHeight / 2);
       e.preventDefault();
     }
   }
 
   function onContextMenu(e) {
-    if (state.open || e.target?.id === 'view') e.preventDefault();
+    if (state.open || e.target?.id === 'view' || e.target?.id === 'wm-canvas') e.preventDefault();
   }
 
   function onResize() {

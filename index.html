@@ -130,6 +130,31 @@
     <div class="spell-hint" data-i18n="spell.hint">1-8 切换灵诀 · 左键点按 · 长按蓄力</div>
   </div>
 
+  <div id="worldmap" hidden>
+    <header class="wm-head">
+      <div class="wm-heading">
+        <span class="wm-kicker" data-i18n="map.worldKicker">大地图</span>
+        <h2 id="wm-title" data-i18n="map.title">大地图</h2>
+      </div>
+      <div class="wm-actions">
+        <span class="wm-hint" data-i18n="map.worldHint">M 关闭 · 滚轮缩放 · 拖动平移</span>
+        <button id="wm-close" aria-label="close">×</button>
+      </div>
+    </header>
+    <div class="wm-body">
+      <canvas id="wm-canvas"></canvas>
+      <aside id="wm-info"></aside>
+    </div>
+    <footer class="wm-legend">
+      <span><i class="wm-dot home"></i><span data-i18n="map.legend.home">家</span></span>
+      <span><i class="wm-dot gate"></i><span data-i18n="map.legend.gate">传送法阵</span></span>
+      <span><i class="wm-dot shop"></i><span data-i18n="map.legend.shop">商店</span></span>
+      <span><i class="wm-dot landmark"></i><span data-i18n="map.legend.landmark">地标</span></span>
+      <span><i class="wm-dot quest"></i><span data-i18n="map.legend.quest">猫娘想去</span></span>
+      <span><i class="wm-dot fog"></i><span data-i18n="map.legend.fog">未探索</span></span>
+    </footer>
+  </div>
+
   <div id="shop" hidden>
     <div class="shop-card" role="dialog" aria-modal="true" aria-labelledby="shop-title">
       <header class="shop-head">

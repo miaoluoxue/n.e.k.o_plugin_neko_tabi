@@ -129,7 +129,7 @@ export const interactSystem = {
       this._denyAt = -Infinity;
       this.collect(G);
     }
-    if (!G || G.mode !== 'avatar' || G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.radialOpen || !G.player?.pos) {
+    if (!G || G.mode !== 'avatar' || G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.radialOpen || G.mapOpen || !G.player?.pos) {
       this.prompt = null;
       this.target = null;
       this._promptKey = null;

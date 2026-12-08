@@ -4,6 +4,7 @@ import { MAP_SPAN, mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arr
 import { renderSettings } from './settings.js';
 import { createRadialMenu } from './radial.js';
 import { createSpellbar } from './spellbar.js';
+import { createWorldMap } from './worldmap.js';
 
 const REGION_FILL = {
   water: 'rgba(120, 180, 214, .55)',
@@ -101,6 +102,7 @@ export const uiSystem = {
     document.title = G.t('title');
     this.radial = createRadialMenu(G);
     this.spellbar = createSpellbar(G);
+    this.worldmap = createWorldMap(G);
     this.bind(G);
     G.commands?.register('ui.panel', (payload = {}) => this.runPanel(payload), { owner: 'ui' });
     G.events.on('log', ({ text }) => this.addLog(text));
@@ -154,6 +156,7 @@ export const uiSystem = {
     window.addEventListener('keydown', wake);
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && !e.repeat) {
+        if (G.mapOpen) { this.closeWorldMap(); return; }
         if (G.settingsOpen) { this.closeSettings(); return; }
         if (G.shopOpen) { this.closeShop(); return; }
         if (G.bagOpen) { this.closeBag(); return; }
@@ -165,7 +168,7 @@ export const uiSystem = {
         if (G.bagOpen) this.closeBag();
         else this.openBag();
       }
-      if (e.code === 'KeyM' && !G.settingsOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleMap();
+      if (e.code === 'KeyM' && !G.settingsOpen && !G.shopOpen && !G.bagOpen && !G.journalOpen && !G.radialOpen && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleMap();
     });
   },
 
@@ -185,17 +188,32 @@ export const uiSystem = {
   },
 
   toggleMap() {
-    const el = this.el.map;
-    if (!el) return false;
-    el.hidden = !el.hidden;
-    if (this.G.state?.settings) this.G.state.settings.showMinimap = !el.hidden;
-    saveSettings(this.G);
-    if (!el.hidden) this.renderMap();
-    return !el.hidden;
+    if (this.G.mapOpen) return this.closeWorldMap();
+    return this.openWorldMap();
+  },
+
+  openWorldMap() {
+    const G = this.G;
+    if (!this.worldmap || G.titleOpen || G.settingsOpen || G.shopOpen || G.bagOpen || G.journalOpen || G.radialOpen) return false;
+    G.input?.clear?.();
+    this.el.map && (this.el.map.hidden = true);
+    return this.worldmap.open();
+  },
+
+  closeWorldMap() {
+    this.worldmap?.close();
+    const G = this.G;
+    G.mapOpen = false;
+    if (G.state?.settings) {
+      const show = G.state.settings.showMinimap !== false;
+      if (this.el.map) this.el.map.hidden = !show;
+    }
+    return false;
   },
 
   openSettings() {
     const G = this.G;
+    if (G.mapOpen) this.closeWorldMap();
     if (!this.el.settings || !this.el.settingsBody || G.settingsOpen || G.titleOpen) return false;
     if (G.shopOpen) this.closeShop();
     if (G.bagOpen) this.closeBag();
@@ -220,6 +238,7 @@ export const uiSystem = {
 
   openJournal() {
     const G = this.G;
+    if (G.mapOpen) this.closeWorldMap();
     if (!this.el.journal || G.titleOpen || G.shopOpen) return false;
     if (G.bagOpen) this.closeBag();
     if (G.settingsOpen) this.closeSettings();
@@ -239,6 +258,7 @@ export const uiSystem = {
 
   openBag() {
     if (!this.el.bag) return false;
+    if (this.G.mapOpen) this.closeWorldMap();
     if (this.G.titleOpen || this.G.shopOpen) return false;
     if (this.G.journalOpen) this.closeJournal();
     this.G.bagOpen = true;
@@ -326,6 +346,7 @@ export const uiSystem = {
 
   openShop(shopId) {
     const G = this.G;
+    if (G.mapOpen) this.closeWorldMap();
     const shop = G.city?.shops?.find((s) => s.id === shopId);
     if (!shop) return false;
     if (G.city?.isOpen && !G.city.isOpen(shop, G)) {
@@ -492,11 +513,12 @@ export const uiSystem = {
   },
 
   update(G, dt) {
+    this.worldmap?.update?.(dt);
     const settings = G.state?.settings || {};
     this.applySeasonWash(G);
     this.idle = (this.idle || 0) + dt;
     const hud = document.getElementById('hud');
-    if (settings.autoFade && !G.settingsOpen && !G.titleOpen && !G.shopOpen && !G.bagOpen && !G.journalOpen && !G.radialOpen) {
+    if (settings.autoFade && !G.settingsOpen && !G.titleOpen && !G.shopOpen && !G.bagOpen && !G.journalOpen && !G.radialOpen && !G.mapOpen) {
       if (this.idle > 6) hud?.classList.add('rest');
     } else {
       hud?.classList.remove('rest');

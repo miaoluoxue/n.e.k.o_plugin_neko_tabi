@@ -166,7 +166,7 @@ src/
   combat/       灵诀数据、魔力/蓄力、元素反应、树木受击
   audio/        WebAudio 总线、音效、环境声、音乐导演
   save/         schema、迁移、摘要
-  ui/           HUD、圆盘、面板、请求、建造、商店、手记、设置、法术栏（spellbar）
+  ui/           HUD、圆盘、面板、请求、建造、商店、手记、设置、法术栏（spellbar）、附近地图与全屏大地图（worldmap）
   plugin/       HostBridge、mock 后端、宿主适配
 backend/
   plugin.py     宿主 SDK 入口、entry、UI context、message

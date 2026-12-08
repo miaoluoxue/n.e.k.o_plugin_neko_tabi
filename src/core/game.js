@@ -14,6 +14,7 @@ export const G = {
   settingsOpen: false,
   journalOpen: false,
   radialOpen: false,
+  mapOpen: false,
   locale: 'zh-CN',
   localeData: {},
   t: (key) => key,

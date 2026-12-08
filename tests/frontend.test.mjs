@@ -17,6 +17,7 @@ import { createEvents } from '../src/core/events.js';
 import { bagRows } from '../src/ui/ui.js';
 import { daylightMood, sunTimes, sunAltitudeAt } from '../src/world/daylight.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
+import { boundsOf, worldToMap, mapToWorld, fitScale, viewOffset, clampView, markersOf } from '../src/ui/worldmap.js';
 import { defaultSave, migrate, loadSave, hasCorruptSave, captureState, registerSaveProvider, resetSaveProviders } from '../src/core/save.js';
 import { createCommands } from '../src/core/commands.js';
 import { updateSystems, fixedUpdateSystems, lateUpdateSystems } from '../src/core/systems.js';
@@ -1494,4 +1495,49 @@ test('home_gate interactable moves when homestead unpacks elsewhere', () => {
     homestead.site = savedSite;
     homestead.packed = savedPacked;
   }
+});
+
+test('world map projects world coordinates into the cached base and back', () => {
+  const b = { x0: -100, z0: -200, x1: 300, z1: 200 };
+  assert.deepEqual(worldToMap(-100, -200, b, 400), { x: 0, y: 0 });
+  assert.deepEqual(worldToMap(300, 200, b, 400), { x: 400, y: 400 });
+  assert.deepEqual(worldToMap(100, 0, b, 400), { x: 200, y: 200 });
+  const p = worldToMap(37, -12, b, 1024);
+  const w = mapToWorld(p.x, p.y, b, 1024);
+  assert.ok(Math.abs(w.x - 37) < 1e-9 && Math.abs(w.z + 12) < 1e-9);
+  assert.deepEqual(boundsOf({}), { x0: -2450, z0: -2450, x1: 2450, z1: 2450 });
+  assert.deepEqual(boundsOf({ world: { data: { bounds: b } } }), b);
+});
+
+test('world map fits, centers and clamps the cached image', () => {
+  assert.equal(fitScale(800, 600, 1536, 1), 600 / 1536);
+  assert.deepEqual(viewOffset(800, 600, 1536, 600 / 1536, { x: 0, y: 0 }), { x: 100, y: 0 });
+  const v = clampView({ zoom: 1, x: 999, y: -999 }, 800, 600, 1536, 1);
+  assert.equal(v.x, 0);
+  assert.ok(Math.abs(v.y) === 0);
+  const z = clampView({ zoom: 2, x: 999, y: -999 }, 800, 600, 1536, 2);
+  assert.equal(z.x, 200);
+  assert.equal(z.y, -300);
+});
+
+test('world map markers merge regions, gates, shops, home and landmarks', () => {
+  const G = {
+    t: (k) => k,
+    world: {
+      discovered: new Set(['meadow']),
+      data: { regions: [{ id: 'meadow', name: '花甸', x: 10, z: 20, r: 50, kind: 'meadow' }] },
+      landmarks: [{ id: 'bell', x: 5, z: 6 }],
+    },
+    teleport: { nodes: [{ id: 'gate', name: '门口', x: 1, z: 2, unlocked: true }] },
+    city: { shops: [{ id: 'store', name: '小店', x: 3, z: 4 }], isOpen: () => false },
+    homestead: { site: { x: 7, z: 8 } },
+  };
+  const marks = markersOf(G);
+  const byType = Object.fromEntries(marks.map((m) => [m.type, m]));
+  assert.equal(byType.region.on, true);
+  assert.equal(byType.gate.on, true);
+  assert.equal(byType.shop.on, false);
+  assert.equal(byType.home.name, 'map.homeName');
+  assert.equal(byType.landmark.name, 'bell');
+  assert.equal(marks.filter((m) => m.type === 'home').length, 1);
 });

@@ -16,11 +16,14 @@ const USE_LABEL = {
 const STAND_LABEL = { key: 'furniture.standUp' };
 const OK = { ok: true };
 // Pieces the catgirl will come and share when the owner is using them in avatar mode.
-const SHARE = new Set(['sleep', 'sit', 'eat']);
+const SHARE = new Set(['sleep', 'sit', 'eat', 'cook']);
 const ACTORS = ['owner', 'catgirl'];
 const TOGETHER_AFTER = 15;      // real seconds side by side before it counts as time spent together
 const COOK_AFTER = 4;           // real seconds at the stove for the owner to finish a dish
 const COOK_EVERY = 3600;        // game seconds between dishes
+const COOK_TOGETHER = 6;        // real seconds side by side at the stove for a dish cooked together
+const COOK_WAIT = 8;            // real seconds the owner waits for her to come over before cooking alone
+const HOME_DISHES = ['duo_meal', 'home_meal'];
 const SLEEP_AFTER = 3;          // real seconds lying in bed at night before the night passes
 const WAKE_AT = 6.5 * 3600;     // morning, in seconds of day
 
@@ -100,6 +103,8 @@ export const useMethods = {
       for (const i of this.freeSlots(item.uid, actorId)) {
         if (!this.slotPoint(G, item.uid, i, pt)) continue;
         let d = near ? Math.hypot(pt.x - near.x, pt.z - near.z) : 0;
+        // Helper slots (beside the stove) are only taken when the main one is busy.
+        if (spec.use.slots[i].helper) d += 100;
         if (prefer && item.uid === prefer) d -= 1000;
         if (d < bestD) { bestD = d; best = { uid: item.uid, slot: i }; }
       }
@@ -202,8 +207,8 @@ export const useMethods = {
   // Ready dish in the bag that can be served at the table; home cooking first.
   dish(G) {
     const inv = G?.economy?.inventory || {};
-    const ids = Object.keys(inv).filter((id) => inv[id] > 0 && id !== 'home_meal');
-    ids.unshift('home_meal');
+    const ids = Object.keys(inv).filter((id) => inv[id] > 0 && !HOME_DISHES.includes(id));
+    ids.unshift(...HOME_DISHES.filter((id) => inv[id] > 0));
     for (const id of ids) {
       const item = G?.city?.item?.(id);
       if (item?.kind === 'food') return item;
@@ -333,6 +338,7 @@ export const useMethods = {
           if (slot !== undefined) {
             this.use(G, own.uid, slot, 'catgirl', 'share');
             if (own.type === 'sleep') G.log?.(G.t('furniture.shareBed'));
+            if (own.type === 'cook') G.log?.(G.t('furniture.shareStove'));
           }
         }
       } else if (cat?.reason === 'share') {
@@ -340,7 +346,7 @@ export const useMethods = {
       }
     }
     // Sitting or eating side by side for a while brings them closer, once per sitting.
-    const both = this.claims.owner && this.claims.catgirl?.reason === 'share' && this.claims.catgirl.uid === this.claims.owner.uid;
+    const both = this.claims.owner && this.claims.owner.type !== 'cook' && this.claims.catgirl?.reason === 'share' && this.claims.catgirl.uid === this.claims.owner.uid;
     if (both && G.companion?.using) {
       this._togetherT = (this._togetherT || 0) + (Number(dt) || 0);
       if (this._togetherT >= TOGETHER_AFTER && !this._togetherDone) {
@@ -365,12 +371,20 @@ export const useMethods = {
     } else {
       this._readT = 0;
     }
-    // The owner standing at the stove cooks a dish for her, then steps back.
-    if (this.claims.owner?.type === 'cook' && p?.using) {
+    // The owner standing at the stove cooks a dish, together with her when she is at the stove too.
+    const cook = this.claims.owner?.type === 'cook' && p?.using ? this.claims.owner : null;
+    if (cook) {
+      const mate = this.claims.catgirl?.uid === cook.uid;
       this._cookT = (this._cookT || 0) + (Number(dt) || 0);
-      if (this._cookT >= COOK_AFTER) this.cookDish(G);
+      if (mate && G.companion?.using?.uid === cook.uid) {
+        this._cookTogT = (this._cookTogT || 0) + (Number(dt) || 0);
+        if (this._cookTogT >= COOK_TOGETHER) this.cookTogether(G, cook);
+      } else if ((!mate || this._cookT >= COOK_WAIT) && this._cookT >= COOK_AFTER) {
+        this.cookDish(G);
+      }
     } else {
       this._cookT = 0;
+      this._cookTogT = 0;
     }
     // Lying in bed at night for a moment sleeps through to the morning.
     if (this.claims.owner?.type === 'sleep' && p?.using && isNight(G.time?.secondsOfDay)) {
@@ -411,6 +425,30 @@ export const useMethods = {
       G.economy.addItem('home_meal', 1);
       G.log?.(G.t('furniture.cooked'));
       G.events?.emit?.('furniture:cooked', { id: 'home_meal' });
+    } else {
+      G.log?.(G.t('furniture.cookedRecently'));
+    }
+    this.release(G, 'owner');
+    return ready;
+  },
+
+  // Cooking side by side: a better dish for the bag and a shared moment, at most once an hour.
+  cookTogether(G, claim) {
+    this._cookT = 0;
+    this._cookTogT = 0;
+    const now = G.time?.now ?? 0;
+    const ready = !Number.isFinite(this._cookedAt) || now - this._cookedAt >= COOK_EVERY;
+    if (ready && G.economy?.addItem) {
+      this._cookedAt = now;
+      G.economy.addItem('duo_meal', 1);
+      const cat = G.catgirl;
+      if (cat?.needs) cat.needs.mood = Math.min(100, (cat.needs.mood || 0) + 4);
+      if (cat?.relationship) cat.relationship.intimacy = Math.min(100, (cat.relationship.intimacy || 0) + 1);
+      this._cookLine = ((this._cookLine ?? Math.floor(Math.random() * 3)) + 1) % 3;
+      G.log?.(G.t(`furniture.cookTogether.${this._cookLine + 1}`));
+      reportHostEvent('together', G.t('furniture.together.cook'), ['home', 'cook']);
+      G.events?.emit?.('furniture:cooked', { id: 'duo_meal', together: true });
+      G.events?.emit?.('furniture:together', { uid: claim.uid, type: 'cook' });
     } else {
       G.log?.(G.t('furniture.cookedRecently'));
     }

@@ -38,9 +38,11 @@ export function distance(a, b) {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
 
+const TRACKED = ['owner', 'catgirl'];
+
 // Emits actor:moved (and home:entered / home:exited) when a derived space or floor changes.
 export function trackActors(G) {
-  for (const id of ['owner', 'catgirl']) {
+  for (const id of TRACKED) {
     if (!sourceOf(G, id)?.pos) continue;
     const a = getActor(G, id);
     const prev = last[id];

@@ -58,6 +58,7 @@ test('every catalog model is registered and its file matches the catalog size', 
     assert.ok(Math.abs(glb.min[1]) < 0.001, `${e.id} sits on y=0`);
     assert.ok(Math.abs(glb.min[0] + glb.max[0]) < 0.08 && Math.abs(glb.min[2] + glb.max[2]) < 0.08, `${e.id} centred on its footprint`);
     assert.equal(entry.tris, glb.tris, `${e.model} tris in manifest`);
+    assert.deepEqual(e.materials, glb.materials, `${e.id} materials match the model (used by colour styles)`);
     assert.ok(glb.tris <= 8000, `${e.id} within the 8k per-piece budget`);
   }
 });
@@ -73,5 +74,17 @@ test('furniture and goods share one item catalog', () => {
   const specs = new Set(list.map((e) => e.id));
   for (const item of items.filter((i) => i.kind === 'furniture')) {
     assert.ok(specs.has(item.id), `${item.id} has a placement spec in data/home/furniture.json`);
+  }
+});
+
+test('every colour style recolours real model materials with valid colours', () => {
+  const styles = JSON.parse(readFileSync(path.join(root, 'data/home/variants.json'), 'utf8')).variants;
+  const all = new Set(list.flatMap((e) => e.materials));
+  assert.equal(styles[0].id, 'default');
+  for (const v of styles) {
+    for (const [mat, hex] of Object.entries(v.swaps)) {
+      assert.ok(all.has(mat), `${v.id}: ${mat} exists on some piece`);
+      assert.match(hex, /^#[0-9a-f]{6}$/i, `${v.id}: ${hex}`);
+    }
   }
 });

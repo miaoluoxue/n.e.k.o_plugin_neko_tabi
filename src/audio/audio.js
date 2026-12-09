@@ -4,6 +4,7 @@ import {
   SOUNDS, LOOPS, MUSIC, pickVariant, stepSoundFor, stepDistanceFor,
   moodFor, ambienceTargets,
 } from './sounds.js';
+import { getActor } from '../core/actors.js';
 
 const VOICE_LIMIT = 24;
 const CACHE_LIMIT = 64;
@@ -143,6 +144,7 @@ export const audioSystem = {
     on('furniture:placed', () => this.play('step_wood', { volume: 0.6 }));
     on('furniture:moved', () => this.play('step_wood', { volume: 0.5 }));
     on('furniture:removed', () => this.play('cloth', { volume: 0.6 }));
+    on('furniture:cooked', () => this.play('ui_move', { volume: 0.5 }));
     on('shop:opened', () => this.play('book_open'));
     on('shop:closed', () => this.play('book_close'));
     on('journal:opened', () => this.play('book_open'));
@@ -657,6 +659,14 @@ export const audioSystem = {
     this.play(sound, { volume: this.speed > 6 ? 0.9 : 0.75, pos: p });
   },
 
+  // 1 inside the cabin (the balcony counts as outside), eased so stepping through the door is not abrupt.
+  indoorLevel(G) {
+    const a = getActor(G, G.mode === 'avatar' ? 'owner' : 'catgirl');
+    const target = a?.space === 'home' && a.room !== 'balcony' ? 1 : 0;
+    this._indoor = (this._indoor ?? target) + (target - (this._indoor ?? target)) * 0.08;
+    return this._indoor;
+  },
+
   updateDirector(G, dt) {
     const p = G.player?.pos;
     if (!p) return;
@@ -700,6 +710,7 @@ export const audioSystem = {
       flying: !!G.player?.flying,
       speed: this.speed,
       title: !!G.titleOpen,
+      indoor: this.indoorLevel(G),
     });
     const seen = new Set();
     for (const [id, level] of Object.entries(targets)) {

@@ -440,6 +440,12 @@ export const uiSystem = {
         desc.textContent = item.desc;
         info.append(desc);
       }
+      if (G.catgirl?.wishes?.includes?.(id)) {
+        const wish = document.createElement('span');
+        wish.className = 'shop-wish';
+        wish.textContent = G.t('shop.wished');
+        info.append(wish);
+      }
       if (Number.isFinite(left)) {
         const rest = document.createElement('span');
         rest.className = 'shop-left';
@@ -624,12 +630,18 @@ export const uiSystem = {
     const idea = G.catgirl?.idea;
     if (this.el.idea) {
       this.el.idea.hidden = !idea;
-      if (idea && this.el.ideaText) this.el.ideaText.textContent = G.t(idea.text);
+      if (idea && this.el.ideaText) this.el.ideaText.textContent = G.t(idea.text, idea.params);
     }
     const focus = G.mode === 'avatar' ? G.player?.pos : G.companion?.pos;
     if (focus && this.el.place) {
-      const region = G.world?.regionAt?.(focus.x, focus.z);
-      this.el.place.textContent = region?.name || G.t('hud.wilds');
+      // Inside the cabin the chip names the floor and room instead of the region.
+      const where = G.interior?.locate?.(focus.x, focus.y ?? 0, focus.z);
+      if (where?.space === 'home') {
+        this.el.place.textContent = G.t('hud.room', { floor: where.floor || '', room: G.t(`room.${where.room || 'none'}`) });
+      } else {
+        const region = G.world?.regionAt?.(focus.x, focus.z);
+        this.el.place.textContent = region?.name || G.t('hud.wilds');
+      }
     }
     if (this.el.modeChip) this.el.modeChip.textContent = G.t(`mode.${G.mode}`);
     if (this.el.speedChip) this.el.speedChip.textContent = G.t('hud.speed', { n: Math.round(G.world3d?.playerSpeed || 0) });

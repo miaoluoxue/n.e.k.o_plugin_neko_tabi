@@ -34,6 +34,7 @@ function cleanItem(raw) {
     z: num(raw.z),
     yaw: num(raw.yaw),
     outdoor: !!raw.outdoor,
+    variant: typeof raw.variant === 'string' && raw.variant ? raw.variant : 'default',
   };
 }
 
@@ -71,7 +72,7 @@ export function completeProperty(p, data) {
   for (const f of p.furniture || []) n = Math.max(n, Number(String(f.uid || '').replace(/\D/g, '')) || 0);
   const nextUid = () => `f${++n}`;
   if (p.furniture === null) {
-    p.furniture = (data?.starterLayout || []).map((s) => ({ uid: null, id: s.id, floorId: s.floorId, roomId: null, x: s.x, z: s.z, yaw: s.yaw || 0, outdoor: false }));
+    p.furniture = (data?.starterLayout || []).map((s) => ({ uid: null, id: s.id, floorId: s.floorId, roomId: null, x: s.x, z: s.z, yaw: s.yaw || 0, outdoor: false, variant: 'default' }));
     if (p.stock === null) p.stock = { ...(data?.starterStock || {}) };
   }
   p.stock = cleanStock(p.stock) || {};

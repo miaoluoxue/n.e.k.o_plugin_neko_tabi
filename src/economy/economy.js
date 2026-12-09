@@ -79,6 +79,11 @@ export const economySystem = {
     }
     if (shop) G.city?.take?.(shop, itemId);
     G.log(G.t('shop.bought', { name: item.name, price: item.price }));
+    // First furniture ever bought: say where it went and how to place it.
+    if (item.kind === 'furniture' && G.world?.flags && !G.world.flags.tipFurnitureBought) {
+      G.world.flags.tipFurnitureBought = true;
+      G.log(G.t('tip.furnitureBought'));
+    }
     G.events.emit('economy:buy', { id: itemId });
     return { ok: true };
   },
@@ -86,6 +91,17 @@ export const economySystem = {
   count(itemId) {
     if (this.isFurniture(null, itemId)) return this.G?.homestead?.stockCount?.(itemId) || 0;
     return this.inventory[itemId] || 0;
+  },
+
+  // Takes items out of the bag without feeding them to anyone (e.g. a meal served at the table).
+  take(itemId, n = 1) {
+    const count = Math.max(0, Math.round(Number(n) || 0));
+    const have = this.inventory[itemId] || 0;
+    if (!itemId || !count || have < count) return 0;
+    const left = have - count;
+    if (left > 0) this.inventory[itemId] = left;
+    else delete this.inventory[itemId];
+    return count;
   },
 
   sellValue(item) {

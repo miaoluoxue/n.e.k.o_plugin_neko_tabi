@@ -104,7 +104,7 @@ export function moodFor({ titleOpen = false, band = 'afternoon', nearHome = 0, n
   return 'sun';
 }
 
-export function ambienceTargets({ band = 'afternoon', weather = 'sunny', wet = 0, town = 0, mountain = 0, flying = false, speed = 0, title = false } = {}) {
+export function ambienceTargets({ band = 'afternoon', weather = 'sunny', wet = 0, town = 0, mountain = 0, flying = false, speed = 0, title = false, indoor = 0 } = {}) {
   const night = band === 'night' ? 1 : band === 'evening' ? 0.28 : 0;
   const evening = band === 'evening' ? 0.72 : 0;
   const day = Math.max(0, 1 - night - evening);
@@ -124,6 +124,13 @@ export function ambienceTargets({ band = 'afternoon', weather = 'sunny', wet = 0
     amb_rain: rain * open * quiet,
     amb_wind_high: Math.min(1, wind + (flying ? 0.18 + Math.min(speed / 26, 1) * 0.32 : 0)),
   };
+  // Inside the cabin the outdoor beds are muffled; rain on the roof stays clearly audible.
+  if (indoor > 0) {
+    const outside = 1 - 0.7 * indoor;
+    for (const key of ['amb_meadow', 'amb_forest_dusk', 'amb_night', 'amb_town', 'amb_lake', 'amb_mountain']) out[key] *= outside;
+    out.amb_rain *= 1 - 0.4 * indoor;
+    out.amb_wind_high *= 1 - 0.75 * indoor;
+  }
   for (const key of Object.keys(out)) if (out[key] < 0.01) out[key] = 0;
   return out;
 }

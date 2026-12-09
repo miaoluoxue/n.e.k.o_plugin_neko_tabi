@@ -449,6 +449,40 @@ export const world3dSystem = {
     console.info('[world3d] reference world layer ready');
   },
 
+  // Slope shading from the live height field, drawn under the map so peaks gain relief.
+  mapRelief(b) {
+    const heightAt = this.refMode
+      ? this.ref?.G?.world?.heightAt
+      : this.G?.world?.heightAt?.bind(this.G.world);
+    if (typeof heightAt !== 'function') return null;
+    const res = this.refMode ? 256 : 384;
+    const canvas = document.createElement('canvas');
+    canvas.width = res;
+    canvas.height = res;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(res, res);
+    const px = img.data;
+    const dx = (b.x1 - b.x0) / res;
+    const dz = (b.z1 - b.z0) / res;
+    // Sun high in the north-west, matching the baked terrain light.
+    const lx = -0.55, ly = 0.66, lz = -0.51;
+    for (let j = 0; j < res; j++) {
+      const z = b.z0 + (j + 0.5) * dz;
+      for (let i = 0; i < res; i++) {
+        const x = b.x0 + (i + 0.5) * dx;
+        const gx = (heightAt(x + dx, z) - heightAt(x - dx, z)) / (2 * dx);
+        const gz = (heightAt(x, z + dz) - heightAt(x, z - dz)) / (2 * dz);
+        const shade = (-gx * lx + ly - gz * lz) / Math.hypot(gx, 1, gz);
+        const v = Math.max(24, Math.min(232, Math.round(128 + (shade - 0.66) * 150)));
+        const k = (j * res + i) * 4;
+        px[k] = px[k + 1] = px[k + 2] = v;
+        px[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas;
+  },
+
   captureWorldMap(size = 1536) {
     if (this.mapBase) return this.mapBase;
     if (!this.renderer || !this.scene) return null;
@@ -515,16 +549,30 @@ export const world3dSystem = {
       const lctx = lit.getContext('2d');
       lctx.filter = `brightness(${boost.toFixed(2)}) saturate(1.12)`;
       lctx.drawImage(canvas, 0, 0);
-      // Soft-knee the highlights so snowy peaks read as terrain instead of white blobs.
+      // A top-down render flattens tall ground; relief shading makes peaks read as mountains.
+      try {
+        const relief = this.mapRelief(b);
+        if (relief) {
+          lctx.save();
+          lctx.globalCompositeOperation = 'soft-light';
+          lctx.globalAlpha = 0.8;
+          lctx.imageSmoothingEnabled = true;
+          lctx.drawImage(relief, 0, 0, size, size);
+          lctx.restore();
+        }
+      } catch (err) {
+        this.G?.reportError?.('world3d:mapRelief', err);
+      }
+      // Snow caps bake in as pure white at this altitude; pull them toward stone so they read as high ground.
       const graded = lctx.getImageData(0, 0, size, size);
       const px = graded.data;
       for (let i = 0; i < px.length; i += 4) {
         const luma = px[i] * 0.2126 + px[i + 1] * 0.7152 + px[i + 2] * 0.0722;
         if (luma > 168) {
-          const k = 168 / luma;
-          px[i] = Math.round(px[i] * k);
-          px[i + 1] = Math.round(px[i + 1] * k);
-          px[i + 2] = Math.round(px[i + 2] * k);
+          const t = Math.min(1, (luma - 168) / 50) * 0.95;
+          px[i] = Math.round(px[i] + (156 - px[i]) * t);
+          px[i + 1] = Math.round(px[i + 1] + (158 - px[i + 1]) * t);
+          px[i + 2] = Math.round(px[i + 2] + (154 - px[i + 2]) * t);
         }
       }
       lctx.putImageData(graded, 0, 0);

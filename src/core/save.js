@@ -1,6 +1,7 @@
 // Versioned save data and localStorage persistence.
 import { SETTINGS_DEFAULTS } from './settings.js';
 import { normalizeProperty } from '../homestead/property.js';
+import { cleanPicked } from '../gather/spots.js';
 
 const SAVE_KEY = 'nekotabi.save.v3';
 const LEGACY_KEYS = ['nekotabi.save.v2'];
@@ -47,6 +48,7 @@ export function defaultSave() {
     economy: { coins: 30, inventory: {}, cookedAt: null },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
+    gather: { picked: {} },
     combat: { selected: 'fire', mana: 100 },
     world3d: { wreck: [] },
     settings: { ...SETTINGS_DEFAULTS },
@@ -85,6 +87,7 @@ export function migrate(raw) {
     ? raw.world.discovered.filter((id) => typeof id === 'string')
     : [];
   out.world.flags = section(base.world.flags, raw.world?.flags);
+  out.gather = { picked: cleanPicked(raw.gather?.picked) };
   out.combat = section(base.combat, raw.combat);
   out.combat.selected = typeof raw.combat?.selected === 'string' ? raw.combat.selected : base.combat.selected;
   const mana = Number(out.combat.mana);

@@ -38,7 +38,7 @@ data/
     title-lines.zh-CN.json
 ```
 
-- `world/`：地形、切片元数据、传送节点、地点发现、建筑地标与季节天气；`terrain.bin` 由 `tools/bake-terrain.mjs` 生成，不手改。
+- `world/`：地形、切片元数据、传送节点、地点发现、建筑地标、季节天气与野外采集规则；`terrain.bin` 由 `tools/bake-terrain.mjs` 生成，不手改。
 - `core/`：跨系统契约数据；`events.json` 登记所有前端事件名，新增事件必须同步登记，测试会检查。
 - `assets/majo/`：从参考项目裁出的原版世界素材（雕塑岩石、灯笼、地标件、风车、小船、神社贴图）与精简 `manifest.json`，只给 `src/render/reference-assets.js` 读取；角色模型、角色贴图与音频不在此目录。
 - `catgirl/`：猫娘活动目录与后续行为数据。
@@ -78,6 +78,8 @@ data/
 - `seasonDays`：每个季节的天数；当前为 7，四季一轮 28 天。
 - `weather`：每种天气的 `minHours` / `maxHours`，决定停留时长。
 - `seasons[]`：季节 `id` 与天气权重；权重为 0 的天气不会在该季节出现。
+
+`data/world/gather.json`：野外采集点的生成规则（网格 `cell`、保留比例 `keep`、按区域 `kind` 的种类权重 `regions`）和采集种类 `kinds`（形状、颜色、`respawnHours`、`drops`、`seeds`）。字段说明见 `19-WILD-GATHER.md`。
 
 `data/world/landmarks.json` 每项字段：
 

@@ -11,6 +11,7 @@
   { "name": "interior", "path": "src/interior/interior.js", "export": "interiorSystem" },
   { "name": "furniture", "path": "src/furniture/furniture.js", "export": "furnitureSystem" },
   { "name": "farm", "path": "src/farm/farm.js", "export": "farmSystem" },
+  { "name": "gather", "path": "src/gather/gather.js", "export": "gatherSystem" },
   { "name": "interact", "path": "src/interact/interact.js", "export": "interactSystem" },
   { "name": "city", "path": "src/city/city.js", "export": "citySystem" },
   { "name": "economy", "path": "src/economy/economy.js", "export": "economySystem" },

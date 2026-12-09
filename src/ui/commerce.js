@@ -1,8 +1,8 @@
 // Shop and bag rendering, actions and inventory rows.
 import { reportHostEvent } from '../plugin/host-events.js';
 
-const KIND_ORDER = { food: 0, gift: 1, material: 2, furniture: 3 };
-const KIND_LABEL = { food: 'bag.kind.food', gift: 'bag.kind.gift', material: 'bag.kind.material', furniture: 'bag.kind.furniture' };
+const KIND_ORDER = { food: 0, gift: 1, material: 2, furniture: 3, wallpaper: 4 };
+const KIND_LABEL = { food: 'bag.kind.food', gift: 'bag.kind.gift', material: 'bag.kind.material', furniture: 'bag.kind.furniture', wallpaper: 'bag.kind.wallpaper' };
 const NEED_LABEL = { hunger: 'need.hunger', energy: 'need.energy', mood: 'need.mood', hygiene: 'need.hygiene', social: 'need.social' };
 
 export function bagRows(G) {
@@ -23,13 +23,13 @@ export function bagRows(G) {
       order: shelf.indexOf(item),
     });
   }
-  // Furniture the owner has bought but not placed: the home's stock, shown as its own group.
+  // Furniture and wallpaper the owner has bought but not used: the home's stock, each kind its own group.
   for (const [id, count] of Object.entries(G.homestead?.property?.stock || {})) {
     if (!count) continue;
     const item = G.city?.item?.(id);
-    if (!item || item.kind !== 'furniture') continue;
+    if (!item || (item.kind !== 'furniture' && item.kind !== 'wallpaper')) continue;
     rows.push({
-      id, name: item.name, count, kind: 'furniture', effect: '',
+      id, name: item.name, count, kind: item.kind, effect: '',
       desc: item.desc || '', sell: G.economy?.sellValue?.(item) ?? 0,
       order: shelf.indexOf(item),
     });
@@ -121,11 +121,11 @@ export const commerceMethods = {
         });
         actions.append(use);
       }
-      if (row.kind === 'furniture') {
+      if (row.kind === 'furniture' || row.kind === 'wallpaper') {
         const place = document.createElement('button');
         place.className = 'shop-use';
         place.dataset.item = row.id;
-        place.textContent = G.t('bag.place');
+        place.textContent = G.t(row.kind === 'wallpaper' ? 'bag.paper' : 'bag.place');
         place.addEventListener('click', async () => {
           const result = await G.commands?.run('furniture.build', { open: true, id: row.id });
           if (result?.ok) this.closeBag();

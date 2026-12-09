@@ -8,6 +8,7 @@ export const PROPERTY_DEFAULT = {
   floors: [],
   furniture: null,
   stock: null,
+  wallpaper: {},
   functional: [],
   updatedAt: 0,
 };
@@ -48,6 +49,14 @@ function cleanStock(raw) {
   return out;
 }
 
+// Room id -> wallpaper id; anything that is not a pair of non-empty strings is dropped.
+function cleanWallpaper(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [room, id] of Object.entries(raw)) if (room && typeof id === 'string' && id) out[room] = id;
+  return out;
+}
+
 // Accepts a v3 homestead ({ packed, site, shellId }) or a v4 Property; never throws.
 export function normalizeProperty(raw, data) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -61,6 +70,7 @@ export function normalizeProperty(raw, data) {
     floors: (data?.floors || []).map((f) => ({ id: f.id, y: f.y })),
     furniture,
     stock: cleanStock(src.stock),
+    wallpaper: cleanWallpaper(src.wallpaper),
     functional: Array.isArray(src.functional) ? src.functional.slice() : [],
     updatedAt: Math.max(0, Math.floor(num(src.updatedAt))),
   };
@@ -76,6 +86,13 @@ export function completeProperty(p, data) {
     if (p.stock === null) p.stock = { ...(data?.starterStock || {}) };
   }
   p.stock = cleanStock(p.stock) || {};
+  p.wallpaper = cleanWallpaper(p.wallpaper);
+  // Wallpaper only sticks to indoor rooms the cabin data knows about.
+  if (data?.rooms) {
+    for (const room of Object.keys(p.wallpaper)) {
+      if (!data.rooms.some((r) => r.id === room && !r.outdoor)) delete p.wallpaper[room];
+    }
+  }
   for (const f of p.furniture) {
     if (!f.uid) f.uid = nextUid();
     const room = roomOf(data, f.floorId, f.x, f.z);

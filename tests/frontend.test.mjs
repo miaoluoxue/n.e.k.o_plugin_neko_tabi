@@ -36,6 +36,8 @@ import { playerSystem } from '../src/player/player.js';
 const playerSystemSnapshot = (G) => playerSystem.snapshot.call(G.player, G);
 import { buildSpace, checkPlacement, snapToWall, snapYaw, collisionItems } from '../src/furniture/layout.js';
 import { MagicFX } from '../src/render/magic-fx.js';
+import { wallFaces, wallsFromData } from '../src/furniture/wallpaper.js';
+import { buildWallpaperGeometry } from '../src/render/wallpaper-view.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 
@@ -66,6 +68,8 @@ function worldHeightAt(x, z) {
 }
 const manifest = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../assets/manifest.json', import.meta.url)), 'utf8'));
 const modelColliders = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/physics/model-colliders.json', import.meta.url)), 'utf8'));
+const wallpaperData = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/home/wallpapers.json', import.meta.url)), 'utf8'));
+const localeEn = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../locales/en.json', import.meta.url)), 'utf8'));
 const localeZh = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../locales/zh-CN.json', import.meta.url)), 'utf8'));
 
 function fakeGame() {
@@ -267,7 +271,7 @@ test('item catalog defines descriptions and resale values for every entry', () =
   for (const item of itemCatalog) {
     assert.ok(item.id && !ids.has(item.id), `unique id ${item.id}`);
     ids.add(item.id);
-    assert.ok(['food', 'gift', 'material', 'furniture'].includes(item.kind), `${item.id}.kind`);
+    assert.ok(['food', 'gift', 'material', 'furniture', 'wallpaper'].includes(item.kind), `${item.id}.kind`);
     assert.ok(Number.isFinite(item.price) && item.price >= 0, `${item.id}.price`);
     assert.ok(Number.isFinite(item.sell) && item.sell >= 0, `${item.id}.sell`);
     assert.ok(item.desc && item.desc.length > 0, `${item.id}.desc`);
@@ -3263,6 +3267,152 @@ test('coming home after a while she greets the owner; not when asleep or away', 
   } finally {
     catgirl.needs.social = saved.social;
     catgirl.activity = saved.act;
+    restore();
+  }
+});
+
+async function cabinWalls() {
+  const buf = fs.readFileSync(new URL('../assets/models/structures/cabin_shell.glb', import.meta.url));
+  const gltf = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+  return prepareCabinShell(gltf.scene).walls;
+}
+
+const covers = (faces, room, axis, at, t, y) => faces.some((f) => f.room === room && f.axis === axis
+  && Math.abs(f.at - at) < 0.05 && t >= f.t0 && t <= f.t1 && y >= f.y0 && y <= f.y1);
+
+test('wallpaper faces come from the cabin walls, split by room, with window and door gaps', async () => {
+  const walls = await cabinWalls();
+  assert.ok(walls.length >= 50, `wall boxes ${walls.length}`);
+  const faces = wallFaces(walls, homeData);
+  const rooms = new Set(faces.map((f) => f.room));
+  assert.deepEqual([...rooms].sort(), ['bedroom', 'hall', 'kitchen', 'lounge']);
+  assert.ok(faces.every((f) => f.t1 - f.t0 >= 0.05 && f.y1 > f.y0 && f.y0 >= f.floorY - 1e-6));
+  // Back wall of the kitchen: papered beside the window, open where the window glass is.
+  assert.ok(covers(faces, 'kitchen', 'z', -5.888, 0, 1.9));
+  assert.equal(covers(faces, 'kitchen', 'z', -5.888, -2.8, 1.9), false, 'window gap');
+  assert.ok(covers(faces, 'kitchen', 'z', -5.888, -2.8, 0.9), 'sill under the window');
+  assert.equal(covers(faces, 'hall', 'z', 1.868, 0, 1.5), false, 'front door gap');
+  // Partitions are papered on both sides, each side for the room it faces.
+  assert.ok(covers(faces, 'bedroom', 'x', -1.092, -2, 4.2));
+  assert.ok(covers(faces, 'lounge', 'x', -0.908, -2, 4.2));
+  assert.ok(faces.some((f) => f.room === 'kitchen' && f.side === 'inner' && f.axis === 'z' && f.n === -1));
+  assert.ok(faces.some((f) => f.room === 'hall' && f.side === 'inner' && f.axis === 'z' && f.n === 1));
+  // Outer walls keep their cutaway side so the sheet hides with the wall facing the camera.
+  assert.ok(faces.filter((f) => f.axis === 'x' && f.at < -4).every((f) => f.side === 'left'));
+  assert.ok(faces.filter((f) => f.axis === 'z' && f.at > 1.5).every((f) => f.side === 'front'));
+});
+
+test('wallpaper faces fall back to interior.json walls when the cabin model is missing', () => {
+  const faces = wallFaces(wallsFromData(homeData), homeData);
+  assert.deepEqual([...new Set(faces.map((f) => f.room))].sort(), ['bedroom', 'hall', 'kitchen', 'lounge']);
+  assert.deepEqual([...new Set(faces.map((f) => f.side))].sort(), ['back', 'front', 'inner', 'left', 'right']);
+});
+
+test('wallpaper geometry draws only papered rooms, facing into the room', () => {
+  const faces = wallFaces(wallsFromData(homeData), homeData);
+  const specOf = (id) => wallpaperData.wallpapers.find((w) => w.id === id) || null;
+  assert.equal(buildWallpaperGeometry(faces, '2F', () => null, specOf), null);
+  const geo = buildWallpaperGeometry(faces, '2F', (room) => (room === 'bedroom' ? 'wallpaper_night_sky' : null), specOf);
+  const n = faces.filter((f) => f.floor === '2F' && f.room === 'bedroom').length;
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  assert.equal(pos.count, n * 6);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i);
+    b.fromBufferAttribute(pos, i + 1);
+    c.fromBufferAttribute(pos, i + 2);
+    const cross = b.clone().sub(a).cross(c.clone().sub(a));
+    assert.ok(cross.dot(new THREE.Vector3().fromBufferAttribute(nor, i)) > 0, `triangle ${i / 3} winds towards its normal`);
+    assert.ok(a.x <= -0.9, 'bedroom sheets stay on the bedroom side');
+  }
+});
+
+test('wallpaper catalog matches the item catalog, the general store and both locales', () => {
+  const ids = wallpaperData.wallpapers.map((w) => w.id);
+  const items = itemCatalog.filter((i) => i.kind === 'wallpaper').map((i) => i.id);
+  assert.deepEqual([...ids].sort(), [...items].sort());
+  const general = shops.find((s) => s.id === 'general');
+  for (const id of ids) {
+    const w = wallpaperData.wallpapers.find((x) => x.id === id);
+    assert.ok(['plain', 'stripe', 'dot', 'check', 'diamond', 'wainscot'].includes(w.pattern), `${id}.pattern`);
+    assert.match(w.base, /^#[0-9a-f]{6}$/i);
+    assert.ok(general.stock.includes(id) && general.limits[id] > 0, `${id} sold at the general store`);
+    assert.ok(localeEn[`data.item.${id}.name`] && localeZh[`data.item.${id}.name`], `${id} names`);
+  }
+});
+
+test('property keeps wallpaper per indoor room through normalise and save migration', () => {
+  const p = homestead.load({ packed: false, site: { x: 0, z: 0 }, wallpaper: { bedroom: 'wallpaper_night_sky', balcony: 'wallpaper_sage_check', attic: 'x', hall: 3 } }, homeData);
+  assert.deepEqual(p.wallpaper, { bedroom: 'wallpaper_night_sky' });
+  const saved = migrate({ version: 4, homestead: { packed: false, wallpaper: { kitchen: 'wallpaper_cream_stripe' } } });
+  assert.deepEqual(saved.homestead.wallpaper, { kitchen: 'wallpaper_cream_stripe' });
+  assert.deepEqual(migrate({ version: 3, homestead: { packed: true } }).homestead.wallpaper, {});
+});
+
+test('wallpaper is bought into stock, papered per room in placement mode, peeled and undone', () => {
+  const { G, emitted, restore } = furnitureGame();
+  const saved = { coins: economy.coins, inventory: economy.inventory, G: economy.G };
+  try {
+    furniture.setWallpapers(wallpaperData.wallpapers);
+    economy.G = G;
+    economy.coins = 500;
+    economy.inventory = {};
+    G.world.flags = {};
+    assert.equal(economy.buyItem(G, 'wallpaper_sakura_dot').ok, true);
+    assert.equal(economy.buyItem(G, 'wallpaper_night_sky').ok, true);
+    assert.equal(homestead.stockCount('wallpaper_sakura_dot'), 1);
+    assert.equal(economy.inventory.wallpaper_sakura_dot, undefined, 'wallpaper never lands in the bag inventory');
+    assert.equal(economy.useItem(G, 'wallpaper_sakura_dot').reason, 'wallpaper');
+    assert.ok(G.logs.some((l) => l === localeZh['tip.wallpaperBought']));
+    assert.ok(bagRows(G).some((r) => r.kind === 'wallpaper' && r.id === 'wallpaper_sakura_dot' && r.name === '樱花圆点壁纸'));
+
+    const cozy = furniture.coziness(G);
+    G.player.pos = { x: 300.5, y: 10.57, z: 290.5 };
+    assert.equal(furniture.openBuild(G, 'wallpaper_sakura_dot').ok, true);
+    let pv = furniture.previewAt(G, '2F', 0, 3.5);
+    assert.equal(pv.ok, false, 'the balcony takes no wallpaper');
+    pv = furniture.previewAt(G, '2F', -3, -2);
+    assert.deepEqual([pv.ok, pv.room], [true, 'bedroom']);
+    furniture.cycleVariant(G);
+    assert.equal(furniture.build.held.id, 'wallpaper_night_sky', 'C switches to the next roll in stock');
+    furniture.cycleVariant(G);
+    assert.equal(furniture.commit(G).ok, true);
+    assert.equal(homestead.property.wallpaper.bedroom, 'wallpaper_sakura_dot');
+    assert.equal(homestead.stockCount('wallpaper_sakura_dot'), 0);
+    assert.equal(furniture.build.held, null, 'the last roll is used up');
+    assert.ok(furniture.coziness(G) > cozy);
+    assert.ok(emitted.includes('wallpaper:changed'));
+
+    // Papering over a room puts the old roll back; undo brings the first paper back.
+    assert.equal(furniture.applyWallpaper(G, 'bedroom', 'wallpaper_sakura_dot').reason, 'same');
+    assert.equal(furniture.applyWallpaper(G, 'kitchen', 'wallpaper_sakura_dot').reason, 'stock');
+    furniture.build.held = { id: 'wallpaper_night_sky', uid: null, yaw: 0 };
+    furniture.previewAt(G, '2F', -3, -2);
+    assert.equal(furniture.commit(G).ok, true);
+    assert.equal(homestead.property.wallpaper.bedroom, 'wallpaper_night_sky');
+    assert.equal(homestead.stockCount('wallpaper_sakura_dot'), 1);
+    assert.equal(furniture.undo(G).ok, true);
+    assert.equal(homestead.property.wallpaper.bedroom, 'wallpaper_sakura_dot');
+    assert.equal(homestead.stockCount('wallpaper_night_sky'), 1);
+
+    // Nothing held, pointer over a papered room: X peels it back into stock.
+    furniture.build.held = null;
+    furniture.previewAt(G, '2F', -3, -3);
+    furniture.build.hover = null;
+    furniture.updatePrompt(G);
+    assert.match(furniture.prompt, /卧室/);
+    assert.equal(furniture.store(G).ok, true);
+    assert.equal(homestead.property.wallpaper.bedroom, undefined);
+    assert.equal(homestead.stockCount('wallpaper_sakura_dot'), 1);
+    furniture.closeBuild(G);
+  } finally {
+    economy.coins = saved.coins;
+    economy.inventory = saved.inventory;
+    economy.G = saved.G;
+    furniture.closeBuild(G);
     restore();
   }
 });

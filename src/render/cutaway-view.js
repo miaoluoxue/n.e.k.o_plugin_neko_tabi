@@ -214,6 +214,8 @@ export function createCutawayView(world3d) {
   return {
     get active() { return active; },
     get floor() { return floor; },
+    // Outer wall sides hidden because they face the camera (wallpaper on them hides too).
+    get hiddenSides() { return walls; },
 
     syncCamera(G, dt) {
       const cfg = config(G);

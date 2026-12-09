@@ -189,9 +189,21 @@ Room {
 - `furniture.json` 每件记下模型里的材质名（`materials`），`test:furniture` 检查它和模型一致。
 - 家具实例多了 `variant` 字段（旧档默认 `default`）。渲染时同一种（材质, 颜色）只复制一份材质，所有同配色的家具共用。
 
+### 壁纸（H6 v2）
+
+- 户型固定，不拆墙；只换内墙的样子。小屋的内墙和外墙在模型里是同一个盒子、同一种材质（`M_Siding_Cream`），直接改颜色会连外墙一起变，所以壁纸是贴在内墙表面的一层薄片。
+- **按房间贴**：一卷壁纸贴满一个房间（`hall`、`kitchen`、`lounge`、`bedroom`；阳台是户外，不能贴）。没贴的房间保持原来的墙面。
+- **目录**：`data/home/wallpapers.json` 6 款：奶油条纹、樱花圆点、鼠尾草格纹、蜂蜜菱格、胡桃木护墙板、星夜。每款写图案（`plain / stripe / dot / check / diamond / wainscot`）、底色、花色、图案尺寸（m）和温馨度。名字、价格、回收价、描述在物品主目录 `items.json`（`kind: "wallpaper"`），两边同一个 id。灯镇杂货店每款每天限 2 卷，48–72 星屑。
+- **库存**：和家具一样，买到的壁纸不进行囊，进小屋库存（`Property.stock`）；可以在杂货店卖回。第一次买壁纸时手记提示怎么贴。
+- **怎么贴**：行囊“壁纸”分组点“贴壁纸”（或摆放模式里拿着一卷）→ 鼠标移到想贴的房间的地板上，墙面立刻预览成这款壁纸 → 左键贴上。贴一次用掉一卷；房间原来的壁纸收回库存。库存里还有别的壁纸时，**C** 换一卷。用完最后一卷自动放下。
+- **撕下**：摆放模式里什么都不拿、鼠标指着贴过的房间的地板（不指着家具），提示栏显示这间的壁纸，按 **X** 撕下，收回库存。贴和撕都能 **Z** 撤销；整房复位不动壁纸。
+- **温馨度**：每间贴了壁纸的房间加这款的 `cozy`（护墙板 3，其余 2）。
+- **墙面从哪来**（`src/furniture/wallpaper.js`，纯函数）：`cabin-shell.js` 从模型里的 `SM_Wall_*`、`SM_Part_*` 取出墙段盒子（墙按窗台、窗楣、窗间墙分段，门窗洞天然留空），`wallFaces()` 取朝屋里的那一面（外墙只取内侧，隔墙两面都取），按 `interior.json` 的房间矩形切开，从地板顶面贴到墙顶，往屋里让 1.2 cm 防止闪烁。模型没加载时退回 `interior.json` 的 `walls`（没有窗洞）。
+- **显示**（`render/wallpaper-view.js`）：每层一个网格、一种材质，图案在着色器里按墙面米数画出来（不用贴图）；底部 9 cm 画成踢脚线。只在剖面视角画当前楼层；外墙贴片记着自己属于哪一面墙，朝镜头那面墙被隐藏时，贴片在着色器里一起丢掉。每层最多多 1 次绘制（实测 1F/2F 视角绘制次数与不贴时相同，±1）。
+
 ### 温馨度
 
-- `furniture.coziness()` 0–100：家具目录每件有 `cozy` 值（地毯、盆栽、沙发、猫窝 4，床、浴缸、书架、电视柜、落地灯 3，其余 1–2），同一种摆第二件起每件只加一半，最多算两倍；总和 ×2.5 封顶 100。开局一套约 39。
+- `furniture.coziness()` 0–100：家具目录每件有 `cozy` 值（地毯、盆栽、沙发、猫窝 4，床、浴缸、书架、电视柜、落地灯 3，其余 1–2），同一种摆第二件起每件只加一半，最多算两倍；每间贴了壁纸的房间再加这款壁纸的 `cozy`；总和 ×2.5 封顶 100。开局一套约 39。
 - 效果：猫娘在屋里时心情下降速度乘以 `1 − 0.8 × 温馨度/100`（满分时只掉两成）。
 - 摆放模式的提示栏显示当前温馨度；摆放后跨过 20 分一档时手记提示一次。
 
@@ -215,7 +227,8 @@ Property {
   shellId,
   floors: [{ id: '1F' | '2F', y }],                 // 来自 data/home/interior.json
   furniture: [{ uid, id, floorId, roomId, x, z, yaw, outdoor }],   // 小屋本地坐标
-  stock: { [furnitureId]: count },                 // 已拥有未摆放
+  stock: { [furnitureId | wallpaperId]: count },   // 已拥有未摆放 / 未贴
+  wallpaper: { [roomId]: wallpaperId },            // 只记室内房间；没贴的房间不写
   functional: [],
   updatedAt                                        // 每次 mutate +1
 }
@@ -224,6 +237,7 @@ Property {
 - 房间（`hall`、`kitchen`、`lounge`、`bedroom`、`balcony`）只存在 `data/home/interior.json`，不进存档；`roomId`、`outdoor` 由位置推算，读档时重算。
 - 小屋本地坐标 = three-world 里 `homeGroup` 的坐标系：原点在地基底面中心，+Z 朝前门。与 `cabin_shell.glb` 原始坐标的换算写在 interior.json 的 `note`。
 - `furniture: null`（旧档）时写入初始家具和库存；空数组表示主人清空了家，不会再补。
+- `wallpaper` 旧档默认 `{}`；读档时丢掉不是字符串的值和不在 `interior.json` 室内房间里的键（包括阳台）。存档版本仍是 v4。
 - 写入只走 `G.homestead.mutate(G, fn, reason)`；`site`、`packed`、`shellId` 是只读属性。
 
 - 所有字段有默认值；旧档可读。

@@ -42,7 +42,7 @@ Shop {
 }
 ```
 
-- 商品目录 `data/economy/items.json`：食物、材料、家具、礼物、工具，是全游戏唯一的物品主目录。家具条目（`kind: "furniture"`）只写名字、价格、回收价、描述，摆放规格在 `data/home/furniture.json`（同一 id）。
+- 商品目录 `data/economy/items.json`：食物、材料、家具、礼物、工具，是全游戏唯一的物品主目录。家具条目（`kind: "furniture"`）只写名字、价格、回收价、描述，摆放规格在 `data/home/furniture.json`（同一 id）。壁纸（`kind: "wallpaper"`）同理，图案在 `data/home/wallpapers.json`；家具和壁纸买到后都进小屋库存，不进行囊。
 - `home_meal`（家常菜）只能由主人在灶台做出来，商店不卖，回收价 6。
 - `duo_meal`（一起做的家常菜）只能由主人和猫娘在灶台一起做出来，商店不卖，回收价 8。
 - 猫娘许过愿想要的家具，在商店列表里标“她想要”（见 `02-CAT-GIRL-AI.md`“想要的家具”）。

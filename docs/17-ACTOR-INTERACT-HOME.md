@@ -186,7 +186,8 @@ Property {
   shellId: 'starter',
   floors: [{ id: '1F', y: 0.57 }, { id: '2F', y: 3.27 }], // 小屋局部高度（地板顶面），来自 data/home/interior.json（按 cabin_shell.glb 实测）
   furniture: [FurnitureInstance],
-  stock: { [furnitureId]: count },
+  stock: { [furnitureId | wallpaperId]: count },
+  wallpaper: { [roomId]: wallpaperId },                    // 室内房间的壁纸，见 04-HOME-BUILD.md「壁纸」
   functional: [],                                          // H7 预留
   updatedAt: number,
 }

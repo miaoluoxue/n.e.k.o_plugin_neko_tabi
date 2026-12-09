@@ -167,6 +167,21 @@ export function prepareCabinShell(src) {
   const origin = { x: -center.x, y: -box.min.y, z: -center.z };
   inner.position.set(origin.x, origin.y, origin.z);
   const colliders = [];
+  // Wall and partition boxes in the cabin-local frame, tagged with their cutaway layer, for wallpaper faces.
+  const walls = [];
+  for (const part of found) {
+    if (!/^SM_(Wall|Part)_/.test(part.name)) continue;
+    const layer = cabinLayerOf(part.name, part.box);
+    if (!layer || !layer.includes('.')) continue;
+    const [floor, side] = layer.split('.');
+    const b = part.box;
+    walls.push({
+      floor, side,
+      x0: b.min.x + origin.x, x1: b.max.x + origin.x,
+      y0: b.min.y + origin.y, y1: b.max.y + origin.y,
+      z0: b.min.z + origin.z, z1: b.max.z + origin.z,
+    });
+  }
   for (const part of found) {
     const b = part.box;
     const x = (b.min.x + b.max.x) / 2 + origin.x;
@@ -206,6 +221,7 @@ export function prepareCabinShell(src) {
     size,
     origin,
     colliders,
+    walls,
     doorDist: doorZRaw === null ? size.z / 2 + 0.9 : doorZRaw + origin.z,
     parts: buckets.size,
     get cutaway() { return ensureCutaway().cutaway; },

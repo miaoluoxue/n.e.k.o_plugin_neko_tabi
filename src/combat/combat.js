@@ -137,7 +137,7 @@ export const combatSystem = {
 
   canCast(G) {
     return G.mode === 'avatar' && G.player && !G.titleOpen && !G.shopOpen && !G.bagOpen &&
-      !G.settingsOpen && !G.journalOpen && !G.radialOpen && !G.buildOpen && G.world3d?.ready;
+      !G.settingsOpen && !G.journalOpen && !G.radialOpen && !G.buildOpen && !G.photo?.drives?.() && G.world3d?.ready;
   },
 
   handleInput(G, dt) {

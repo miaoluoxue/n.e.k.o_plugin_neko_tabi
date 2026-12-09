@@ -530,7 +530,7 @@ export const furnitureSystem = {
     const input = G.input;
     const b = this.build;
     if (!b.active) {
-      if (input?.pressed?.('build') && this.ownerHome(G) && !G.shopOpen && !G.bagOpen && !G.settingsOpen
+      if (input?.pressed?.('build') && !G.photoOpen && this.ownerHome(G) && !G.shopOpen && !G.bagOpen && !G.settingsOpen
         && !G.journalOpen && !G.radialOpen && !G.mapOpen && !G.titleOpen) this.openBuild(G);
       return;
     }

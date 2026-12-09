@@ -183,7 +183,7 @@ export function createRadialMenu(G) {
 
   function open(px, py) {
     if (state.open) return;
-    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen) return;
+    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.photoOpen) return;
     state.roots = buildRoots();
     state.lift = state.roots.map(() => 0);
     state.active = -1;
@@ -802,7 +802,7 @@ export function createRadialMenu(G) {
     if (state.open) return;
     if (e.button !== 2) return;
     if (e.target?.id !== 'view') return;
-    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen) return;
+    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.photoOpen) return;
     open(window.innerWidth / 2, window.innerHeight / 2);
     e.preventDefault();
   }
@@ -814,7 +814,7 @@ export function createRadialMenu(G) {
       return;
     }
     if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen) return;
+      if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.photoOpen) return;
       open(window.innerWidth / 2, window.innerHeight / 2);
       e.preventDefault();
     }

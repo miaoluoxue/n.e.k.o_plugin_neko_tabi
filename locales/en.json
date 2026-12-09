@@ -605,5 +605,20 @@
   "location.yard": "Yard",
   "location.meadow": "Flower Meadow",
   "location.lake": "Mirror Lake",
-  "location.shop": "General store"
+  "location.shop": "General store",
+  "photo.help": "Photo mode · F2 / Esc to exit\nCamera: {mode} (V) · Time: {time} (N) · Weather: {weather} (G) · Speed {speed} ([ ]) · Cabin: {cut} (X)\nFree camera: WASD move · Space/C up/down · Shift faster · drag to look · K save shot ({keys} saved) · Backspace drop last · Shift+Backspace clear\nRoute camera: {route}{paused} (B) · Space pause · R replay · J bubbles · H toggles this card",
+  "photo.live": "Live",
+  "photo.mode.follow": "Follow",
+  "photo.mode.free": "Free",
+  "photo.mode.orbit": "Orbit cabin",
+  "photo.mode.route": "Route",
+  "photo.paused": " (paused)",
+  "photo.cut.on": "Cutaway",
+  "photo.cut.off": "Whole",
+  "photo.route.orbitLow": "Low orbit",
+  "photo.route.orbitHigh": "High orbit",
+  "photo.route.approach": "Push in",
+  "photo.route.crane": "Crane up",
+  "photo.route.pass": "Porch pass",
+  "photo.route.custom": "My shots"
 }

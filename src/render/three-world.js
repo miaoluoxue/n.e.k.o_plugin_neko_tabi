@@ -9,6 +9,8 @@ import { createCutawayView } from './cutaway-view.js';
 import { createFurnitureView } from './furniture-view.js';
 import { createWallpaperView } from './wallpaper-view.js';
 import { createFarmView } from './farm-view.js';
+import { createEmoteBubble } from './emote-bubble.js';
+import { emoteFor } from '../catgirl/emote.js';
 import { getActor } from '../core/actors.js';
 import { daylightMood } from '../world/daylight.js';
 import { MagicFX } from './magic-fx.js';
@@ -1426,7 +1428,7 @@ export const world3dSystem = {
     if (!this.ready) return;
     if (G.titleOpen) { this.updateSky(G); return; }
     this.elapsed += dt;
-    if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && !G.journalOpen && !G.radialOpen && !G.buildOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
+    if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && !G.journalOpen && !G.radialOpen && !G.photo?.drives?.() && !G.buildOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
     if (G.mode === 'avatar') G.player.moveYaw = this.yaw;
 
     this.updateCamera(G, dt);
@@ -1474,6 +1476,9 @@ export const world3dSystem = {
       this.yaw -= (G.input?.lookX || 0) * 2.4 * dt;
       this.pitch = Math.max(-0.15, Math.min(1.15, this.pitch + (G.input?.lookY || 0) * 1.8 * dt));
     }
+    // Photo mode's free, orbit and route cameras take over; the cutaway still learns whether to cut the cabin open.
+    if (G.photo?.drives?.()) this.cutaway?.syncCamera(G, dt);
+    if (G.photo?.applyCamera?.(G, this.camera, this)) return;
     const target = G.mode === 'avatar' ? G.player?.pos : G.companion?.pos;
     if (!target) return;
     const ty = (target.y ?? G.world?.heightAt(target.x, target.z) ?? 0) + (G.mode === 'avatar' ? 1.35 : 1.0);
@@ -1557,6 +1562,15 @@ export const world3dSystem = {
         }
       }
       this.catgirl.visible = shown && !showSprite && (!q || !qReady);
+      // Bubble over her head (zzz, heart, steam...): reads well even without sit/lie sprites.
+      this.emote ??= createEmoteBubble(this.scene);
+      if (shown && G.photo?.bubbles !== false) {
+        const pose = G.companion?.pose || 'stand';
+        const head = pose === 'lie' ? 0.5 : pose === 'curl' ? 0.45 : pose === 'sit' ? 0.95 : (q ? 0.7 : 1.32);
+        this.emote.update(emoteFor(G), c.x, cgY + head, c.z, dt);
+      } else {
+        this.emote.hide();
+      }
       this.catgirl.scale.setScalar(q && !qReady ? 0.62 : 1);
       this.catgirl.position.set(c.x, cgY + 0.02, c.z);
       this.catgirl.rotation.y = face;
@@ -1571,6 +1585,8 @@ export const world3dSystem = {
   },
 
   updateNodes(G, dt) {
+    // Teleport rings are a game marker, not scenery: out of the shot in photo mode.
+    if (this.nodeGroup) this.nodeGroup.visible = !G.photoOpen;
     for (const r of this.rings || []) {
       r.ring.rotation.z += dt * (r.node.unlocked ? 1.2 : 0.35);
       r.beam.material.opacity = r.node.unlocked ? 0.16 + Math.sin(this.elapsed * 2) * 0.05 : 0.1;

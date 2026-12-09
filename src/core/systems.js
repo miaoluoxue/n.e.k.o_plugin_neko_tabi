@@ -1,4 +1,6 @@
 // Load, init and update systems from the manifest.
+const PHOTO_PRESENTATION = new Set(['photo', 'world3d', 'ui', 'audio']);
+
 import { registerSaveProvider, resetSaveProviders } from './save.js';
 
 export async function loadSystems(G) {
@@ -28,18 +30,21 @@ export async function loadSystems(G) {
 
 export function updateSystems(G, dt) {
   for (const system of G.systems) {
+    if (G.photo?.drives?.() && !PHOTO_PRESENTATION.has(system.name)) continue;
     try { system.update?.(G, dt); } catch (err) { G.reportError(`update:${system.name || '?'}`, err); }
   }
 }
 
 export function fixedUpdateSystems(G, dt) {
   for (const system of G.systems) {
+    if (G.photo?.drives?.() && !PHOTO_PRESENTATION.has(system.name)) continue;
     try { system.fixedUpdate?.(G, dt); } catch (err) { G.reportError(`fixedUpdate:${system.name || '?'}`, err); }
   }
 }
 
 export function lateUpdateSystems(G, dt) {
   for (const system of G.systems) {
+    if (G.photo?.drives?.() && !PHOTO_PRESENTATION.has(system.name)) continue;
     try { system.lateUpdate?.(G, dt); } catch (err) { G.reportError(`lateUpdate:${system.name || '?'}`, err); }
   }
 }

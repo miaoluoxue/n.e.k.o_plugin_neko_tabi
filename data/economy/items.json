@@ -41,5 +41,7 @@
   { "id": "wallpaper_sage_check", "name": "鼠尾草格纹壁纸", "price": 52, "sell": 26, "kind": "wallpaper", "desc": "淡绿色的格子，看着就让人安静下来。" },
   { "id": "wallpaper_honey_diamond", "name": "蜂蜜菱格壁纸", "price": 56, "sell": 28, "kind": "wallpaper", "desc": "蜂蜜色的菱形格，冬天也显得暖和。" },
   { "id": "wallpaper_walnut_wainscot", "name": "胡桃木护墙板", "price": 72, "sell": 36, "kind": "wallpaper", "desc": "下半截是胡桃木护墙板，上半截刷成米白，很有老房子的味道。" },
-  { "id": "wallpaper_night_sky", "name": "星夜壁纸", "price": 60, "sell": 30, "kind": "wallpaper", "desc": "深蓝底子上洒满小星星，适合贴在卧室。" }
+  { "id": "wallpaper_night_sky", "name": "星夜壁纸", "price": 60, "sell": 30, "kind": "wallpaper", "desc": "深蓝底子上洒满小星星，适合贴在卧室。" },
+  {"id": "turnip_soup", "name": "芜菁浓汤", "price": 28, "sell": 14, "kind": "food", "desc": "一起用收获的芜菁熬成的暖汤。", "needs": {"hunger": 30, "mood": 6}},
+  {"id": "pumpkin_stew", "name": "南瓜炖菜", "price": 32, "sell": 16, "kind": "food", "desc": "一起慢炖的南瓜，香甜又暖胃。", "needs": {"hunger": 35, "mood": 7}}
 ]

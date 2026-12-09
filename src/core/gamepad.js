@@ -1,7 +1,7 @@
 // Standard gamepad polling, neutral rearming and direct UI navigation.
 export const GAMEPAD_DEADZONE = 0.2;
 const ACTIONS = ['jump', 'dodge', 'interact', 'broom', null, null, 'descend', 'attack', null, null, 'sprint'];
-const PANELS = ['title', 'settings', 'shop', 'bag', 'journal', 'radial', 'map', 'build'];
+const PANELS = ['title', 'photo', 'settings', 'shop', 'bag', 'journal', 'radial', 'map', 'build'];
 const ROOTS = { title: 'title', settings: 'settings', shop: 'shop', bag: 'bag', journal: 'journal', map: 'worldmap', build: 'build' };
 const CONTROLS = 'button, a[href], input, select, textarea, [tabindex]';
 
@@ -21,7 +21,8 @@ export function deadzone(x, y, out, zone = GAMEPAD_DEADZONE) {
 }
 
 function closePanel(G, panel) {
-  if (panel === 'radial') G.ui?.radial?.close?.();
+  if (panel === 'photo') G.photo?.close?.(G);
+  else if (panel === 'radial') G.ui?.radial?.close?.();
   else if (panel === 'build') G.furniture?.closeBuild?.(G);
   else if (panel === 'map') G.ui?.closeWorldMap?.();
   else if (panel !== 'title') G.ui?.[`close${panel[0].toUpperCase()}${panel.slice(1)}`]?.();
@@ -165,11 +166,12 @@ export function createGamepad(input, { navigator: nav = globalThis.navigator, do
     // UI callbacks may clear input or change panels during this poll.
     const nextPanel = inputPanel(G);
     if (nextPanel !== panel) { reset(); context = nextPanel; edges.fill(0); }
+    const gameplay = !nextPanel || (nextPanel === 'photo' && !G.photo?.drives?.());
     for (let i = 0; i < ACTIONS.length; i++) {
-      if (ACTIONS[i]) input.gamepadAction(ACTIONS[i], !nextPanel && !!buttons[i] && !inhibited[i]);
+      if (ACTIONS[i]) input.gamepadAction(ACTIONS[i], gameplay && !!buttons[i] && !inhibited[i]);
     }
     input.gamepadAction('switchMode', !nextPanel && !!buttons[12] && !inhibited[12]);
-    input.setGamepad(active, nextPanel ? null : move, nextPanel ? null : look);
+    input.setGamepad(active, gameplay ? move : null, gameplay || nextPanel === 'photo' ? look : null);
   }
 
   return { poll, reset, get index() { return active; } };

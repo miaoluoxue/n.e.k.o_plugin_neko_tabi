@@ -30,7 +30,7 @@ export const photoSystem = {
   routePaused: false,
   _pose: {},
   _world: {},
-  _saved: null,
+  _view: null,
   _helpT: 0,
 
   init(G) {
@@ -97,8 +97,12 @@ export const photoSystem = {
   open(G) {
     if (this.active || G.titleOpen) return this.active;
     if (G.buildOpen) G.furniture?.closeBuild?.(G);
-    const t = G.time;
-    this._saved = t ? { now: t.now, weather: t.weather, weatherUntil: t.weatherUntil, nextWeather: t.nextWeather } : null;
+    for (const [flag, method] of [['settings', 'closeSettings'], ['shop', 'closeShop'], ['bag', 'closeBag'], ['journal', 'closeJournal'], ['map', 'closeWorldMap']]) {
+      if (G[`${flag}Open`]) G.ui?.[method]?.();
+    }
+    if (G.radialOpen) G.ui?.radial?.close?.();
+    G.combat?.cancelCharge?.(G);
+    G.autoQuality?.sample?.(0, false);
     this.active = true;
     G.photoOpen = true;
     this.mode = 'follow';
@@ -118,22 +122,11 @@ export const photoSystem = {
 
   close(G) {
     if (!this.active) return false;
+    const paused = this.drives();
     this.active = false;
     G.photoOpen = false;
-    const t = G.time;
-    // Time and weather go back to what they were, so filming never changes the saved game.
-    if (t) {
-      t.locked = false;
-      if (this._saved) {
-        t.now = this._saved.now;
-        t.weather = this._saved.weather;
-        t.weatherUntil = this._saved.weatherUntil;
-        t.nextWeather = this._saved.nextWeather;
-        t.rebased?.();
-        t.sync?.(G);
-      }
-    }
-    this._saved = null;
+    if (paused) G.time?.rebased?.();
+    this._view = null;
     G.input?.clear?.();
     if (typeof document !== 'undefined') document.body.classList.remove('photo-mode');
     G.events?.emit?.('photo:closed');
@@ -161,7 +154,9 @@ export const photoSystem = {
   },
 
   setMode(G, mode) {
+    const paused = this.drives();
     this.mode = mode;
+    if (paused && !this.drives()) G.time?.rebased?.();
     if (mode !== 'follow') this.seedCamera(G);
     if (mode === 'route') this.selectRoute(G, this.routeIndex);
     G.input?.clear?.();
@@ -233,19 +228,7 @@ export const photoSystem = {
   },
 
   setTime(G, index) {
-    const t = G.time;
     this.timeIndex = ((index % TIME_PRESETS.length) + TIME_PRESETS.length) % TIME_PRESETS.length;
-    if (!t) return;
-    const at = TIME_PRESETS[this.timeIndex];
-    if (at === null) {
-      t.locked = false;
-      if (this._saved) t.now = Math.max(t.now, this._saved.now);
-      t.rebased?.();
-    } else {
-      t.now = Math.floor(t.now / DAY) * DAY + at;
-      t.locked = true;
-    }
-    t.sync?.(G);
   },
 
   cycleTime(G) {
@@ -253,17 +236,7 @@ export const photoSystem = {
   },
 
   setWeather(G, index) {
-    const t = G.time;
     this.weatherIndex = ((index % WEATHER_PRESETS.length) + WEATHER_PRESETS.length) % WEATHER_PRESETS.length;
-    if (!t) return;
-    const id = WEATHER_PRESETS[this.weatherIndex];
-    if (id === null) {
-      if (this._saved) { t.weather = this._saved.weather; t.weatherUntil = this._saved.weatherUntil; t.nextWeather = this._saved.nextWeather; }
-    } else {
-      t.setWeather?.(id, 365 * DAY);
-    }
-    t.sync?.(G);
-    t.announce?.(G);
   },
 
   cycleWeather(G) {
@@ -371,4 +344,19 @@ function loadCustomKeys() {
 
 function saveCustomKeys(keys) {
   try { globalThis.localStorage?.setItem(ROUTE_KEY, JSON.stringify(keys)); } catch { /* storage full or blocked: keys stay for this session */ }
+}
+
+// Render-only clock view; simulation and save providers keep the authoritative clock.
+export function presentationTime(G) {
+  const photo = G.photo;
+  const time = G.time;
+  if (!time || !photo?.active || (!photo.timeIndex && !photo.weatherIndex)) return time;
+  if (!photo._view || Object.getPrototypeOf(photo._view) !== time) photo._view = Object.create(time);
+  const view = photo._view;
+  const sec = TIME_PRESETS[photo.timeIndex] ?? time.secondsOfDay;
+  view.secondsOfDay = sec;
+  view.now = Math.floor(time.now / DAY) * DAY + sec;
+  view.band = sec < 21600 ? 'night' : sec < 32400 ? 'morning' : sec < 43200 ? 'forenoon' : sec < 50400 ? 'noon' : sec < 64800 ? 'afternoon' : sec < 75600 ? 'evening' : 'night';
+  view.weather = WEATHER_PRESETS[photo.weatherIndex] ?? time.weather;
+  return view;
 }

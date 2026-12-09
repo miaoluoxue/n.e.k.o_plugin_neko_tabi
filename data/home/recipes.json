@@ -1,0 +1,16 @@
+[
+  {
+    "id": "turnip_soup",
+    "ingredients": {
+      "turnip": 2
+    },
+    "output": "turnip_soup"
+  },
+  {
+    "id": "pumpkin_stew",
+    "ingredients": {
+      "pumpkin": 1
+    },
+    "output": "pumpkin_stew"
+  }
+]

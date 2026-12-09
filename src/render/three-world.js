@@ -1,4 +1,5 @@
 // Three.js world slice: terrain, water, sky, props, avatars and wake particles.
+import { presentationTime } from '../photo/photo.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
@@ -443,10 +444,10 @@ export const world3dSystem = {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.ref.update(0.016, {
       focus: this.camTarget,
-      secondsOfDay: G.time?.secondsOfDay,
-      weather: G.time?.weather,
-      weatherAmount: G.time?.weatherAmount?.(),
-      season: G.time?.season,
+      secondsOfDay: presentationTime(G)?.secondsOfDay,
+      weather: presentationTime(G)?.weather,
+      weatherAmount: presentationTime(G)?.weatherAmount?.(),
+      season: presentationTime(G)?.season,
     });
     const wreck = G.state?.world3d?.wreck;
     if (Array.isArray(wreck) && wreck.length) {
@@ -1164,7 +1165,7 @@ export const world3dSystem = {
     const mood = this.daylightMood;
     if (!mood) return;
     const level = Math.min(1, Math.max(mood.night, mood.dusk * 0.55));
-    const amount = G.time?.weatherAmount?.() || {};
+    const amount = presentationTime(G)?.weatherAmount?.() || {};
     const wet = 1 - (Number(amount.rain) || 0) * 0.75;
     for (const lamp of this.homeLamps || []) lamp.intensity = 32 * level;
     for (const glow of this.homeGlows || []) glow.material.opacity = 0.78 * level;
@@ -1435,7 +1436,7 @@ export const world3dSystem = {
     this.updateAvatars(G, dt);
     this.updateNodes(G, dt);
     this.updateHome(G);
-    this.updateWake(G, dt);
+    if (!G.photo?.drives?.()) this.updateWake(G, dt);
     this.broomFx?.update(dt, G);
     this.updateWeather(G, dt);
     this.updateAmbientDetails(G);
@@ -1443,10 +1444,10 @@ export const world3dSystem = {
       const focus = G.mode === 'avatar' ? G.player?.pos : G.companion?.pos;
       this.ref.update(dt, {
         focus: focus || this.camTarget,
-        secondsOfDay: G.time?.secondsOfDay,
-        weather: G.time?.weather,
-        weatherAmount: G.time?.weatherAmount?.(),
-        season: G.time?.season,
+        secondsOfDay: presentationTime(G)?.secondsOfDay,
+        weather: presentationTime(G)?.weather,
+        weatherAmount: presentationTime(G)?.weatherAmount?.(),
+        season: presentationTime(G)?.season,
         daylight: this.daylightMood,
         exposure: this.userExposure ?? 1,
         hidden: G.mode === 'avatar' && !!G.player?.flying,
@@ -1454,7 +1455,7 @@ export const world3dSystem = {
     } else {
       this.updateSky(G);
     }
-    this.magic?.update(dt);
+    if (!G.photo?.drives?.()) this.magic?.update(dt);
     this.updateBursts(dt);
     this.qpetMixer?.update(dt);
   },
@@ -1698,12 +1699,12 @@ export const world3dSystem = {
   updateSky(G) {
     if (this.refMode) return;
     const mood = this.daylightMood || daylightMood({
-      secondsOfDay: G.time?.secondsOfDay,
-      season: G.time?.season,
-      weather: G.time?.weather,
+      secondsOfDay: presentationTime(G)?.secondsOfDay,
+      season: presentationTime(G)?.season,
+      weather: presentationTime(G)?.weather,
     });
-    const season = SEASONS[G.time?.season] || SEASONS.spring;
-    const target = WEATHERS[G.time?.weather] || WEATHERS.sunny;
+    const season = SEASONS[presentationTime(G)?.season] || SEASONS.spring;
+    const target = WEATHERS[presentationTime(G)?.weather] || WEATHERS.sunny;
     const from = WEATHERS[this.weatherPrev] || target;
     const k = this.weatherMix ?? 1;
     const weather = {
@@ -1741,7 +1742,7 @@ export const world3dSystem = {
       this.stars.material.opacity = Math.min(weather.stars, mood.starOpacity);
       this.stars.rotation.y += 0.0002;
     }
-    const hour = (G.time?.secondsOfDay ?? 0) / 3600;
+    const hour = (presentationTime(G)?.secondsOfDay ?? 0) / 3600;
     const dayT = Math.max(0, Math.min(1, (hour - mood.rise) / Math.max(0.1, mood.set - mood.rise)));
     const elevation = Math.max(0, Math.sin(Math.PI * dayT));
     this.sun.position.set(
@@ -1754,8 +1755,8 @@ export const world3dSystem = {
   },
 
   updateWeather(G, dt) {
-    const weather = G.time?.weather || 'sunny';
-    const amount = G.time?.weatherAmount?.() || {
+    const weather = presentationTime(G)?.weather || 'sunny';
+    const amount = presentationTime(G)?.weatherAmount?.() || {
       cloud: 0, rain: weather === 'rain' ? 1 : 0, snow: weather === 'snow' ? 1 : 0,
       wind: weather === 'wind' ? 1 : 0, fog: weather === 'fog' ? 1 : 0, lightning: 0,
     };
@@ -1845,8 +1846,8 @@ export const world3dSystem = {
     }
     this.flashT = Math.max(0, (this.flashT || 0) - dt);
     const mood = daylightMood({
-      secondsOfDay: G.time?.secondsOfDay,
-      season: G.time?.season,
+      secondsOfDay: presentationTime(G)?.secondsOfDay,
+      season: presentationTime(G)?.season,
       weather,
     });
     this.daylightMood = mood;

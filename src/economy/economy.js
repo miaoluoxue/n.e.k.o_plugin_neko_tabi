@@ -9,6 +9,7 @@ export const economySystem = {
   init(G) {
     const e = G.state?.economy || {};
     this.coins = e.coins ?? 30;
+    this.cookedAt = Number.isFinite(e.cookedAt) ? e.cookedAt : null;
     this.inventory = { ...(e.inventory || {}) };
     G.economy = this;
     this.G = G;
@@ -145,6 +146,6 @@ export const economySystem = {
   },
 
   snapshot() {
-    return { coins: this.coins, inventory: this.inventory };
+    return { coins: this.coins, inventory: this.inventory, cookedAt: this.cookedAt ?? null };
   },
 };

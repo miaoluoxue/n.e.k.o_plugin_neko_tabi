@@ -42,8 +42,8 @@ export function createInput(options = {}) {
   const doc = options.document || globalThis.document;
   const window = options.window || globalThis.window;
   let panel;
-  const blocked = () => !focused || !!inputPanel(G);
-  const keyboardBlocked = () => !focused || (!!inputPanel(G) && inputPanel(G) !== 'build');
+  const blocked = () => !focused || (!!inputPanel(G) && inputPanel(G) !== 'photo');
+  const keyboardBlocked = () => !focused || (!!inputPanel(G) && inputPanel(G) !== 'build' && inputPanel(G) !== 'photo');
   const active = (action) => heldActions.has(action) || padActions.has(action);
 
   for (const [action, codes] of Object.entries(BINDINGS)) {

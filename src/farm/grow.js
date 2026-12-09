@@ -45,7 +45,11 @@ export function settlePlot(plot, crop, now, seasonAt, packed = false) {
   let t = Math.max(plot.at, now - MAX_SETTLE);
   const cap = num(crop.hours, 1);
   while (t < now && plot.growth < cap) {
-    const step = Math.min(HOUR, now - t);
+    const hourEnd = (Math.floor(t / HOUR) + 1) * HOUR;
+    const seasonEnd = seasonAt?.nextBoundary?.(t) ?? Infinity;
+    const wetEnd = plot.wetUntil > t ? plot.wetUntil : Infinity;
+    const step = Math.min(hourEnd, seasonEnd, wetEnd, now) - t;
+    if (!(step > 0)) break;
     if (t < plot.wetUntil && inSeason(crop, seasonAt ? seasonAt(t) : null)) {
       plot.growth = Math.min(cap, plot.growth + Math.min(step, plot.wetUntil - t) / HOUR);
     }

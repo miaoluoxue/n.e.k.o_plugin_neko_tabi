@@ -620,5 +620,10 @@
   "photo.route.approach": "推近小屋",
   "photo.route.crane": "升空俯瞰",
   "photo.route.pass": "门前横移",
-  "photo.route.custom": "我的机位"
+  "photo.route.custom": "我的机位",
+  "furniture.harvestCooked": "收获的食材做成了{name}。",
+  "data.item.turnip_soup.name": "芜菁浓汤",
+  "data.item.turnip_soup.desc": "一起用收获的芜菁熬成的暖汤。",
+  "data.item.pumpkin_stew.name": "南瓜炖菜",
+  "data.item.pumpkin_stew.desc": "一起慢炖的南瓜，香甜又暖胃。"
 }

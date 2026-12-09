@@ -1,4 +1,5 @@
 // Broom wake, petals and spray for Nekotabi.
+import { presentationTime } from '../photo/photo.js';
 import * as THREE from 'three';
 import { wakeDrive } from './broom-air-trail.js';
 
@@ -918,10 +919,10 @@ export class BroomFX {
       const far = fog.isFogExp2 ? 1 / Math.max(fog.density, 1e-5) : fog.far || 1800;
       this._fogDensity = clamp(1.35 / far, 0.00025, 0.02);
     }
-    const hours = (G.time?.secondsOfDay ?? 43200) / 3600;
+    const hours = (presentationTime(G)?.secondsOfDay ?? 43200) / 3600;
     const dayT = clamp((hours - 6) / 12, 0, 1);
     const elev = Math.sin(Math.PI * dayT);
-    const weather = G.time?.weather;
+    const weather = presentationTime(G)?.weather;
     const dim = {
       drizzle: 0.72, rain: 0.5, storm: 0.34, fog: 0.6, cloudy: 0.8,
       overcast: 0.74, snow: 0.65, blizzard: 0.42, wind: 0.9,
@@ -944,7 +945,7 @@ export class BroomFX {
       this._ambSky.setRGB(0.46 * day, 0.58 * day, 0.78 * day);
       this._ambGround.setRGB(0.16 * day, 0.17 * day, 0.10 * day);
     }
-    const w = G.time?.weather;
+    const w = presentationTime(G)?.weather;
     this.windStrength = w === 'wind' ? 2.1 : w === 'rain' ? 1.25 : w === 'snow' ? 1.1 : w === 'fog' ? 0.55 : w === 'cloudy' ? 0.9 : 0.7;
     this.vortex.world = this.world;
   }
@@ -1076,7 +1077,7 @@ export class BroomFX {
     if (drive < 0.025) return;
     const speedK = clamp(speed / 24, 0.35, 2.2);
     const sun = this._sun();
-    const season = G.time?.season || 'spring';
+    const season = presentationTime(G)?.season || 'spring';
     const speciesBase = season === 'spring' ? 0.33 : season === 'summer' ? 0.56 : season === 'autumn' ? 0.84 : 0.2;
 
     const surfY = this.surfaceAt(p.x, p.z);

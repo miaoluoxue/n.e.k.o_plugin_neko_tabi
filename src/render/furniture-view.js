@@ -1,4 +1,5 @@
 // Draws placed furniture inside the cabin, the placement ghost, and turns the mouse into a floor point.
+import { presentationTime } from '../photo/photo.js';
 import * as THREE from 'three';
 import { getActor } from '../core/actors.js';
 
@@ -238,7 +239,7 @@ export function createFurnitureView(world3d) {
     // Lights the lamps on the floor being shown, at dusk and at night.
     syncLamps(G) {
       const cut = G.interior?.cutaway;
-      const dark = lampLevel(world3d.daylightMood, G.time?.weatherAmount?.()?.cloud || 0);
+      const dark = lampLevel(world3d.daylightMood, presentationTime(G)?.weatherAmount?.()?.cloud || 0);
       this.syncWindows(G, dark);
       const level = cut?.active ? dark : 0;
       lampPick.length = 0;

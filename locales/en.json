@@ -620,5 +620,10 @@
   "photo.route.approach": "Push in",
   "photo.route.crane": "Crane up",
   "photo.route.pass": "Porch pass",
-  "photo.route.custom": "My shots"
+  "photo.route.custom": "My shots",
+  "furniture.harvestCooked": "You cooked {name} from your harvest.",
+  "data.item.turnip_soup.name": "Turnip Soup",
+  "data.item.turnip_soup.desc": "A warm dish made together from your garden harvest.",
+  "data.item.pumpkin_stew.name": "Pumpkin Stew",
+  "data.item.pumpkin_stew.desc": "A warm dish made together from your garden harvest."
 }

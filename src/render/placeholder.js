@@ -1,4 +1,5 @@
 // Temporary 2D placeholder until Three.js is wired in.
+import { presentationTime } from '../photo/photo.js';
 import { getActor } from '../core/actors.js';
 const LOC = {
   home_kitchen: { x: 6, z: -2 },
@@ -37,7 +38,7 @@ export function draw(G) {
     canvas.height = Math.round(h * dpr);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const band = G.time?.band || 'afternoon';
+  const band = presentationTime(G)?.band || 'afternoon';
   const [top, bottom, ground] = colorFor(band);
 
   const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -132,12 +133,12 @@ export function draw(G) {
     ctx.fillRect(ox - 7, oy - 16, 14, 22);
   }
 
-  if (G.time?.weather === 'rain') {
+  if (presentationTime(G)?.weather === 'rain') {
     ctx.strokeStyle = 'rgba(210,230,255,.45)';
     ctx.lineWidth = 1;
     for (let i = 0; i < 70; i++) {
-      const x = ((i * 97 + G.time.now * 40) % (w + 40)) - 20;
-      const y = ((i * 53 + G.time.now * 120) % (h + 40)) - 20;
+      const x = ((i * 97 + presentationTime(G).now * 40) % (w + 40)) - 20;
+      const y = ((i * 53 + presentationTime(G).now * 120) % (h + 40)) - 20;
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x - 3, y + 12);

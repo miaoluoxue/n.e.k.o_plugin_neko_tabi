@@ -2427,6 +2427,8 @@ test('mouse attacks and camera drags start only on the 3D viewport', () => {
 function useGame() {
   const ctx = furnitureGame();
   const { G } = ctx;
+  const savedCookedAt = economy.cookedAt;
+  economy.cookedAt = null;
   furniture.occupied.clear();
   furniture.claims.owner = null;
   furniture.claims.catgirl = null;
@@ -2449,6 +2451,7 @@ function useGame() {
   return {
     ...ctx, G, bed, chair,
     restore: () => {
+      economy.cookedAt = savedCookedAt;
       furniture.occupied.clear();
       furniture.claims.owner = null;
       furniture.claims.catgirl = null;
@@ -3422,10 +3425,13 @@ test('wallpaper is bought into stock, papered per room in placement mode, peeled
     economy.G = saved.G;
     furniture.closeBuild(G);
     restore();
-// --- photo mode ---
-import { photoSystem as photo, TIME_PRESETS, WEATHER_PRESETS } from '../src/photo/photo.js';
+  }
+});
 
-test('photo mode pins time and weather while filming and puts them back on exit', () => {
+// --- photo mode ---
+import { photoSystem as photo, TIME_PRESETS, WEATHER_PRESETS, presentationTime } from '../src/photo/photo.js';
+
+test('photo presets only change presentation, never the authoritative clock or weather', () => {
   const G = fakeGame();
   const savedTime = { now: time.now, weather: time.weather, weatherUntil: time.weatherUntil, nextWeather: time.nextWeather, locked: time.locked, calendar: time.calendar };
   try {
@@ -3435,25 +3441,26 @@ test('photo mode pins time and weather while filming and puts them back on exit'
     time.weatherUntil = time.now + 7200;
     time.sync(G);
     G.time = time;
+    G.photo = photo;
     G.homestead = { site: { x: 300, z: 292 } };
     assert.equal(photo.open(G), true);
     assert.equal(G.photoOpen, true);
     assert.equal(photo.drives(), false, 'follow camera: the owner can still walk');
     photo.setTime(G, TIME_PRESETS.indexOf(17.5 * 3600));
-    assert.equal(time.secondsOfDay, 17.5 * 3600);
-    assert.equal(time.locked, true);
+    assert.equal(presentationTime(G).secondsOfDay, 17.5 * 3600);
+    assert.equal(time.secondsOfDay, 9 * 3600);
     const now = time.now;
-    time.update(G);
-    assert.equal(time.now, now, 'the clock stands still');
+    time.advance(G, 60);
+    assert.equal(time.now, now + 60, 'follow world continues');
     photo.setWeather(G, WEATHER_PRESETS.indexOf('drizzle'));
-    assert.equal(time.weather, 'drizzle');
+    assert.equal(presentationTime(G).weather, 'drizzle');
+    assert.equal(time.weather, 'sunny');
     photo.cycleMode(G);
     assert.equal(photo.mode, 'free');
     assert.equal(photo.drives(), true);
     assert.equal(photo.close(G), true);
     assert.equal(G.photoOpen, false);
-    assert.equal(time.locked, false);
-    assert.equal(time.now, 3 * 86400 + 9 * 3600);
+    assert.equal(time.now, 3 * 86400 + 9 * 3600 + 60);
     assert.equal(time.weather, 'sunny');
   } finally {
     Object.assign(time, savedTime);
@@ -3705,4 +3712,111 @@ test('stuck behind a long wall she hops to the owner instead of pressing into it
     companion.command = saved.cmd;
     companion._bestDist = saved.best;
   }
+});
+
+
+test('undo preserves furniture and wallpaper bought after a placement and refuses missing stock', () => {
+  const { G, restore } = useGame();
+  try {
+    furniture._history.length = 0;
+    const mark = furniture.remember(G);
+    const chair = homestead.property.furniture.find((f) => f.id === 'chair');
+    const before = homestead.stockCount('chair');
+    furniture.pickup(G, chair.uid);
+    homestead.addStock(G, 'chair', 2);
+    assert.equal(furniture.undo(G).ok, true);
+    assert.equal(homestead.stockCount('chair'), before + 2);
+    const paper = 'wallpaper_sakura_dot';
+    homestead.addStock(G, paper, 1);
+    furniture.setWallpapers(JSON.parse(fs.readFileSync(new URL('../data/home/wallpapers.json', import.meta.url))).wallpapers);
+    furniture.remember(G);
+    assert.equal(furniture.applyWallpaper(G, 'bedroom', paper).ok, true);
+    homestead.addStock(G, paper, 2);
+    assert.equal(furniture.undo(G).ok, true);
+    assert.equal(homestead.stockCount(paper), 3);
+    furniture.remember(G);
+    furniture.pickup(G, chair.uid);
+    homestead.takeStock(G, 'chair', homestead.stockCount('chair'));
+    assert.equal(furniture.undo(G).ok, false);
+    assert.equal(furniture.canUndo(), true);
+    assert.equal(homestead.stockCount('chair'), 0);
+    assert.ok(mark >= 0);
+  } finally { furniture._history.length = 0; restore(); }
+});
+
+test('cook helper corridor rejects a bookshelf and falls back to a single dish', () => {
+  const { G, restore } = useGame();
+  const inv = economy.inventory;
+  try {
+    economy.inventory = {};
+    const stove = homestead.property.furniture.find((f) => f.id === 'stove');
+    assert.equal(furniture.safeSlot(G, stove.uid, 1), true, 'own stove excluded');
+    const spec = furniture.entry(stove.id).use.slots[1];
+    const point = { x: stove.x + spec.at[0] * Math.cos(stove.yaw) + spec.at[2] * Math.sin(stove.yaw), z: stove.z - spec.at[0] * Math.sin(stove.yaw) + spec.at[2] * Math.cos(stove.yaw) };
+    homestead.mutate(G, (p) => p.furniture.push({ uid: 'block-helper', id: 'bookshelf', floorId: stove.floorId, x: point.x, z: point.z, yaw: 0 }));
+    assert.equal(furniture.safeSlot(G, stove.uid, 1), false);
+    assert.equal(furniture.use(G, stove.uid, 1, 'catgirl'), null);
+    assert.equal(furniture.ownerUse(G, stove.uid), true);
+    furniture.syncUse(G, 4.1);
+    assert.equal(furniture.claims.catgirl, null);
+    assert.equal(economy.inventory.home_meal, 1);
+  } finally { economy.inventory = inv; restore(); }
+});
+
+test('harvest recipes persist ingredients reward and cooldown together with legacy fallback', () => {
+  const { G, restore } = useGame();
+  const inv = economy.inventory, recipes = furniture.recipes;
+  try {
+    furniture.recipes = JSON.parse(fs.readFileSync(new URL('../data/home/recipes.json', import.meta.url)));
+    economy.inventory = { turnip: 2, pumpkin: 1 };
+    const snapshots = [];
+    G.saveNow = () => snapshots.push(JSON.parse(JSON.stringify({ economy: economy.snapshot(), mood: catgirl.needs.mood })));
+    assert.equal(furniture.finishCooking(G, true).id, 'turnip_soup');
+    assert.equal(snapshots.length, 1);
+    assert.equal(snapshots[0].economy.inventory.turnip, undefined);
+    assert.equal(snapshots[0].economy.inventory.turnip_soup, 1);
+    assert.equal(snapshots[0].economy.cookedAt, G.time.now);
+    assert.equal(furniture.finishCooking(G, true), null);
+    assert.equal(economy.inventory.pumpkin, 1);
+    economy.cookedAt = migrate({ economy: snapshots[0].economy }).economy.cookedAt;
+    assert.equal(furniture.finishCooking(G, true), null, 'reload retains cooldown');
+    G.time.now += 3600;
+    assert.equal(furniture.finishCooking(G, true).id, 'pumpkin_stew');
+    G.time.now += 3600;
+    assert.equal(furniture.finishCooking(G, true).id, 'duo_meal');
+    G.time.now += 3600;
+    economy.inventory = { turnip: 2 };
+    const item = G.city.item;
+    G.city.item = () => null;
+    assert.equal(furniture.finishCooking(G, true), null);
+    assert.deepEqual(economy.inventory, { turnip: 2 });
+    G.city.item = item;
+  } finally { furniture.recipes = recipes; economy.inventory = inv; restore(); }
+});
+
+
+test('photo presentation cannot enter autosave and driven cameras pause all simulation phases', () => {
+  const G = fakeGame();
+  let cleared = 0, closed = 0, quality = 0, rebased = 0;
+  G.input = { clear: () => cleared++ };
+  G.ui = { closeBag: () => { G.bagOpen = false; closed++; } };
+  G.bagOpen = true;
+  G.autoQuality = { sample: (ms, active) => { if (!active) quality++; } };
+  G.time = { now: 86400 + 1200, secondsOfDay: 1200, weather: 'rain', rebased: () => rebased++, snapshot() { return { now: this.now, weather: this.weather }; } };
+  G.photo = photo;
+  photo.open(G);
+  photo.setTime(G, 2); photo.setWeather(G, 1);
+  assert.equal(presentationTime(G).weather, 'sunny');
+  assert.deepEqual(captureState(G).time, { now: 87600, weather: 'rain' });
+  assert.equal(closed, 1); assert.ok(cleared); assert.equal(quality, 1);
+  photo.setMode(G, 'free');
+  const ran = [];
+  G.systems = ['farm', 'time', 'economy', 'photo', 'world3d'].map((name) => ({ name, update: () => ran.push(name), fixedUpdate: () => ran.push(name), lateUpdate: () => ran.push(name) }));
+  updateSystems(G, 1); fixedUpdateSystems(G, 1); lateUpdateSystems(G, 1);
+  assert.deepEqual(ran, ['photo', 'world3d', 'photo', 'world3d', 'photo', 'world3d']);
+  photo.setMode(G, 'follow');
+  assert.equal(rebased, 1);
+  photo.close(G);
+  assert.ok(cleared >= 3);
+  assert.equal(G.time.now, 87600);
 });

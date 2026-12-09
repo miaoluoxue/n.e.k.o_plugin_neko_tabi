@@ -65,7 +65,10 @@ export const farmSystem = {
   },
 
   seasonAt(G = this.G) {
-    return (t) => G?.time?.seasonAt?.(t)?.id ?? G?.time?.season ?? 'spring';
+    const season = (t) => G?.time?.seasonAt?.(t)?.id ?? G?.time?.season ?? 'spring';
+    const span = (G?.time?.calendar?.seasonDays || 7) * 86400;
+    season.nextBoundary = (t) => (Math.floor(t / span) + 1) * span;
+    return season;
   },
 
   row(G, slot) {
@@ -119,9 +122,11 @@ export const farmSystem = {
     const crop = pick.crop;
     if (!crop) return { ok: false, reason: pick.held ? 'season' : 'seed' };
     if (!G.economy?.take?.(crop.seed, 1)) return { ok: false, reason: 'seed' };
-    this.write(G, slot, (p, r, now) => {
+    const planted = this.write(G, slot, (p, r, now) => {
+      if (r.crop) return false;
       Object.assign(r, emptyPlot(slot), { crop: crop.id, at: now, plantedAt: now });
     }, 'farm:plant');
+    if (!planted) { G.economy?.addItem?.(crop.seed, 1); return { ok: false }; }
     G.log?.(G.t('farm.planted', { name: this.itemName(G, crop.produce) }));
     G.events?.emit?.('farm:planted', { slot, crop: crop.id });
     return { ok: true, crop: crop.id };
@@ -145,8 +150,13 @@ export const farmSystem = {
     if (!crop || stageOf(v, crop) < 4) return { ok: false };
     const [a, b] = Array.isArray(crop.yield) ? crop.yield : [1, 1];
     const n = Math.max(1, Math.round(a + Math.random() * Math.max(0, b - a)));
-    this.write(G, slot, (p, r) => { Object.assign(r, emptyPlot(slot), { at: r.at }); }, 'farm:harvest');
-    G.economy?.addItem?.(crop.produce, n);
+    if (!G.economy?.addItem) return { ok: false };
+    const harvested = this.write(G, slot, (p, r) => {
+      if (r.crop !== crop.id || stageOf(r, crop) < 4) return false;
+      G.economy.addItem(crop.produce, n);
+      Object.assign(r, emptyPlot(slot), { at: r.at });
+    }, 'farm:harvest');
+    if (!harvested) return { ok: false };
     G.log?.(G.t('farm.harvested', { name: this.itemName(G, crop.produce), n }));
     G.events?.emit?.('farm:harvested', { slot, crop: crop.id, item: crop.produce, n });
     return { ok: true, item: crop.produce, n };

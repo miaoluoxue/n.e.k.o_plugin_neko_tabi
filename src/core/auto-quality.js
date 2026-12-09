@@ -1,6 +1,6 @@
 // Session-only adaptive quality with real-frame windows and conservative recovery.
 const LEVELS = ['low', 'med', 'high'];
-const PANELS = ['title', 'settings', 'shop', 'bag', 'journal', 'radial', 'map', 'build'];
+const PANELS = ['title', 'settings', 'shop', 'bag', 'journal', 'radial', 'map', 'build', 'photo'];
 export function canSampleQuality(G, doc = globalThis.document) {
   if (doc?.hidden || doc?.visibilityState === 'hidden' || doc?.hasFocus?.() === false
     || G.world3d?.ready !== true || G.loading || G.loadingOpen) return false;

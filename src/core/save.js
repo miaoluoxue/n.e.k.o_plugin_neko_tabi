@@ -44,7 +44,7 @@ export function defaultSave() {
       id: 'cabin', kind: 'cabin', packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter',
       floors: [], furniture: null, stock: null, wallpaper: {}, functional: [], farm: [], updatedAt: 0,
     },
-    economy: { coins: 30, inventory: {} },
+    economy: { coins: 30, inventory: {}, cookedAt: null },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
     combat: { selected: 'fire', mana: 100 },

@@ -1,6 +1,6 @@
 // Furniture use: slot points, reservations for the owner and the catgirl, and the owner's E prompts.
 import { getActor } from '../core/actors.js';
-import { localToCabin } from './layout.js';
+import { localToCabin, onFloor, footprintBox, boxesOverlap } from './layout.js';
 import { reportHostEvent } from '../plugin/host-events.js';
 
 const USE_LABEL = {
@@ -77,6 +77,40 @@ export const useMethods = {
     return out;
   },
 
+  // Check the helper's whole approach corridor, excluding the furniture being used.
+  safeSlot(G, uid, slot) {
+    const item = this.byUid(G, uid);
+    const spec = item && this.entry(item.id);
+    const seat = spec?.use?.slots?.[slot];
+    if (!seat?.helper) return true;
+    const property = G.homestead?.property;
+    if (this._safeProperty !== property) { this._safeProperty = property; this._safeSlots = new Map(); }
+    const key = this.slotKey(uid, slot);
+    if (this._safeSlots.has(key)) return this._safeSlots.get(key);
+    const safe = this.checkHelperSlot(G, item, seat);
+    this._safeSlots.set(key, safe);
+    return safe;
+  },
+
+  checkHelperSlot(G, item, seat) {
+    const uid = item.uid;
+    const space = this.space(G);
+    if (!space) return false;
+    const at = localToCabin(item, seat.at[0], seat.at[2], {});
+    const ap = localToCabin(item, seat.approach?.[0] ?? seat.at[0], seat.approach?.[1] ?? seat.at[2] + 0.6, {});
+    const pad = 0.3;
+    const box = { x0: Math.min(at.x, ap.x) - pad, x1: Math.max(at.x, ap.x) + pad, z0: Math.min(at.z, ap.z) - pad, z1: Math.max(at.z, ap.z) + pad };
+    for (const x of [box.x0, box.x1]) for (const z of [box.z0, box.z1]) {
+      if (!onFloor(space, item.floorId, x, z)) return false;
+    }
+    if ([...(space.walls[item.floorId] || []), ...(space.keepout[item.floorId] || [])].some((b) => boxesOverlap(box, b))) return false;
+    for (const other of this.placed(G)) {
+      const def = this.entry(other.id);
+      if (other.uid !== uid && other.floorId === item.floorId && def && def.place !== 'rug' && boxesOverlap(box, footprintBox(other, def))) return false;
+    }
+    return true;
+  },
+
   canUseSpec(spec, actorId) {
     return !!spec?.use && !(spec.use.catgirlOnly && actorId !== 'catgirl');
   },
@@ -101,7 +135,7 @@ export const useMethods = {
       const spec = this.entry(item.id);
       if (!this.canUseSpec(spec, actorId) || spec.use.type !== type) continue;
       for (const i of this.freeSlots(item.uid, actorId)) {
-        if (!this.slotPoint(G, item.uid, i, pt)) continue;
+        if (!this.safeSlot(G, item.uid, i) || !this.slotPoint(G, item.uid, i, pt)) continue;
         let d = near ? Math.hypot(pt.x - near.x, pt.z - near.z) : 0;
         // Helper slots (beside the stove) are only taken when the main one is busy.
         if (spec.use.slots[i].helper) d += 100;
@@ -123,7 +157,7 @@ export const useMethods = {
     if (who && who !== actorId) return null;
     const item = this.byUid(G, uid);
     const spec = item && this.entry(item.id);
-    if (!this.canUseSpec(spec, actorId) || !spec.use.slots?.[slot]) return null;
+    if (!this.canUseSpec(spec, actorId) || !spec.use.slots?.[slot] || !this.safeSlot(G, uid, slot)) return null;
     const prev = this.claims[actorId];
     if (prev && (prev.uid !== uid || prev.slot !== slot)) this.release(G, actorId);
     this.occupied.set(key, actorId);
@@ -324,7 +358,7 @@ export const useMethods = {
     // A reservation on a piece that no longer exists is dropped.
     for (const actorId of ACTORS) {
       const c = this.claims[actorId];
-      if (c && !this.byUid(G, c.uid)) this.release(G, actorId);
+      if (c && (!this.byUid(G, c.uid) || !this.safeSlot(G, c.uid, c.slot))) this.release(G, actorId);
     }
     const p = G.player;
     if (p?.using && (G.mode !== 'avatar' || !this.claims.owner)) this.release(G, 'owner');
@@ -334,7 +368,7 @@ export const useMethods = {
     if (G.mode === 'avatar' && G.companion?.command !== 'stay') {
       if (own && SHARE.has(own.type)) {
         if (!cat || cat.uid !== own.uid) {
-          const slot = this.freeSlots(own.uid, 'catgirl').find((i) => i !== own.slot);
+          const slot = this.freeSlots(own.uid, 'catgirl').find((i) => i !== own.slot && this.safeSlot(G, own.uid, i));
           if (slot !== undefined) {
             this.use(G, own.uid, slot, 'catgirl', 'share');
             if (own.type === 'sleep') G.log?.(G.t('furniture.shareBed'));
@@ -416,44 +450,59 @@ export const useMethods = {
     this.release(G, 'owner');
   },
 
-  cookDish(G) {
-    this._cookT = 0;
+  // Validate first, then publish inventory, cooldown and shared rewards before one save.
+  finishCooking(G, together = false) {
+    const economy = G.economy;
     const now = G.time?.now ?? 0;
-    const ready = !Number.isFinite(this._cookedAt) || now - this._cookedAt >= COOK_EVERY;
-    if (ready && G.economy?.addItem) {
-      this._cookedAt = now;
-      G.economy.addItem('home_meal', 1);
-      G.log?.(G.t('furniture.cooked'));
-      G.events?.emit?.('furniture:cooked', { id: 'home_meal' });
-    } else {
-      G.log?.(G.t('furniture.cookedRecently'));
+    if (!economy?.inventory || !Number.isFinite(now)) return null;
+    if (Number.isFinite(economy.cookedAt) && now - economy.cookedAt < COOK_EVERY) return null;
+    const recipe = together && (this.recipes || []).find((r) => r.output && Object.entries(r.ingredients || {}).length
+      && Object.entries(r.ingredients).every(([id, n]) => Number.isInteger(n) && n > 0 && (economy.inventory[id] || 0) >= n));
+    const id = recipe?.output || (together ? 'duo_meal' : 'home_meal');
+    if (!G.city?.item?.(id)) return null;
+    const inventory = { ...economy.inventory };
+    if (recipe) for (const [key, n] of Object.entries(recipe.ingredients)) {
+      inventory[key] -= n;
+      if (!inventory[key]) delete inventory[key];
     }
-    this.release(G, 'owner');
-    return ready;
-  },
-
-  // Cooking side by side: a better dish for the bag and a shared moment, at most once an hour.
-  cookTogether(G, claim) {
-    this._cookT = 0;
-    this._cookTogT = 0;
-    const now = G.time?.now ?? 0;
-    const ready = !Number.isFinite(this._cookedAt) || now - this._cookedAt >= COOK_EVERY;
-    if (ready && G.economy?.addItem) {
-      this._cookedAt = now;
-      G.economy.addItem('duo_meal', 1);
+    inventory[id] = (inventory[id] || 0) + 1;
+    economy.inventory = inventory;
+    economy.cookedAt = now;
+    if (together) {
       const cat = G.catgirl;
       if (cat?.needs) cat.needs.mood = Math.min(100, (cat.needs.mood || 0) + 4);
       if (cat?.relationship) cat.relationship.intimacy = Math.min(100, (cat.relationship.intimacy || 0) + 1);
+    }
+    G.saveNow?.();
+    return { id, harvest: !!recipe };
+  },
+
+  cookDish(G) {
+    this._cookT = 0;
+    const result = this.finishCooking(G);
+    if (result) {
+      G.log?.(G.t('furniture.cooked'));
+      G.events?.emit?.('furniture:cooked', { id: result.id });
+    } else G.log?.(G.t('furniture.cookedRecently'));
+    this.release(G, 'owner');
+    return !!result;
+  },
+
+  // Shared cooking uses a harvest recipe when available, with the basic dish as fallback.
+  cookTogether(G, claim) {
+    this._cookT = 0;
+    this._cookTogT = 0;
+    const result = this.finishCooking(G, true);
+    if (result) {
+      if (result.harvest) G.log?.(G.t('furniture.harvestCooked', { name: G.city?.item?.(result.id)?.name || result.id }));
       this._cookLine = ((this._cookLine ?? Math.floor(Math.random() * 3)) + 1) % 3;
       G.log?.(G.t(`furniture.cookTogether.${this._cookLine + 1}`));
       reportHostEvent('together', G.t('furniture.together.cook'), ['home', 'cook']);
-      G.events?.emit?.('furniture:cooked', { id: 'duo_meal', together: true });
+      G.events?.emit?.('furniture:cooked', { id: result.id, together: true });
       G.events?.emit?.('furniture:together', { uid: claim.uid, type: 'cook' });
-    } else {
-      G.log?.(G.t('furniture.cookedRecently'));
-    }
+    } else G.log?.(G.t('furniture.cookedRecently'));
     this.release(G, 'owner');
-    return ready;
+    return !!result;
   },
 
   sleepThrough(G) {

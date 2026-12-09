@@ -255,3 +255,43 @@ test('her watering spots are clear of every planter, the cabin wall and the fenc
     farm.water(G, i, 'catgirl');
   }
 });
+
+
+test('harvest saves the reward and empty plot together and cannot be repeated', () => {
+  const G = game();
+  G.inv.seed_turnip = 1;
+  farm.plant(G, 0); farm.water(G, 0);
+  G.time.now += 13 * H;
+  const snapshots = [];
+  G.saveNow = () => snapshots.push(JSON.parse(JSON.stringify({ home: homestead.snapshot(), inv: G.inv })));
+  assert.equal(farm.harvest(G, 0).ok, true);
+  assert.equal(snapshots.length, 1);
+  assert.equal(snapshots[0].home.farm[0].crop, null);
+  assert.ok(snapshots[0].inv.turnip >= 2);
+  assert.equal(farm.harvest(G, 0).ok, false);
+  assert.equal(snapshots.length, 1);
+});
+
+test('growth splits non-hour season and wet boundaries identically across saves', () => {
+  const boundary = 7 * 86400 + 1800;
+  const season = (t) => t < boundary ? 'spring' : 'summer';
+  season.nextBoundary = (t) => t < boundary ? boundary : Infinity;
+  const crop = { hours: 24, seasons: ['spring'] };
+  const a = { ...emptyPlot(0), crop: 'x', at: boundary - 2700, wetUntil: boundary + 900 };
+  const b = { ...a };
+  settlePlot(a, crop, boundary + 3600, season);
+  for (let t = b.at + 157; t < boundary + 3600; t += 157) settlePlot(b, crop, t, season);
+  settlePlot(b, crop, boundary + 3600, season);
+  assert.equal(a.growth, 0.75);
+  assert.ok(Math.abs(b.growth - a.growth) < 1e-9);
+});
+
+test('rejected harvest mutation grants nothing', () => {
+  const G = game();
+  G.inv.seed_turnip = 1; farm.plant(G, 0); farm.water(G, 0); G.time.now += 13 * H;
+  const mutate = homestead.mutate;
+  homestead.mutate = () => false;
+  try { assert.equal(farm.harvest(G, 0).ok, false); assert.equal(G.inv.turnip, undefined); }
+  finally { homestead.mutate = mutate; }
+  assert.equal(farm.stage(G, 0), 4);
+});

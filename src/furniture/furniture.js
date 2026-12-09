@@ -42,9 +42,10 @@ export const furnitureSystem = {
     this.G = G;
     G.furniture = this;
     try {
-      const [res, vres, wres] = await Promise.all([
-        fetch('data/home/furniture.json'), fetch('data/home/variants.json'), fetch('data/home/wallpapers.json'),
+      const [res, vres, wres, rres] = await Promise.all([
+        fetch('data/home/furniture.json'), fetch('data/home/variants.json'), fetch('data/home/wallpapers.json'), fetch('data/home/recipes.json'),
       ]);
+      this.recipes = rres.ok ? await rres.json() : [];
       if (res.ok) this.setCatalog(await res.json());
       if (vres.ok) this.setVariants((await vres.json())?.variants);
       if (wres.ok) this.setWallpapers((await wres.json())?.wallpapers);
@@ -251,13 +252,13 @@ export const furnitureSystem = {
   },
 
   // --- undo and reset ---------------------------------------------------------
-  // Runtime history of furniture + stock before each change made in the placement mode.
+  // Runtime placement history; stock is reversed by quantity delta, never restored wholesale.
   _history: [],
 
   remember(G) {
     const p = G?.homestead?.property;
     if (!p) return -1;
-    this._history.push({ furniture: JSON.parse(JSON.stringify(p.furniture)), stock: { ...p.stock }, wallpaper: { ...p.wallpaper } });
+    this._history.push({ furniture: JSON.parse(JSON.stringify(p.furniture)), wallpaper: { ...p.wallpaper } });
     if (this._history.length > 30) this._history.shift();
     return this._history.length - 1;
   },
@@ -272,14 +273,25 @@ export const furnitureSystem = {
 
   undo(G) {
     const h = G?.homestead;
-    const last = this._history.pop();
+    const last = this._history.at(-1);
     if (!h || h.packed || !last) return { ok: false, reason: 'empty' };
     this.releaseAll?.(G);
-    h.mutate(G, (p) => {
+    const restored = h.mutate(G, (p) => {
+      const delta = {};
+      const count = (rows, sign) => {
+        for (const id of rows) delta[id] = (delta[id] || 0) + sign;
+      };
+      count(p.furniture.map((f) => f.id), 1);
+      count(Object.values(p.wallpaper || {}), 1);
+      count(last.furniture.map((f) => f.id), -1);
+      count(Object.values(last.wallpaper || {}), -1);
+      if (Object.entries(delta).some(([id, n]) => (p.stock[id] || 0) + n < 0)) return false;
+      for (const [id, n] of Object.entries(delta)) p.stock[id] = (p.stock[id] || 0) + n;
       p.furniture = last.furniture;
-      p.stock = last.stock;
-      if (last.wallpaper) p.wallpaper = last.wallpaper;
+      p.wallpaper = last.wallpaper || {};
     }, 'furniture:undo');
+    if (!restored) return { ok: false, reason: 'stock' };
+    this._history.pop();
     if (this.build.held) this.build.held = null;
     G.log?.(G.t('build.undone'));
     G.events?.emit?.('furniture:moved', { uid: null, id: null });

@@ -274,3 +274,9 @@ button[hidden] { display: none; }
   #wm-title { font-size: 20px; }
   .wm-hint { display: none; }
 }
+
+/* Photo mode: every UI layer out of the shot; only the small key card stays until it fades. */
+body.photo-mode #hud, body.photo-mode #spellbar, body.photo-mode #radial, body.photo-mode #worldmap,
+body.photo-mode #shop, body.photo-mode #bag, body.photo-mode #journal, body.photo-mode #settings { display: none !important; }
+#photo-help { position: fixed; left: 16px; bottom: 16px; z-index: 60; max-width: 440px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(20, 24, 32, .55); color: #f4f1ea; font-size: 12px; line-height: 1.6; white-space: pre-line; pointer-events: none; }

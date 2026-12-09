@@ -128,6 +128,7 @@ export const uiSystem = Object.assign({
     window.addEventListener('pointermove', wake, { passive: true });
     window.addEventListener('keydown', wake);
     window.addEventListener('keydown', (e) => {
+      if (G.photoOpen) return;
       if (e.code === 'Escape' && !e.repeat) {
         if (G.buildOpen) { G.furniture?.closeBuild?.(G); return; }
         if (G.mapOpen) { this.closeWorldMap(); return; }

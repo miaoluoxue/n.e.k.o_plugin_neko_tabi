@@ -199,6 +199,27 @@ export function createCutawayView(world3d) {
     return id === '2F' ? 3.27 : 0.57;
   }
 
+  // Indoors the small yard plants and the porch cast shadows nobody can see from inside; each caster is another draw.
+  const quiet = [];
+  let quietOn = false;
+  function setQuietShadows(on) {
+    if (on === quietOn) return;
+    quietOn = on;
+    if (on) {
+      quiet.length = 0;
+      for (const child of world3d.homeGroup?.children || []) {
+        if (!/^plant_(flower|bush)/.test(child.name || '')) continue;
+        child.traverse((o) => { if (o.isMesh && o.castShadow) quiet.push(o); });
+      }
+      const porch = world3d.cabinShell?.layers?.porch;
+      porch?.traverse?.((o) => { if (o.isMesh && o.castShadow) quiet.push(o); });
+      for (const o of quiet) o.castShadow = false;
+    } else {
+      for (const o of quiet) o.castShadow = true;
+      quiet.length = 0;
+    }
+  }
+
   function rebuildCandidates() {
     excluded.clear();
     if (world3d.homeGroup) excluded.add(world3d.homeGroup);
@@ -219,7 +240,7 @@ export function createCutawayView(world3d) {
       const cfg = config(G);
       const focusId = G.mode === 'avatar' ? 'owner' : 'catgirl';
       const actor = getActor(G, focusId);
-      const nextActive = !G.homestead?.packed && actor?.space === 'home' && !!world3d.cabinShell;
+      const nextActive = !G.homestead?.packed && actor?.space === 'home' && !!world3d.cabinShell && !G.photo?.exterior?.();
       const nextFloor = nextActive ? (G.interior?._overrideFloor || actor.floor || '1F') : null;
       const wasActive = active;
       active = nextActive;
@@ -276,6 +297,7 @@ export function createCutawayView(world3d) {
 
     syncHome(G) {
       const shell = world3d.cabinShell;
+      setQuietShadows(active && !!shell);
       if (!active || !shell) {
         if (world3d.cabinOutdoor) world3d.cabinOutdoor.visible = true;
         if (cutawayAttached) shell.cutaway.visible = false;

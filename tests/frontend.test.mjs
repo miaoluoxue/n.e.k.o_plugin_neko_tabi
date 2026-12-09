@@ -2113,6 +2113,12 @@ test('createCutawayView coordinates layer hiding, camera clamp, fog veil and 20m
     homeGroup.position.set(300, 10, 292);
     const cabinOutdoor = shell.model.clone(true);
     homeGroup.add(cabinOutdoor);
+    const flower = new THREE.Group();
+    flower.name = 'plant_flower_2';
+    const petal = new THREE.Mesh(new THREE.SphereGeometry(0.2), new THREE.MeshBasicMaterial());
+    petal.castShadow = true;
+    flower.add(petal);
+    homeGroup.add(flower);
     const near = new THREE.Mesh(new THREE.SphereGeometry(1), mat);
     near.position.set(308, 10, 292);
     const far = new THREE.Mesh(new THREE.SphereGeometry(1), mat);
@@ -2137,6 +2143,7 @@ test('createCutawayView coordinates layer hiding, camera clamp, fog veil and 20m
 
     cutaway.syncHome(G);
     assert.equal(cabinOutdoor.visible, false);
+    assert.equal(petal.castShadow, false, 'yard flowers stop casting shadows indoors');
     assert.equal(shell.cutaway.visible, true);
     assert.equal(shell.layers.roof.visible, false);
     assert.equal(shell.layers.balcony.visible, false);
@@ -2188,6 +2195,7 @@ test('createCutawayView coordinates layer hiding, camera clamp, fog veil and 20m
     assert.equal(world3d.dist, 20);
     cutaway.syncHome(G);
     assert.equal(cabinOutdoor.visible, true);
+    assert.equal(petal.castShadow, true, 'and cast them again outside');
     G.player.pos = { x: 300.5, y: 10.57, z: 290.5 };
     cutaway.syncCamera(G, 0.1);
     cutaway.syncHome(G);
@@ -3184,5 +3192,290 @@ test('coming home after a while she greets the owner; not when asleep or away', 
     catgirl.needs.social = saved.social;
     catgirl.activity = saved.act;
     restore();
+  }
+});
+
+// --- photo mode ---
+import { photoSystem as photo, TIME_PRESETS, WEATHER_PRESETS } from '../src/photo/photo.js';
+
+test('photo mode pins time and weather while filming and puts them back on exit', () => {
+  const G = fakeGame();
+  const savedTime = { now: time.now, weather: time.weather, weatherUntil: time.weatherUntil, nextWeather: time.nextWeather, locked: time.locked, calendar: time.calendar };
+  try {
+    time.calendar = calendar;
+    time.now = 3 * 86400 + 9 * 3600;
+    time.weather = 'sunny';
+    time.weatherUntil = time.now + 7200;
+    time.sync(G);
+    G.time = time;
+    G.homestead = { site: { x: 300, z: 292 } };
+    assert.equal(photo.open(G), true);
+    assert.equal(G.photoOpen, true);
+    assert.equal(photo.drives(), false, 'follow camera: the owner can still walk');
+    photo.setTime(G, TIME_PRESETS.indexOf(17.5 * 3600));
+    assert.equal(time.secondsOfDay, 17.5 * 3600);
+    assert.equal(time.locked, true);
+    const now = time.now;
+    time.update(G);
+    assert.equal(time.now, now, 'the clock stands still');
+    photo.setWeather(G, WEATHER_PRESETS.indexOf('drizzle'));
+    assert.equal(time.weather, 'drizzle');
+    photo.cycleMode(G);
+    assert.equal(photo.mode, 'free');
+    assert.equal(photo.drives(), true);
+    assert.equal(photo.close(G), true);
+    assert.equal(G.photoOpen, false);
+    assert.equal(time.locked, false);
+    assert.equal(time.now, 3 * 86400 + 9 * 3600);
+    assert.equal(time.weather, 'sunny');
+  } finally {
+    Object.assign(time, savedTime);
+    photo.active = false;
+  }
+});
+
+test('photo cameras: orbit circles the cabin, free flies along the view and stays above ground', () => {
+  const G = fakeGame();
+  G.homestead = { site: { x: 100, z: 50 } };
+  G.world = { heightAt: () => 2 };
+  const pressed = new Set();
+  G.input = { held: (a) => pressed.has(a), clear() {} };
+  const camera = new THREE.PerspectiveCamera();
+  const world3d = { camera, yaw: 0, pitch: 0, homeGroup: { position: { y: 2 } } };
+  G.world3d = world3d;
+  try {
+    photo.open(G);
+    assert.equal(photo.applyCamera(G, camera, world3d), false, 'follow leaves the game camera alone');
+    photo.setMode(G, 'orbit');
+    photo.orbit.angle = 0;
+    photo.orbit.radius = 10;
+    photo.applyCamera(G, camera, world3d);
+    assert.deepEqual([camera.position.x, camera.position.z], [100, 60]);
+    photo.update(G, 1);
+    photo.applyCamera(G, camera, world3d);
+    assert.ok(camera.position.x > 100, 'moves round');
+    photo.setMode(G, 'free');
+    photo.cam.x = 0; photo.cam.y = 5; photo.cam.z = 0;
+    pressed.add('forward');
+    photo.update(G, 1);
+    // yaw 0 looks toward -z
+    assert.ok(photo.cam.z < -1 && Math.abs(photo.cam.x) < 1e-9);
+    pressed.clear();
+    pressed.add('descend');
+    for (let i = 0; i < 20; i++) photo.update(G, 1);
+    assert.ok(photo.cam.y >= 2.4 - 1e-9, 'not below the ground');
+  } finally {
+    photo.close(G);
+  }
+});
+
+import { PRESET_ROUTES, buildRoute, sampleRoute, routeDone, toWorld, toLocal } from '../src/photo/route.js';
+
+test('photo routes: open routes start and stop on their keys, loops wrap, cabin frame round-trips', () => {
+  const open = buildRoute({ id: 't', keys: [
+    { x: 0, y: 2, z: 10, lx: 0, ly: 1, lz: 0 },
+    { x: 10, y: 2, z: 10, lx: 0, ly: 1, lz: 0 },
+    { x: 10, y: 6, z: 0, lx: 0, ly: 1, lz: 0 },
+  ] });
+  assert.equal(open.loop, false);
+  assert.ok(open.length > 15);
+  const a = sampleRoute(open, 0);
+  assert.deepEqual([a.x, a.y, a.z], [0, 2, 10]);
+  const b = sampleRoute(open, open.length * 2);
+  assert.deepEqual([b.x, b.y, b.z], [10, 6, 0]);
+  assert.equal(routeDone(open, open.length), true);
+  const ring = buildRoute(PRESET_ROUTES.find((r) => r.id === 'orbitLow'));
+  assert.equal(ring.loop, true);
+  const r0 = sampleRoute(ring, 0);
+  const r1 = sampleRoute(ring, ring.length);
+  assert.ok(Math.abs(r0.x - r1.x) < 1e-9 && Math.abs(r0.z - r1.z) < 1e-9, 'a loop closes on itself');
+  assert.equal(routeDone(ring, ring.length * 5), false);
+  assert.equal(sampleRoute(buildRoute({ keys: [{ x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 1 }] }), 0), null, 'one key is not a route');
+  for (const def of PRESET_ROUTES) assert.ok(buildRoute(def).length > 0, def.id);
+  const site = { x: 300, z: 290, yaw: 0.7 };
+  const local = { x: 3, y: 2, z: -4, lx: 1, ly: 1.5, lz: 2 };
+  const back = toLocal(toWorld(local, site, 12), site, 12);
+  for (const f of Object.keys(local)) assert.ok(Math.abs(back[f] - local[f]) < 0.011, f);
+});
+
+test('photo route camera: K records free-camera shots, the custom route plays them, the cabin stays whole', () => {
+  const G = fakeGame();
+  G.homestead = { site: { x: 100, z: 50 } };
+  G.world = { heightAt: () => 0 };
+  G.input = { held: () => false, clear() {} };
+  const camera = new THREE.PerspectiveCamera();
+  const world3d = { camera, yaw: 0, pitch: 0, homeGroup: { position: { y: 0 } }, camTarget: new THREE.Vector3() };
+  G.world3d = world3d;
+  const savedKeys = photo.customKeys;
+  try {
+    photo.customKeys = [];
+    photo.open(G);
+    assert.equal(photo.exterior(), false, 'follow keeps the normal dollhouse');
+    photo.setMode(G, 'free');
+    assert.equal(photo.exterior(), true);
+    photo.cutaway = true;
+    assert.equal(photo.exterior(), false, 'X brings the cut back');
+    photo.cutaway = false;
+    photo.cam.x = 100; photo.cam.y = 3; photo.cam.z = 70;
+    photo.addKey(G);
+    photo.cam.x = 120; photo.cam.y = 5; photo.cam.z = 60;
+    photo.addKey(G);
+    assert.equal(photo.customKeys.length, 2);
+    assert.deepEqual([photo.customKeys[0].x, photo.customKeys[0].z, photo.customKeys[0].lz], [0, 20, 10], 'stored in cabin metres');
+    photo.setMode(G, 'route');
+    const list = photo.routeList();
+    assert.equal(list[list.length - 1].id, 'custom');
+    photo.selectRoute(G, list.length - 1);
+    photo.applyCamera(G, camera, world3d);
+    assert.deepEqual([camera.position.x, camera.position.y, camera.position.z], [100, 3, 70]);
+    for (let i = 0; i < 200; i++) photo.update(G, 0.1);
+    photo.applyCamera(G, camera, world3d);
+    assert.ok(Math.abs(camera.position.x - 120) < 1e-6 && Math.abs(camera.position.z - 60) < 1e-6, 'ends on the last shot');
+    photo.restartRoute();
+    photo.routePaused = true;
+    photo.update(G, 5);
+    assert.equal(photo.routeDist, 0, 'paused');
+    photo.removeKey();
+    assert.equal(photo.routeList().some((r) => r.id === 'custom'), false, 'one shot is not a route');
+  } finally {
+    photo.close(G);
+    photo.customKeys = savedKeys;
+  }
+});
+
+test('while the photo camera drives, the owner, spells and E stand down', () => {
+  for (const [file, pattern] of [
+    ['../src/player/player.js', /G\.photo\?\.drives\?\.\(\) \|\| G\.buildOpen\) return;/],
+    ['../src/combat/combat.js', /!G\.photo\?\.drives\?\.\(\)/],
+    ['../src/interact/interact.js', /G\.photo\?\.drives\?\.\(\)/],
+    ['../src/render/three-world.js', /G\.photo\?\.applyCamera\?\.\(G, this\.camera, this\)/],
+    ['../src/render/cutaway-view.js', /!G\.photo\?\.exterior\?\.\(\)/],
+  ]) assert.match(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), pattern, file);
+});
+
+// --- emote bubbles ---
+import { emoteFor, EMOTES } from '../src/catgirl/emote.js';
+
+test('emote bubble follows what she is doing', () => {
+  const G = { time: { now: 100 }, furniture: { claims: { catgirl: null } } };
+  const cat = { activity: null, asked: false, idea: null, _petAt: undefined };
+  const comp = { pose: 'stand', using: null };
+  G.catgirl = cat;
+  G.companion = comp;
+  assert.equal(emoteFor(G), null);
+  cat.idea = { text: 'idea.stay' };
+  assert.equal(emoteFor(G), 'idea');
+  cat.idea = null;
+  cat.asked = true;
+  assert.equal(emoteFor(G), 'exclaim', 'just asked, still on the way');
+  cat.asked = false;
+  cat.activity = { id: 'cook' };
+  comp.using = { uid: 'f4', slot: 0 };
+  assert.equal(emoteFor(G), 'steam');
+  cat.activity = { id: 'sleep' };
+  comp.pose = 'lie';
+  assert.equal(emoteFor(G), 'zzz');
+  comp.pose = 'sit';
+  cat.activity = null;
+  G.furniture.claims.catgirl = { type: 'sit', reason: 'share' };
+  assert.equal(emoteFor(G), 'heart', 'sitting together');
+  G.furniture.claims.catgirl = { type: 'watch', reason: 'activity' };
+  assert.equal(emoteFor(G), 'note');
+  cat._petAt = 98;
+  assert.equal(emoteFor(G), 'heart', 'just patted');
+  G.time.now = 110;
+  assert.equal(emoteFor(G), 'note');
+  assert.equal(EMOTES.length, 6);
+});
+
+test('emote bubble shows the right icon, rises above her head and hides', async () => {
+  const { createEmoteBubble } = await import('../src/render/emote-bubble.js');
+  const scene = new THREE.Scene();
+  const b = createEmoteBubble(scene);
+  b.update('heart', 1, 2, 3, 0.1);
+  assert.equal(b.current, 'heart');
+  assert.equal(b.sprite.visible, true);
+  assert.ok(b.sprite.position.y > 2.2);
+  b.update(null, 1, 2, 3, 0.1);
+  assert.equal(b.sprite.visible, false);
+  b.update('zzz', 0, 0, 0, 0.1);
+  b.hide();
+  assert.equal(b.sprite.visible, false);
+});
+
+// --- outdoor local avoidance ---
+function avoidGame(colliders) {
+  const G = fakeGame();
+  // circles { x, z, r } and boxes { x0, z0, x1, z1 } pushed out like the collision system does
+  G.collision = {
+    resolve(p, radius) {
+      let hit = false;
+      for (const c of colliders) {
+        if (c.r) {
+          const dx = p.x - c.x; const dz = p.z - c.z; const d = Math.hypot(dx, dz); const rr = c.r + radius;
+          if (d < rr) { const k = d > 1e-6 ? rr / d : 1; p.x = c.x + (d > 1e-6 ? dx * k : rr); p.z = c.z + (d > 1e-6 ? dz * k : 0); hit = true; }
+        } else {
+          const qx = Math.max(c.x0, Math.min(c.x1, p.x)); const qz = Math.max(c.z0, Math.min(c.z1, p.z));
+          const ex = p.x - qx; const ez = p.z - qz; const d = Math.hypot(ex, ez);
+          if (d < radius) {
+            if (d > 1e-6) { p.x = qx + ex / d * radius; p.z = qz + ez / d * radius; } else { p.z = c.z1 + radius; }
+            hit = true;
+          }
+        }
+      }
+      return hit;
+    },
+    groundAt: () => 0,
+  };
+  G.world = { heightAt: () => 0, isHome: () => false };
+  G.player = { pos: { x: 0, y: 0, z: 0 }, yaw: 0, flying: false };
+  G.mode = 'avatar';
+  return G;
+}
+
+test('following outdoors she walks round a tree instead of through it', () => {
+  const G = avoidGame([{ x: 0, z: 5, r: 1.2 }]);
+  const saved = { pos: { ...companion.pos }, mode: companion.mode, cmd: companion.command, best: companion._bestDist };
+  try {
+    companion.mode = 'avatar';
+    companion.command = 'follow';
+    companion._bestDist = Infinity;
+    companion.pos.x = 0; companion.pos.y = 0; companion.pos.z = 10;
+    G.player.pos = { x: -1.8, y: 0, z: -1.2 };   // her follow spot is just past the tree
+    let minGap = Infinity;
+    for (let i = 0; i < 200; i++) {
+      companion.update(G, 0.05);
+      minGap = Math.min(minGap, Math.hypot(companion.pos.x, companion.pos.z - 5) - 1.2);
+    }
+    assert.ok(minGap > 0.2, `kept clear of the trunk (gap ${minGap.toFixed(2)})`);
+    assert.ok(Math.hypot(companion.pos.x - 0, companion.pos.z - 0) < 0.5, 'reached her spot beside the owner');
+  } finally {
+    Object.assign(companion.pos, saved.pos);
+    companion.mode = saved.mode;
+    companion.command = saved.cmd;
+    companion._bestDist = saved.best;
+  }
+});
+
+test('stuck behind a long wall she hops to the owner instead of pressing into it', () => {
+  const G = avoidGame([{ x0: -40, z0: 4.8, x1: 40, z1: 5.2 }]);
+  const saved = { pos: { ...companion.pos }, mode: companion.mode, cmd: companion.command, best: companion._bestDist };
+  let hopped = 0;
+  G.events = { emit: (n) => { if (n === 'companion:hopped') hopped += 1; } };
+  try {
+    companion.mode = 'avatar';
+    companion.command = 'follow';
+    companion._bestDist = Infinity;
+    companion._stuckT = 0;
+    companion.pos.x = 0; companion.pos.y = 0; companion.pos.z = 12;
+    G.player.pos = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < 200 && !hopped; i++) companion.update(G, 0.05);
+    assert.equal(hopped, 1);
+    assert.ok(companion.pos.z < 4.8, 'now on the owner\'s side of the wall');
+  } finally {
+    Object.assign(companion.pos, saved.pos);
+    companion.mode = saved.mode;
+    companion.command = saved.cmd;
+    companion._bestDist = saved.best;
   }
 });

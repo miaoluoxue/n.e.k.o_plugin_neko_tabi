@@ -92,6 +92,12 @@ export const timeSystem = {
 
   update(G) {
     const real = Date.now();
+    // Pinned by photo mode: the clock stands still and nothing is caught up afterwards.
+    if (this.locked) {
+      this.lastReal = real;
+      this.sync(G);
+      return;
+    }
     if (G.settingsOpen) {
       this.lastReal = real;
       this.sync(G);

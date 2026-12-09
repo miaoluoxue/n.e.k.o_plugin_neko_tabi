@@ -543,5 +543,20 @@
   "location.yard": "院子",
   "location.meadow": "花甸",
   "location.lake": "镜湖",
-  "location.shop": "杂货店"
+  "location.shop": "杂货店",
+  "photo.help": "拍摄模式 · F2 / Esc 退出\n镜头：{mode}（V 切换）· 时间：{time}（N）· 天气：{weather}（G）· 速度 {speed}（[ ]）· 小屋：{cut}（X）\n自由镜头：WASD 移动 · Space/C 升降 · Shift 加速 · 拖动转向 · K 记录机位（已记 {keys} 个）· Backspace 删掉最后一个 · Shift+Backspace 清空\n路线镜头：{route}{paused}（B 切换）· Space 暂停 · R 从头播放 · J 气泡开关 · H 显示/隐藏本提示",
+  "photo.live": "实时",
+  "photo.mode.follow": "跟随",
+  "photo.mode.free": "自由",
+  "photo.mode.orbit": "环绕小屋",
+  "photo.mode.route": "路线",
+  "photo.paused": "（已暂停）",
+  "photo.cut.on": "剖面",
+  "photo.cut.off": "完整外观",
+  "photo.route.orbitLow": "低空环绕",
+  "photo.route.orbitHigh": "高空环绕",
+  "photo.route.approach": "推近小屋",
+  "photo.route.crane": "升空俯瞰",
+  "photo.route.pass": "门前横移",
+  "photo.route.custom": "我的机位"
 }

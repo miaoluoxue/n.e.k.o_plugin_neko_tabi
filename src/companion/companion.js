@@ -6,6 +6,11 @@ import { buildRoutes, findRoute } from '../interior/path.js';
 const EASE = 4;
 const MAX_SPEED = 8;
 const SNAP_DIST = 80;
+// Local avoidance: headings tried in turn (radians off the straight line), probe distance and body size.
+const DETOURS = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8];
+const PROBE = 0.9;
+const BODY = 0.3;
+const STUCK_AFTER = 2.5;   // seconds without getting closer before she hops to the owner's side
 // Cabin-local box inside which she follows indoor routes (house, porch and a margin around it).
 const nearCabin = (p) => p.x > -9 && p.x < 9 && p.z > -10 && p.z < 9;
 
@@ -30,6 +35,11 @@ export const companionSystem = {
   _wl: { x: 0, z: 0 },
   _tl: { x: 0, z: 0 },
   _using: { uid: null, slot: 0 },
+  _probe: { x: 0, y: 0, z: 0 },
+  _dir: { x: 0, z: 0 },
+  _side: 1,
+  _stuckT: 0,
+  _bestDist: Infinity,
   _stair: { x: 0, y: 0, z: 0, yaw: 0 },
   _local: { x: 0, z: 0 },
 
@@ -144,6 +154,95 @@ export const companionSystem = {
     return this._way;
   },
 
+  // True when a body standing at (x, z) would be pushed out of a tree, house, fence or wall.
+  blocked(G, x, z, y) {
+    const c = G.collision;
+    if (!c?.resolve) return false;
+    const p = this._probe;
+    p.x = x;
+    p.y = y;
+    p.z = z;
+    c.resolve(p, BODY, 1.2);
+    return Math.abs(p.x - x) + Math.abs(p.z - z) > 0.02;
+  },
+
+  // Heading toward (ux, uz) bent left or right just enough to keep clear of what is ahead; keeps the side it chose.
+  avoidDir(G, ux, uz) {
+    const out = this._dir;
+    for (let i = 0; i < DETOURS.length; i++) {
+      const a = DETOURS[i] * this._side;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const dx = ux * c - uz * s;
+      const dz = ux * s + uz * c;
+      if (!this.blocked(G, this.pos.x + dx * PROBE, this.pos.z + dz * PROBE, this.pos.y)) {
+        if (i > 0 && DETOURS[i] < 0) this._side = -this._side;
+        out.x = dx;
+        out.z = dz;
+        return out;
+      }
+    }
+    out.x = ux;
+    out.z = uz;
+    return out;
+  },
+
+  // Walks `step` metres toward (tx, tz) around obstacles; if she makes no progress for a while she hops beside the owner.
+  stepAround(G, tx, tz, step, dt, onStuck = 'owner') {
+    const dx = tx - this.pos.x;
+    const dz = tz - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-4) return;
+    const dir = this.avoidDir(G, dx / d, dz / d);
+    this.pos.x += dir.x * step;
+    this.pos.z += dir.z * step;
+    G.collision?.resolve?.(this.pos, BODY, 1.2);
+    // Progress check: getting at least 0.3 m closer every few seconds, or she is stuck.
+    // A goal that moved further away (the owner walked on) restarts the check.
+    if (d > this._bestDist + 0.5) this._bestDist = d;
+    if (d < this._bestDist - 0.3 || d < 2.5) {
+      this._bestDist = d;
+      this._stuckT = 0;
+    } else {
+      this._stuckT += dt;
+      if (this._stuckT > STUCK_AFTER) {
+        this._stuckT = 0;
+        this._bestDist = Infinity;
+        if (onStuck === 'owner') this.hopBehindOwner(G);
+        else this.hopAhead(G, tx, tz);
+      }
+    }
+  },
+
+  // On her own (observation mode): skip a little way past whatever holds her up, or to the goal itself.
+  hopAhead(G, tx, tz) {
+    const dx = tx - this.pos.x;
+    const dz = tz - this.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    for (let k = 2.5; k < d; k += 1.5) {
+      const x = this.pos.x + (dx / d) * k;
+      const z = this.pos.z + (dz / d) * k;
+      const y = this.groundAt(G, x, z, this.pos.y);
+      if (!this.blocked(G, x, z, y)) { this.placeAt(G, x, z, y); return; }
+    }
+    this.placeAt(G, tx, tz);
+  },
+
+  hopBehindOwner(G) {
+    const p = G.player?.pos;
+    if (!p) return;
+    const yaw = G.player.yaw || 0;
+    for (const back of [1.4, 0.8, 0]) {
+      const x = p.x - Math.sin(yaw) * back;
+      const z = p.z - Math.cos(yaw) * back;
+      if (back === 0 || !this.blocked(G, x, z, p.y)) {
+        this.placeAt(G, x, z, p.y);
+        G.events?.emit?.('companion:hopped');
+        return;
+      }
+    }
+  },
+
   // Indoors she keeps to the target floor (walking past the stairs must not lift her a storey).
   walkHeight(G, t) {
     if (t.floor && G.interior?.locate) {
@@ -214,8 +313,13 @@ export const companionSystem = {
           tz = loc.z;
         }
         const k = 1 - Math.exp(-6 * dt);
-        this.pos.x += (tx - this.pos.x) * k;
-        this.pos.z += (tz - this.pos.z) * k;
+        if (G.player.flying || !G.collision?.resolve) {
+          this.pos.x += (tx - this.pos.x) * k;
+          this.pos.z += (tz - this.pos.z) * k;
+        } else {
+          // Same easing as before, but steered round trees, houses, fences and walls.
+          this.stepAround(G, tx, tz, Math.hypot(tx - this.pos.x, tz - this.pos.z) * k, dt);
+        }
         const ground = this.groundAt(G, this.pos.x, this.pos.z, this.pos.y);
         this.pos.y = G.player.flying ? G.player.pos.y + 0.85 : ground + (this.form === 'qpet' ? 0.05 : 0);
       }
@@ -252,8 +356,13 @@ export const companionSystem = {
         const waypoint = aim !== t && Math.hypot(aim.x - t.x, aim.z - t.z) > 1e-3;
         const ease = waypoint ? Math.min(dist, Math.max(2.5 * dt, dist * (1 - Math.exp(-EASE * dt)))) : dist * (1 - Math.exp(-EASE * dt));
         const step = Math.min(ease, MAX_SPEED * dt);
-        this.pos.x += (dx / dist) * step;
-        this.pos.z += (dz / dist) * step;
+        if (aim === t && G.collision?.resolve && !t.slot) {
+          // Away from the cabin there is no route graph: steer round obstacles on the way.
+          this.stepAround(G, aim.x, aim.z, step, dt, 'ahead');
+        } else {
+          this.pos.x += (dx / dist) * step;
+          this.pos.z += (dz / dist) * step;
+        }
         this.pos.y = this.walkHeight(G, t);
       } else {
         this.pos.y = this.walkHeight(G, t);

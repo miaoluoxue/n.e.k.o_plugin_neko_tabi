@@ -19,12 +19,12 @@
 | 模型碰撞与实体化 | 模型碰撞规格、静态碰撞体、平台、分组、参考世界代理 | `src/physics/collision.js`、`data/physics/model-colliders.json` | 盒/圆柱/平台/立柱、8 m 网格、小屋 110+ 局部碰撞、参考世界 69k 碰撞代理 | 可用 | 家具动态碰撞待接；斜坡屋顶用 AABB；后门暂不可通行 |
 | 主人移动与相机 | 步行、跑步、跳跃、缓降、闪避、扫帚、飞行、攻击、相机 | `src/player/player.js` | 移动/飞行/相机/扫帚姿态/灵诀蓄力/水面最低高度 | 可用 | 无建筑与家具碰撞；无室内模式、楼梯、相机防穿墙 |
 | 猫娘 AI | 需求、情绪、活动、决策、关系、想法、带路、离线补算 | `src/catgirl/catgirl.js`、`data/catgirl/activities.json` | 13 个活动、评分决策、关系阶段、主动邀请、带路、离线摘要 | 可用 | 活动不依赖家具/房间；无真实寻路、门、楼梯（位置已统一由 companion 持有） |
-| 陪伴与 Q 版 | 跟随、Q 版形态、呼唤/留下、协助接口 | `src/companion/companion.js` | 跟随插值、Q 版形态、跟随/留下命令 | 基础 | 无寻路、碰撞、门、楼梯；Q 版判定用 42m 家半径；协助攻击未接 |
-| 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理、16 件家具目录与模型 | 基础 | H3 目录/模型已完成；H2 室内壳、H4 摆放、H5 交互、H6 室内环境、建造仍缺；室内布局由他人接手，动工前对齐 |
+| 陪伴与 Q 版 | 跟随、Q 版形态、呼唤/留下、协助接口 | `src/companion/companion.js` | 跟随插值、Q 版形态、跟随/留下命令、室内地板高度与随主人/目标跨层 | 基础 | 无真实寻路与障碍绕行；Q 版判定用 42m 家半径；协助攻击未接 |
+| 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理、16 件家具目录与模型、原地娃娃屋室内（H2.1） | 基础 | H2.1 室内壳与 H3 目录/模型已完成；H4 摆放、H5 交互、H6 室内环境、建造仍缺 |
 | 城市 | 商店、摊位、NPC、房产、营业时间 | `src/city/city.js`、`data/economy/shops.json` | 2 个商店、每日库存、营业时间、购买/出售页签 | 基础 | 无 NPC、无房产、无摊位经营、无猫娘自主购物；商铺只是交互点 |
 | 经济与物品 | 货币、背包、买卖、物品目录 | `src/economy/economy.js`、`data/economy/items.json` | 星屑、食物/礼物/材料统一目录、购买/出售、喂食/送礼、木料掉落 | 可用 v1 | 无格子容量、无排序/筛选、无家具物品 |
 | 灵诀与环境受击 | 八系灵诀、魔力/蓄力/冷却、元素状态、弹道与区域、树木受击/倒伏 | `src/combat/combat.js`、`src/render/magic-fx.js`、`src/render/three-world.js`、`src/render/reference-world.js` | 八系小/大法术、法阵/光束/雨云/龙卷/陨石、燃烧冻结潮湿导电、木料与 wreck 存档 | 可用 | 无敌人与伤害数字；法术对生物的数值尚未接入 |
-| 交互 | 交互注册、提示、动词、可达性 | `src/interact/interact.js` | 注册表、`interactables(G)` 收集、同空间优先级/距离查询、传送与商店收口 | 可用 | 门与家具交互待后续切片注册；角色坐标暂读 `player.pos` 待 `actors.js` 接入 |
+| 交互 | 交互注册、提示、动词、可达性 | `src/interact/interact.js` | 注册表、`interactables(G)` 收集、同空间优先级/距离查询、传送/商店/楼梯口换层收口 | 可用 | 家具交互待后续切片注册；角色坐标已统一读 `getActor` |
 | UI | HUD、圆盘、手记、行囊、商店、设置、地图、标题、法术栏 | `src/ui/` | HUD、10 项圆盘、手记、分类行囊、商店买卖页签、设置、附近小地图、全屏大地图（缓存正交底图/标点/迷雾/缩放拖动）、标题页、八格法术栏 | 可用 | 无建造/家具/室内 UI；`ui.js` 单体化；法术栏与移动端底部面板会挤在一起 |
 | 音频 | 总线、音量、音效、环境声、音乐导演 | `src/audio/`、`src/audio/sounds.js` | WebAudio 图、24 声部、解码缓存、10 环境声床、7 首配乐、77 个音效、事件映射、设置面板 | 可用 | 无室内/家具音效；无战斗/结局曲目；OGG 在 Safari 兼容性待补 |
 | 关系与叙事 | 请求/邀请、共同活动、关系阶段、手记、对话 | `src/catgirl/catgirl.js`、`src/ui/ui.js` | 关系值/阶段、抚摸/喂食/送礼、主动邀请、日志 | 可用 | 无对话 UI、无结构化手记、共同活动未绑定到达与家具 |
@@ -37,8 +37,8 @@
 
 按代码现状，优先级从高到低：
 
-1. **家园下半段（H2–H6）**：`src/interior/interior.js` 只有 22 行家具数组，`src/build/build.js` 23 行骨架，`homestead.js` 66 行只够打包/选址/展开。H3 家具目录与 16 件模型已完成；室内壳、摆放、交互、室内环境还没有。**室内布局由另一位协作者接手，动工前先对齐。**
-2. **门与家具交互**：`interact` 已收口传送与商店；门、家具、房间还没注册成提供方，等 H4/H5 再接入。
+1. **家园下半段（H4–H6）**：`src/build/build.js` 23 行骨架，`homestead.js` 已持有 `Property`，H2.1 室内空间与楼梯换层、H3 家具目录与 16 件模型已完成；家具摆放、交互、室内环境还没有。
+2. **家具交互**：`interact` 已收口传送、商店与楼梯换层；家具还没注册成提供方，等 H4/H5 再接入。
 3. **猫娘空间化**：猫娘位置是抽象 location，companion 只做插值跟随；没有寻路、门、楼梯、家具互动点。
 4. **城市与内容**：只有两家店和每日库存；没有 NPC、房产、摊位经营、猫娘自主购物，也没有任务/节日/收集。
 5. **灵诀实战**：八系环境互动已完成，但没有敌人、HP、伤害数字、状态图标、锁定与弹反；`spells.json` 的 `damage` 尚未被生物消费。
@@ -102,7 +102,7 @@ ui.panel
 |---|---|---|---|---|
 | H0 地产与搬迁 | `Property`、packed/site/shellId、搬迁事务、回滚 | `homestead.js` 持有 Property（site/floors/furniture/stock），`mutate()` 唯一写入口；`property.js` 规范化与房间查询；`data/home/interior.json` 楼层/房间/初始家具 | 可用 | 搬迁回滚（展开失败时恢复原址） |
 | H1 小屋外部 | 外壳、地基、门、篱笆、院子道具、外观变体 | `cabin_shell.glb`、地基、篱笆、长椅、石灯、木桶、草地清理 | 基础可用 | 门交互 + 院子套件 |
-| H2 室内空间 | 1F/2F、楼梯、阳台、室内外连接、室内光照/环境声 | `interior.js` 只有 `furniture` 数组 | 骨架 | 可进入的两层壳（含阳台） |
+| H2 室内空间 | 1F/2F、楼梯、阳台、室内外连接、室内光照/环境声 | `interior.js`（`locate`/`toLocal`/`toWorld`/`stairPoint`/楼梯口 E 换层）+ `cabin-shell.js` 按层合并 + `cutaway-view.js`（剖面隐藏、镜头限位、20 m 裁剪与 18 m 雾墙） | 可用 | H6 室内光照与环境声 |
 | H3 家具目录 | id、模型、尺寸、footprint、变体、分类、价格 | `data/home/furniture.json` 16 条，16 个 GLB 与 manifest 登记，`test:furniture` 校验尺寸/三角面 | 已完成 | H4 摆放与家具库存 |
 | H4 摆放与收起 | ghost、网格、旋转、贴墙、碰撞、收回库存、撤销 | 无 | 缺失 | 单件摆放/收起 |
 | H5 家具交互 | anchor、提示、使用状态、预约、猫娘自主使用、共同活动 | 无 | 缺失 | 床的第一条闭环 |
@@ -114,8 +114,8 @@ ui.panel
 ## 5. 四个结构性卡点
 
 1. ~~**角色位置不统一**~~（已解决，见 17 号 C-ACTOR）：`catgirl` 只产生意图 `intent()`，`companion` 是猫娘位置的唯一写入者，所有读取走 `src/core/actors.js` 的 `getActor()`；空间、楼层、房间由位置推算（`interior.locate`），不另存。
-2. **交互散在渲染层**：传送、商店、家提示都在 `three-world.updateInteraction`，`interact` 系统闲置。家具交互必须先收口。
-3. **家的状态没有单一权威**：`homestead`、`interior.furniture`、`three-world.homeGroup` 各持有一部分。需要明确 `Property / Interior / Furniture` 的归属。
+2. ~~**交互散在渲染层**~~（已解决，见 17 号 C-INTERACT）：传送、商店与楼梯口均通过 `interactables(G)` 注册进 `interact`，渲染层不再判断交互。
+3. ~~**家的状态没有单一权威**~~（已解决，见 17 号 C-HOME）：`homestead` 持有并持久化唯一 `Property`，`interior` 只读 `Property` 并推算室内位置，不存档。
 4. **UI 单体化**：`ui.js` 继续加建造/家具面板会失控，应拆成 HUD、圆盘、手记、行囊、商店、设置、建造、家具等 panel。
 
 ## 6. 建议顺序

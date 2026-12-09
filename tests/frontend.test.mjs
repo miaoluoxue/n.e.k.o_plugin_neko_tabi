@@ -27,9 +27,12 @@ import { SOUNDS, LOOPS, MUSIC, pickVariant, stepSoundFor, moodFor, ambienceTarge
 import { collisionSystem as collision } from '../src/physics/collision.js';
 import { companionSystem as companion } from '../src/companion/companion.js';
 import { getActor, sameSpace, distance, trackActors, resetActorTracking } from '../src/core/actors.js';
-import { prepareCabinShell } from '../src/render/cabin-shell.js';
+import { prepareCabinShell, cabinLayerOf } from '../src/render/cabin-shell.js';
+import { facingWalls, createRadiusCuller, createCutawayView } from '../src/render/cutaway-view.js';
+import { interiorSystem as interior } from '../src/interior/interior.js';
 import { roomOf } from '../src/homestead/property.js';
 import { MagicFX } from '../src/render/magic-fx.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 
 const DAY = 86400;
@@ -526,7 +529,7 @@ test('unpacking the cabin moves catgirl home spots and the home gate', () => {
 
   assert.equal(homestead.unpack(G, 140, 300).ok, true);
   assert.deepEqual(homestead.site, { x: 140, z: 300, yaw: 0 });
-  assert.deepEqual(catgirl.position(), { x: 140, z: 306 });
+  assert.deepEqual(catgirl.position(), { x: 140.5, z: 298.5, floor: '1F' });
   assert.deepEqual(gate, [[140, 300]]);
 
   G.world.isWater = (x) => x < 150;
@@ -1606,9 +1609,9 @@ test('catgirl intent is a location normally and a trip point while guiding', () 
 test('anchorOf follows the cabin for home spots and the map for outdoor spots', () => {
   const site = { x: 140, z: 300 };
   for (const [id, off] of Object.entries(HOME_OFFSETS)) {
-    assert.deepEqual(anchorOf(id, site), { x: site.x + off.x, z: site.z + off.z });
+    assert.deepEqual(anchorOf(id, site), { x: site.x + off.x, z: site.z + off.z, floor: off.floor ?? null });
   }
-  assert.deepEqual(anchorOf('meadow', site), { ...locationOf('meadow') });
+  assert.deepEqual(anchorOf('meadow', site), { ...locationOf('meadow'), floor: null });
   const out = { x: 0, z: 0 };
   assert.strictEqual(anchorOf('lake', null, out), out, 'writes into the given object');
 });
@@ -1817,4 +1820,392 @@ test('audio follows the renamed home events', () => {
   assert.match(src, /'home:packed'/);
   assert.match(src, /'home:unpacked'/);
   assert.doesNotMatch(src, /homestead:/);
+});
+
+// --- T04 in-world dollhouse interior ---
+
+test('cabinLayerOf classifies every mesh of cabin_shell.glb into expected cutaway layers', async () => {
+  const buf = fs.readFileSync(new URL('../assets/models/structures/cabin_shell.glb', import.meta.url));
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  const gltf = await new GLTFLoader().parseAsync(ab, '');
+  gltf.scene.updateMatrixWorld(true);
+  const counts = {};
+  const byName = new Map();
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingBox();
+    const box = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    const layer = cabinLayerOf(o.name, box);
+    if (layer === null) counts.skipped = (counts.skipped || 0) + 1;
+    else {
+      assert.ok(typeof layer === 'string' && layer.length > 0, o.name);
+      counts[layer] = (counts[layer] || 0) + 1;
+      byName.set(o.name, layer);
+    }
+  });
+  assert.deepEqual(counts, {
+    skipped: 1,
+    roof: 107,
+    base: 16,
+    balcony: 91,
+    porch: 37,
+    '2F.floor': 1,
+    '1F.ring': 1,
+    '2F.ring': 1,
+    '1F.left': 31,
+    '1F.right': 31,
+    '2F.left': 30,
+    '2F.right': 30,
+    '1F.back': 25,
+    '1F.front': 108,
+    '2F.back': 20,
+    '2F.front': 111,
+    '1F.inner': 14,
+    '2F.inner': 1,
+  });
+  assert.equal(byName.get('SM_Chimney'), 'roof');
+  assert.equal(byName.get('SM_Wall_Front_2F_Sill'), '2F.front');
+  assert.equal(byName.get('SM_Part_Living'), '1F.inner');
+  assert.equal(byName.get('SM_Balcony_Joist_0'), 'balcony');
+
+  const shell = prepareCabinShell(gltf.scene);
+  assert.equal(shell.parts, 16);
+  assert.equal(shell.cutaway.name, 'cabin-cutaway');
+  assert.equal(shell.layers.roof.name, 'cabin:roof');
+  assert.equal(shell.layers['1F'].front.name, 'cabin:1F.front');
+  assert.equal(shell.layers['2F'].floor.name, 'cabin:2F.floor');
+});
+
+function interiorGame(site = { x: 300, z: 292, yaw: 0 }, packed = false) {
+  const savedHome = homestead.snapshot();
+  const savedData = homestead.data;
+  homestead.data = homeData;
+  homestead.load({ packed, site }, homeData);
+  const events = createEvents();
+  const G = {
+    ...fakeGame(),
+    mode: 'avatar',
+    events,
+    homestead,
+    world: { heightAt: () => 10, isWater: () => false, inBounds: () => true, regionAt: () => ({ name: '家' }) },
+    player: { pos: { x: site.x, y: 10.57, z: site.z }, yaw: 0, vy: 0, grounded: true, flying: false },
+    t: (key, params = {}) => String(localeZh[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? `{${k}}`)),
+  };
+  interior.init(G);
+  interior.setBase(10);
+  return {
+    G,
+    restore: () => {
+      homestead.data = savedData;
+      homestead.load(savedHome);
+    },
+  };
+}
+
+test('interior.locate resolves world, porch, 1F, 2F, balcony, packed and relocated sites', () => {
+  const ctx = interiorGame({ x: 300, z: 292, yaw: 0 }, false);
+  try {
+    assert.deepEqual({ ...interior.locate(200, 10, 200) }, { space: 'world', floor: null, room: null });
+    assert.deepEqual({ ...interior.locate(300, 10.4, 295) }, { space: 'world', floor: null, room: null });
+    assert.deepEqual({ ...interior.locate(300.5, 10.57, 290.5) }, { space: 'home', floor: '1F', room: 'hall' });
+    assert.deepEqual({ ...interior.locate(297, 13.27, 288.4) }, { space: 'home', floor: '2F', room: 'bedroom' });
+    assert.deepEqual({ ...interior.locate(300, 13.27, 295.5) }, { space: 'home', floor: '2F', room: 'balcony' });
+
+    homestead.load({ packed: true, site: { x: 300, z: 292, yaw: 0 } }, homeData);
+    assert.deepEqual({ ...interior.locate(300.5, 10.57, 290.5) }, { space: 'world', floor: null, room: null });
+
+    homestead.load({ packed: false, site: { x: 140, z: 300, yaw: 0 } }, homeData);
+    interior.setBase(10);
+    assert.deepEqual({ ...interior.locate(140.5, 10.57, 298.5) }, { space: 'home', floor: '1F', room: 'hall' });
+    assert.deepEqual({ ...interior.locate(137, 13.27, 296.4) }, { space: 'home', floor: '2F', room: 'bedroom' });
+  } finally { ctx.restore(); }
+});
+
+test('interior.locate reuses a single object across consecutive calls', () => {
+  const ctx = interiorGame();
+  try {
+    const first = interior.locate(300.5, 10.57, 290.5);
+    const second = interior.locate(200, 10, 200);
+    assert.strictEqual(first, second);
+  } finally { ctx.restore(); }
+});
+
+test('interior.toLocal and interior.toWorld are inverses', () => {
+  const ctx = interiorGame({ x: 140, z: 300, yaw: 0.73 }, false);
+  try {
+    const w = interior.toWorld(3.4, -3.1);
+    const l = interior.toLocal(w.x, w.z);
+    assert.ok(Math.hypot(l.x - 3.4, l.z - (-3.1)) < 1e-9);
+    const back = interior.toWorld(l.x, l.z);
+    assert.ok(Math.hypot(back.x - w.x, back.z - w.z) < 1e-9);
+  } finally { ctx.restore(); }
+});
+
+test('stairs interactable switches owner between 1F and 2F on E', () => {
+  const ctx = interiorGame({ x: 300, z: 292, yaw: 0 }, false);
+  const { G } = ctx;
+  let press = false;
+  G.input = { pressed: (a) => (a === 'interact' && press ? ((press = false), true) : false) };
+  G.systems = [interior, interact];
+  try {
+    interact.init(G);
+    const s1 = interior.stairPoint('1F');
+    G.player.pos = { x: s1.x, y: s1.y, z: s1.z };
+    interact.update(G);
+    assert.equal(interact.target?.id, 'interior:stairs');
+    assert.equal(interact.prompt, '按 E 上楼');
+
+    press = true;
+    interact.update(G);
+    const up = getActor(G, 'owner');
+    assert.equal(up.floor, '2F');
+    assert.ok(Math.abs(up.y - (10 + 3.27)) < 1e-6);
+
+    interact.update(G);
+    assert.equal(interact.target?.id, 'interior:stairs');
+    assert.equal(interact.prompt, '按 E 下楼');
+
+    press = true;
+    interact.update(G);
+    const down = getActor(G, 'owner');
+    assert.equal(down.floor, '1F');
+    assert.ok(Math.abs(down.y - (10 + 0.57)) < 1e-6);
+  } finally { ctx.restore(); }
+});
+
+test('facingWalls hides exterior walls facing the camera', () => {
+  assert.deepEqual([...facingWalls(0, 10, 0.25)].sort(), ['front']);
+  assert.deepEqual([...facingWalls(-10, 0, 0.25)].sort(), ['left']);
+  assert.deepEqual([...facingWalls(-10, 10, 0.25)].sort(), ['front', 'left']);
+});
+
+test('radius culler hides meshes beyond 20m and restores original visibility after end', () => {
+  const scene = new THREE.Scene();
+  const sphereGeo = new THREE.SphereGeometry(1, 6, 4);
+  const near = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial());
+  near.position.set(5, 0, 0);
+  const far = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial());
+  far.position.set(30, 0, 0);
+  const farHidden = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial());
+  farHidden.position.set(35, 0, 0);
+  farHidden.visible = false;
+  const farPoints = new THREE.Points(sphereGeo, new THREE.PointsMaterial());
+  farPoints.position.set(40, 0, 0);
+  const farSky = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ fog: false }));
+  farSky.position.set(45, 0, 0);
+  scene.add(near, far, farHidden, farPoints, farSky);
+
+  const culler = createRadiusCuller();
+  culler.collect(scene);
+  scene.updateMatrixWorld(); // the renderer does this every frame; the culler reads last frame's matrices
+  culler.begin(0, 0, 20);
+  assert.equal(near.visible, true);
+  assert.equal(far.visible, false);
+  assert.equal(farHidden.visible, false);
+  assert.equal(farPoints.visible, true);
+  assert.equal(farSky.visible, true);
+  culler.end();
+  assert.equal(far.visible, true);
+  assert.equal(farHidden.visible, false);
+});
+
+test('companion uses floor groundAt, follows owner across floors, and home anchors sit inside rooms', () => {
+  const ctx = interiorGame({ x: 300, z: 292, yaw: 0 }, false);
+  const { G } = ctx;
+  const fp = homeData.footprint;
+  for (const [id, room] of [['home_kitchen', 'kitchen'], ['home_living', 'hall'], ['home_bed', 'bedroom'], ['home_bath', 'lounge']]) {
+    const a = anchorOf(id, homestead.site);
+    const loc = interior.locate(a.x, 10 + (a.floor === '2F' ? 3.27 : 0.57), a.z);
+    assert.equal(loc.space, 'home', id);
+    assert.equal(loc.room, room, id);
+    assert.equal(loc.floor, a.floor, id);
+    const local = interior.toLocal(a.x, a.z);
+    const margin = Math.min(local.x - fp[0], fp[2] - local.x, local.z - fp[1], fp[3] - local.z);
+    assert.ok(margin > 0.3, `${id} keeps >0.3m from outer walls (${margin})`);
+  }
+
+  withCatgirl(() => {
+    try {
+      const savedMode = companion.mode;
+      const savedCmd = companion.command;
+      const savedPos = { ...companion.pos };
+      G.catgirl = catgirl;
+      G.companion = companion;
+      G.collision = { groundAt: (x, z, y) => (y > 12 ? 13.27 : 10.57) };
+      G.world.isHome = () => true;
+
+      companion.mode = 'avatar';
+      companion.command = 'follow';
+      const s1 = interior.stairPoint('1F');
+      G.player.pos = { x: s1.x, y: s1.y, z: s1.z };
+      companion.placeAt(G, 300.5, 290.5);
+      assert.equal(companion.pos.y, 10.57);
+
+      const s2 = interior.stairPoint('2F');
+      G.player.pos = { x: s2.x, y: s2.y, z: s2.z };
+      companion.update(G, 0.016);
+      assert.equal(getActor(G, 'catgirl').floor, '2F');
+      assert.equal(companion.pos.y, 13.27);
+
+      companion.mode = 'observation';
+      catgirl.tripAt = null;
+      catgirl.homeSite = { x: 300, z: 292 };
+      catgirl.location = 'home_bed';
+      companion.placeAt(G, 300.5, 290.5, 10.57);
+      assert.equal(getActor(G, 'catgirl').floor, '1F');
+      companion.update(G, 0.1);
+      assert.equal(getActor(G, 'catgirl').floor, '2F');
+      assert.ok(Math.hypot(companion.pos.x - s2.x, companion.pos.z - s2.z) < 0.05, 'arrives at 2F stairs first');
+      for (let i = 0; i < 60; i++) companion.update(G, 0.1);
+      const bed = anchorOf('home_bed', homestead.site);
+      assert.ok(Math.hypot(companion.pos.x - bed.x, companion.pos.z - bed.z) < 0.25, 'walks to bed on 2F');
+      assert.equal(companion.pos.y, 13.27);
+
+      // Heading out to the yard from 2F goes down the stairs, not over the balcony.
+      catgirl.location = 'yard';
+      companion.update(G, 0.1);
+      const down = interior.stairPoint('1F', {});
+      assert.equal(getActor(G, 'catgirl').floor, '1F');
+      assert.ok(Math.hypot(companion.pos.x - down.x, companion.pos.z - down.z) < 0.05, 'arrives at 1F stairs first');
+      assert.ok(Math.abs(companion.pos.y - down.y) < 1e-6);
+
+      companion.mode = savedMode;
+      companion.command = savedCmd;
+      Object.assign(companion.pos, savedPos);
+    } finally { ctx.restore(); }
+  });
+});
+
+test('createCutawayView coordinates layer hiding, camera clamp, fog veil and 20m culling end-to-end', () => {
+  const ctx = interiorGame({ x: 300, z: 292, yaw: 0 }, false);
+  const { G } = ctx;
+  const savedCompanion = G.companion;
+  const savedPos = { ...companion.pos };
+  try {
+    const src = new THREE.Group();
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const mat = new THREE.MeshBasicMaterial();
+    const addPart = (name, x, y, z) => {
+      const m = new THREE.Mesh(boxGeo, mat);
+      m.name = name;
+      m.position.set(x, y, z);
+      src.add(m);
+    };
+    addPart('SM_RoofPanel_0', 0, 5.5, 0);
+    addPart('SM_Foundation', 0, 0, 0);
+    addPart('SM_Balcony_Floor', 0, 3.0, 5.0);
+    addPart('SM_Floor_2F', 0, 3.0, 0);
+    addPart('SM_Wall_Front_1F', 0, 1.5, 4.0);
+    addPart('SM_Wall_Left_1F', -4.8, 1.5, 0);
+    addPart('SM_Wall_Front_2F', 0, 4.2, 4.0);
+    addPart('SM_Band_Lower', 0, 1.8, 0);
+    // Give SM_Band_Lower wide footprint so it matches *.ring rule.
+    src.getObjectByName('SM_Band_Lower').scale.set(10, 0.2, 8);
+    const shell = prepareCabinShell(src);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xaabbcc, 10, 100);
+    const homeGroup = new THREE.Group();
+    homeGroup.position.set(300, 10, 292);
+    const cabinOutdoor = shell.model.clone(true);
+    homeGroup.add(cabinOutdoor);
+    const near = new THREE.Mesh(new THREE.SphereGeometry(1), mat);
+    near.position.set(308, 10, 292);
+    const far = new THREE.Mesh(new THREE.SphereGeometry(1), mat);
+    far.position.set(340, 10, 292);
+    scene.add(homeGroup, near, far);
+
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(300, 16, 304);
+    const world3d = { scene, homeGroup, cabinOutdoor, cabinShell: shell, camera, pitch: 0.35, dist: 20 };
+    const cutaway = createCutawayView(world3d);
+
+    // 1. Avatar enters 1F with camera at +Z.
+    G.mode = 'avatar';
+    G.player.pos = { x: 300.5, y: 10.57, z: 290.5 };
+    const cam1 = cutaway.syncCamera(G, 0.1);
+    assert.equal(cutaway.active, true);
+    assert.equal(cutaway.floor, '1F');
+    assert.equal(interior.cutaway.active, true);
+    assert.ok(world3d.pitch >= 0.75);
+    assert.ok(world3d.dist >= 8 && world3d.dist <= 14);
+    assert.ok(Math.abs(cam1.minY - (10 + 0.57 + 1.1)) < 1e-6);
+
+    cutaway.syncHome(G);
+    assert.equal(cabinOutdoor.visible, false);
+    assert.equal(shell.cutaway.visible, true);
+    assert.equal(shell.layers.roof.visible, false);
+    assert.equal(shell.layers.balcony.visible, false);
+    assert.equal(shell.layers['1F'].ring.visible, false);
+    assert.equal(shell.layers['2F'].front.visible, false);
+    assert.equal(shell.layers['1F'].front.visible, false);
+    assert.equal(shell.layers['1F'].left.visible, true);
+
+    const veil = scene.getObjectByName('interior:veil');
+    assert.ok(veil && veil.visible);
+    scene.updateMatrixWorld();
+    cutaway.beginRender(G);
+    assert.equal(near.visible, true);
+    assert.equal(far.visible, false);
+    assert.deepEqual(veil.material.uniforms.uColor.value.toArray(), scene.fog.color.toArray());
+    cutaway.endRender();
+    assert.equal(far.visible, true);
+
+    // 2. Orbit camera to -X -> left wall hides, front wall restores.
+    camera.position.set(288, 16, 292);
+    cutaway.syncHome(G);
+    assert.equal(shell.layers['1F'].left.visible, false);
+    assert.equal(shell.layers['1F'].front.visible, true);
+
+    // 3. Switch to 2F -> balcony, 2F floor and 1F walls visible, 2F facing wall hidden.
+    camera.position.set(300, 18, 304);
+    G.player.pos = { x: 303.4, y: 13.27, z: 288.9 };
+    const cam2 = cutaway.syncCamera(G, 0.1);
+    assert.equal(cutaway.floor, '2F');
+    assert.ok(Math.abs(cam2.minY - (10 + 3.27 + 1.1)) < 1e-6);
+    cutaway.syncHome(G);
+    assert.equal(shell.layers.balcony.visible, true);
+    assert.equal(shell.layers['2F'].floor.visible, true);
+    // The ground floor below is drawn as one merged block that casts no shadow.
+    assert.equal(shell.layers['1F'].whole.visible, true);
+    assert.equal(shell.layers['1F'].front.visible, false);
+    assert.equal(shell.layers['1F'].inner.visible, false);
+    assert.ok(shell.layers['1F'].whole.children.length > 0);
+    assert.ok(shell.layers['1F'].whole.children.every((m) => !m.castShadow));
+    assert.ok(shell.layers['1F'].inner.children.every((m) => !m.castShadow));
+    assert.ok(shell.layers['1F'].left.children.some((m) => m.castShadow));
+    assert.equal(shell.layers['2F'].front.visible, false);
+
+    // 4. Exit front door -> outdoor cabin and original camera limits restore.
+    G.player.pos = { x: 300, y: 10, z: 300 };
+    cutaway.syncCamera(G, 0.1);
+    assert.equal(cutaway.active, false);
+    assert.equal(world3d.pitch, 0.35);
+    assert.equal(world3d.dist, 20);
+    cutaway.syncHome(G);
+    assert.equal(cabinOutdoor.visible, true);
+    G.player.pos = { x: 300.5, y: 10.57, z: 290.5 };
+    cutaway.syncCamera(G, 0.1);
+    cutaway.syncHome(G);
+    assert.equal(cutaway.floor, '1F');
+    assert.equal(shell.layers['1F'].whole.visible, false);
+    assert.equal(shell.layers['1F'].inner.visible, true);
+    G.player.pos = { x: 300, y: 10, z: 300 };
+    cutaway.syncCamera(G, 0.1);
+    cutaway.syncHome(G);
+    assert.equal(shell.cutaway.visible, false);
+    assert.equal(veil.visible, false);
+
+    // 5. Observation mode activates cutaway when companion is inside.
+    G.mode = 'observation';
+    G.companion = companion;
+    companion.pos = { x: 300.5, y: 10.57, z: 290.5 };
+    cutaway.syncCamera(G, 0.1);
+    assert.equal(cutaway.active, true);
+    assert.equal(cutaway.floor, '1F');
+  } finally {
+    G.companion = savedCompanion;
+    Object.assign(companion.pos, savedPos);
+    ctx.restore();
+  }
 });

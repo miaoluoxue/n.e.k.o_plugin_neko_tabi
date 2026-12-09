@@ -188,6 +188,7 @@ Property {
   furniture: [FurnitureInstance],
   stock: { [furnitureId]: count },
   functional: [],                                          // H7 预留
+  farm: [FarmPlot],                                        // 院子耕地，见 18-YARD-FARM.md；缺省 []
   updatedAt: number,
 }
 

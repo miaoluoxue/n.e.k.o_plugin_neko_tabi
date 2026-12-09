@@ -253,7 +253,10 @@ export const catgirlSystem = {
     if (activity.id === 'sleep' && band !== 'night' && this.needs.energy > 35) s -= 25;
     if (this.needs.hunger < 25 && (n.hunger || 0) >= 20) s += 12;
     const season = G.time?.season || 'spring';
-    if (activity.seasons && !activity.seasons.includes(season)) s -= 14;
+    // Dry planters in the yard make watering worth it whatever the season says.
+    const farmCall = activity.farm && !G.homestead?.packed && G.farm?.thirsty?.(G);
+    if (farmCall) s += 16;
+    else if (activity.seasons && !activity.seasons.includes(season)) s -= 14;
     const weather = G.time?.weather;
     const outdoor = tags.includes('outdoor');
     if (activity.weather) s += activity.weather.includes(weather) ? 12 : -16;
@@ -441,12 +444,14 @@ export const catgirlSystem = {
 
   bringGift(G, activity) {
     if (!activity?.tags?.includes('outdoor')) return null;
-    const giftId = { meadow: 'flower', lake: 'berry' }[activity.location];
+    // From the meadow she sometimes brings a packet of seeds for the yard instead of a flower.
+    const seed = activity.location === 'meadow' && Math.random() < 0.4 ? G.farm?.wildSeed?.(G) : null;
+    const giftId = seed || { meadow: 'flower', lake: 'berry' }[activity.location];
     const item = giftId ? G.city?.item?.(giftId) : null;
     if (!item) return null;
     if (Math.random() > 0.3 + this.relationshipStage() * 0.1) return null;
     G.economy?.addItem?.(giftId, 1);
-    G.log(G.t('log.catgirlGift', { name: item.name }));
+    G.log(G.t(seed ? 'farm.seedGift' : 'log.catgirlGift', { name: item.name }));
     G.events.emit('catgirl:giftBack', { id: giftId, name: item.name });
     return giftId;
   },
@@ -580,6 +585,8 @@ export const catgirlSystem = {
     }
     const claim = this._G?.furniture?.claims?.catgirl;
     it.use = !this.tripAt && claim && claim.reason !== 'share' ? claim : null;
+    // Watering round: the planter she is heading for (world point), or null.
+    it.spot = !this.tripAt && this.activity?.farm ? this._G?.farm?.catgirlSpot?.(this._G) || null : null;
     return it;
   },
 

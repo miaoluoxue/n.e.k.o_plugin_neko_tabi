@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "note": "Cabin-local frame (same as interior.json). Planter boxes sit in the left (-X) yard inside the fence ring, clear of the porch, bench, lantern, barrels and flower beds.",
+  "plots": [
+    { "x": -7.2, "z": -3.6 },
+    { "x": -9.6, "z": -3.6 },
+    { "x": -7.2, "z": -1.6 },
+    { "x": -9.6, "z": -1.6 },
+    { "x": -7.2, "z": 0.4 },
+    { "x": -9.6, "z": 0.4 }
+  ],
+  "box": { "w": 1.5, "d": 1.2, "h": 0.35, "board": 0.08, "skirtMax": 0.5 },
+  "reach": 1.4,
+  "wetHours": 12,
+  "stand": 0.45
+}

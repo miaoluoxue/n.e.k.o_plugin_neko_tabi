@@ -267,7 +267,7 @@ test('item catalog defines descriptions and resale values for every entry', () =
   for (const item of itemCatalog) {
     assert.ok(item.id && !ids.has(item.id), `unique id ${item.id}`);
     ids.add(item.id);
-    assert.ok(['food', 'gift', 'material', 'furniture'].includes(item.kind), `${item.id}.kind`);
+    assert.ok(['food', 'gift', 'material', 'furniture', 'seed'].includes(item.kind), `${item.id}.kind`);
     assert.ok(Number.isFinite(item.price) && item.price >= 0, `${item.id}.price`);
     assert.ok(Number.isFinite(item.sell) && item.sell >= 0, `${item.id}.sell`);
     assert.ok(item.desc && item.desc.length > 0, `${item.id}.desc`);
@@ -1602,7 +1602,7 @@ test('catgirl intent is a location normally and a trip point while guiding', () 
   withCatgirl(() => {
     catgirl.tripAt = null;
     catgirl.location = 'meadow';
-    assert.deepEqual({ ...catgirl.intent() }, { kind: 'location', location: 'meadow', x: catgirl.intent().x, z: catgirl.intent().z, use: null });
+    assert.deepEqual({ ...catgirl.intent() }, { kind: 'location', location: 'meadow', x: catgirl.intent().x, z: catgirl.intent().z, use: null, spot: null });
     catgirl.tripAt = { x: 12, z: 34 };
     const it = catgirl.intent();
     assert.equal(it.kind, 'trip');

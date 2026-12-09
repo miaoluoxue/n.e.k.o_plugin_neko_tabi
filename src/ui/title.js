@@ -158,6 +158,7 @@ export function initTitle(G) {
     if (!running) return;
     running = false;
     stopLines();
+    offLocale?.();
     stopLines = () => {};
     G.titleOpen = false;
     cancelAnimationFrame(raf);
@@ -178,10 +179,17 @@ export function initTitle(G) {
   window.addEventListener('pointermove', onMove);
   root.addEventListener('pointerleave', onLeave);
   window.addEventListener('resize', resize);
-  startTitleLines(G, root).then((stop) => {
-    if (!running) { stop(); return; }
-    stopLines = stop;
-  });
+  let lineRequest = 0;
+  function reloadLines() {
+    const request = ++lineRequest;
+    stopLines();
+    startTitleLines(G, root).then((stop) => {
+      if (!running || request !== lineRequest) { stop(); return; }
+      stopLines = stop;
+    });
+  }
+  const offLocale = G.events?.on?.('locale:changed', reloadLines);
+  reloadLines();
   resize();
   raf = requestAnimationFrame(frame);
   return hide;

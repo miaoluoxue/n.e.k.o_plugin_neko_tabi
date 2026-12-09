@@ -25,6 +25,7 @@ export function applySettings(G) {
   const fps = document.getElementById('fps');
   if (fps) fps.hidden = !s.showFps;
   if (G.time) G.time.scale = Number(s.timeScale) || 1;
+  G.autoQuality?.configure?.(s);
   G.world3d?.applySettings?.(G);
   G.audio?.applySettings?.();
   G.events?.emit?.('settings:applied', s);
@@ -41,6 +42,11 @@ export function renderSettings(G, root, onChange) {
   const change = (key, value) => {
     s[key] = value;
     G.state.settings = s;
+    if (key === 'language') {
+      G.localeChange?.(value);
+      onChange?.();
+      return;
+    }
     applySettings(G);
     onChange?.();
   };
@@ -127,6 +133,7 @@ export function renderSettings(G, root, onChange) {
     { value: 'med', label: 'settings.quality.med' },
     { value: 'high', label: 'settings.quality.high' },
   ]));
+  row(picture, 'settings.autoQuality', checkbox('autoQuality'));
   row(picture, 'settings.shadows', checkbox('shadows'));
   row(picture, 'settings.look', select('look', [
     { value: 'soft', label: 'settings.look.soft' },
@@ -152,6 +159,10 @@ export function renderSettings(G, root, onChange) {
     { value: '4', label: 'settings.timeScale.four' },
   ]));
   row(game, 'settings.fps', checkbox('showFps'));
+  row(game, 'settings.language', select('language', [
+    { value: 'zh-CN', label: 'settings.language.zh-CN' },
+    { value: 'en', label: 'settings.language.en' },
+  ]));
 
   const reset = document.createElement('button');
   reset.className = 'settings-reset';
@@ -160,6 +171,7 @@ export function renderSettings(G, root, onChange) {
     Object.assign(s, SETTINGS_DEFAULTS);
     G.state.settings = s;
     applySettings(G);
+    G.localeChange?.(s.language);
     onChange?.();
     renderSettings(G, root, onChange);
   });

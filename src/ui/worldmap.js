@@ -606,6 +606,14 @@ export function createWorldMap(G, { onClose } = {}) {
     toggle: () => (open ? closeMap() : openMap()),
     update,
     isOpen: () => open,
+    refreshLocale: () => {
+      if (!open) return;
+      const id = selected?.id;
+      markers = markersOf(G);
+      selected = markers.find((m) => m.id === id) || null;
+      renderInfo();
+      draw();
+    },
     select: (id) => {
       selected = markers.find((m) => m.id === id) || null;
       renderInfo();

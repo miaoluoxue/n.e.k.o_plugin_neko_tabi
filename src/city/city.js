@@ -1,4 +1,5 @@
 // City shops, items and interaction anchors.
+import { localizeRecords } from '../core/i18n.js';
 export const citySystem = {
   name: 'city',
   shops: [],
@@ -9,8 +10,8 @@ export const citySystem = {
       fetch('data/economy/shops.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
       fetch('data/economy/items.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
     ]);
-    this.shops = shops;
-    this.items = items;
+    this.shops = localizeRecords(G, shops, 'shop');
+    this.items = localizeRecords(G, items, 'item');
     const saved = G.state?.city || {};
     const today = G.time?.day ?? 0;
     this.day = Number(saved.day) || today;

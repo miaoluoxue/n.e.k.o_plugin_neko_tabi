@@ -842,6 +842,7 @@ export function createRadialMenu(G) {
     open,
     close,
     get isOpen() { return state.open; },
+    refreshLocale() { if (state.open) state.roots = buildRoots(); },
     key,
     hover,
     pick,

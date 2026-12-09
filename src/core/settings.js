@@ -9,6 +9,8 @@ export const SETTINGS_DEFAULTS = {
   showCatPanel: true,
   showOwnerPanel: true,
   quality: 'high',
+  autoQuality: false,
+  language: 'zh-CN',
   shadows: true,
   look: 'soft',
   exposure: 1,
@@ -28,6 +30,7 @@ export const SETTINGS_DEFAULTS = {
 export function settingsOf(G) {
   const raw = G?.state?.settings;
   const merged = { ...SETTINGS_DEFAULTS, ...(raw && typeof raw === 'object' ? raw : {}) };
+  merged.language = ['zh-CN', 'en'].includes(merged.language) ? merged.language : 'zh-CN';
   if (G?.state) G.state.settings = merged;
   return merged;
 }

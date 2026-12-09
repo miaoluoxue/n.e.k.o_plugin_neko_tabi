@@ -66,6 +66,13 @@ export function createSpellbar(G) {
     bar.classList.toggle('ready', !!combat.chargeReady);
   }
 
+  function refreshLocale() {
+    for (const [id, slot] of slots) {
+      slot.name = G.t(`spell.${id}.name`);
+      slot.desc = G.t(`spell.${id}.desc`);
+    }
+    update();
+  }
   update();
-  return { update, slots };
+  return { update, slots, refreshLocale };
 }

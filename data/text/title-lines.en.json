@@ -1,0 +1,15 @@
+{
+  "rotateMs": 7000,
+  "lines": [
+    { "rows": [[{ "text": "A lakeside cabin, together with her. " }, { "text": "Meow~", "accent": true }], [{ "text": "Fly over the meadow. Come home to warm lights." }]] },
+    { "rows": [[{ "text": "The lake is quiet this morning. " }, { "text": "Meow~", "accent": true }], [{ "text": "She opens the curtains to let the sunlight in." }]] },
+    { "rows": [[{ "text": "A breeze drifts from the meadow. " }, { "text": "Meow~", "accent": true }], [{ "text": "It smells of fresh grass and warm bread." }]] },
+    { "rows": [[{ "text": "The broom waits by the door. " }, { "text": "Meow~", "accent": true }], [{ "text": "There is still so far to fly today." }]] },
+    { "rows": [[{ "text": "The cabin is packed for the road. " }, { "text": "Meow~", "accent": true }], [{ "text": "I want to see the next view with you." }]] },
+    { "rows": [[{ "text": "The lakeside deck is warm in the sun. " }, { "text": "Meow~", "accent": true }], [{ "text": "She hugs her knees and listens to the water." }]] },
+    { "rows": [[{ "text": "Lantern Town lights up, one lamp at a time. " }, { "text": "Meow~", "accent": true }], [{ "text": "The road home will not be too dark." }]] },
+    { "rows": [[{ "text": "When it rains, " }, { "text": "meow~", "accent": true }], [{ "text": "the window is the best place to watch the droplets fall." }]] },
+    { "rows": [[{ "text": "She puts a little flower in a vase. " }, { "text": "Meow~", "accent": true }], [{ "text": "Suddenly, spring has come indoors." }]] },
+    { "rows": [[{ "text": "It is late at night. " }, { "text": "Meow~", "accent": true }], [{ "text": "The cabin light is still on for you." }]] }
+  ]
+}

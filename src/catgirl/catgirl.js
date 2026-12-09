@@ -1,4 +1,5 @@
 // Catgirl needs, mood, ideas and autonomous activity choice.
+import { localizeRecords } from '../core/i18n.js';
 import { anchorOf } from '../world/locations.js';
 import { getActor } from '../core/actors.js';
 import { reportHostEvent } from '../plugin/host-events.js';
@@ -35,7 +36,7 @@ export const catgirlSystem = {
   async init(G) {
     const res = await fetch('data/catgirl/activities.json');
     if (!res.ok) throw new Error(`activities.json: ${res.status}`);
-    this.activities = await res.json();
+    this.activities = localizeRecords(G, await res.json(), 'activity');
     const saved = G.state?.catgirl;
     if (saved) {
       for (const k of NEED_KEYS) this.needs[k] = this.clamp(saved.needs?.[k] ?? this.needs[k]);

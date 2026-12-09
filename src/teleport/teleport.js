@@ -1,4 +1,5 @@
 // Teleport nodes, unlock and fast travel.
+import { localizeRecords } from '../core/i18n.js';
 const HOME_GATE_OFFSET = { dx: 12, dz: 20 };
 
 export const teleportSystem = {
@@ -8,7 +9,7 @@ export const teleportSystem = {
   async init(G) {
     const res = await fetch('data/world/teleports.json');
     if (!res.ok) throw new Error(`teleports.json: ${res.status}`);
-    this.nodes = await res.json();
+    this.nodes = localizeRecords(G, await res.json(), 'gate');
     const unlocked = new Set(G.state?.teleport?.unlocked || []);
     for (const n of this.nodes) n.unlocked = n.unlocked || unlocked.has(n.id);
     this.restoreHomeGate(G);

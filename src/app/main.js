@@ -1,6 +1,7 @@
 // Boot the Nekotabi skeleton.
 import { G } from '../core/game.js';
 import { loadLocale } from '../core/i18n.js';
+import { createAutoQuality } from '../core/auto-quality.js';
 import { loadSystems } from '../core/systems.js';
 import { startLoop } from '../core/loop.js';
 import { captureState, loadSave, writeSave, consumeCorruptNotice } from '../core/save.js';
@@ -30,7 +31,19 @@ function saveGame(game) {
 
 async function boot() {
   G.state = loadSave();
-  await loadLocale(G);
+  G.autoQuality = createAutoQuality();
+  G.autoQuality.configure(G.state.settings);
+  await loadLocale(G, G.state.settings?.language || 'zh-CN');
+  G.localeChange = async (language) => {
+    try {
+      if (await loadLocale(G, language)) {
+        G.autoQuality?.configure?.(G.state.settings);
+        G.saveNow?.();
+      }
+    } catch (err) {
+      G.reportError?.('locale', err);
+    }
+  };
   document.title = G.t('title');
   G.input = createInput();
   G.commands = createCommands(G);

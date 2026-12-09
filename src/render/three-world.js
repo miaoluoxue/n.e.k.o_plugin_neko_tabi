@@ -10,6 +10,7 @@ import { createFurnitureView } from './furniture-view.js';
 import { getActor } from '../core/actors.js';
 import { daylightMood } from '../world/daylight.js';
 import { MagicFX } from './magic-fx.js';
+import { effectiveQuality } from '../core/auto-quality.js';
 
 const MODEL_IDS = {
   house: 'bld_house_fantasy',
@@ -363,7 +364,7 @@ export const world3dSystem = {
   applySettings(G) {
     if (!this.renderer || !this.camera) return;
     const s = G.state?.settings || {};
-    const quality = s.quality === 'low' ? 'low' : s.quality === 'med' ? 'med' : 'high';
+    const quality = effectiveQuality(G);
     const preset = quality === 'low'
       ? { pixelRatio: 1, shadowSize: 1024, bloom: false, viewDist: 1100 }
       : quality === 'med'
@@ -372,9 +373,10 @@ export const world3dSystem = {
     this.broomFx?.setQuality(quality);
     this.userExposure = Math.min(1.2, Math.max(0.8, Number(s.exposure) || 1));
     const explicit = s.pixelRatio && s.pixelRatio !== 'auto' ? Number(s.pixelRatio) : 0;
-    const ratio = explicit > 0
+    const manualRatio = explicit > 0
       ? Math.min(2, Math.max(0.5, explicit))
       : Math.min(Math.max(window.devicePixelRatio || 1, 1), preset.pixelRatio);
+    const ratio = s.autoQuality === true ? Math.min(manualRatio, preset.pixelRatio) : manualRatio;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     const shadows = s.shadows !== false;
@@ -1464,6 +1466,10 @@ export const world3dSystem = {
   },
 
   updateCamera(G, dt) {
+    if (!G.input?.blocked) {
+      this.yaw -= (G.input?.lookX || 0) * 2.4 * dt;
+      this.pitch = Math.max(-0.15, Math.min(1.15, this.pitch + (G.input?.lookY || 0) * 1.8 * dt));
+    }
     const target = G.mode === 'avatar' ? G.player?.pos : G.companion?.pos;
     if (!target) return;
     const ty = (target.y ?? G.world?.heightAt(target.x, target.z) ?? 0) + (G.mode === 'avatar' ? 1.35 : 1.0);

@@ -1,4 +1,5 @@
 // World slice data, terrain height sampling and surface queries.
+import { localizeRecords } from '../core/i18n.js';
 import { locationOf as anchorFor } from './locations.js';
 
 export const worldSystem = {
@@ -15,18 +16,21 @@ export const worldSystem = {
     const metaRes = await fetch('data/world/world-slice.json');
     if (!metaRes.ok) throw new Error(`world-slice.json: ${metaRes.status}`);
     this.data = await metaRes.json();
+    localizeRecords(G, this.data.regions, 'region');
     const binRes = await fetch('data/world/terrain.bin');
     if (!binRes.ok) throw new Error(`terrain.bin: ${binRes.status}`);
     this.heights = new Float32Array(await binRes.arrayBuffer());
     try {
       const res = await fetch('data/world/discoveries.json');
-      this.discoveries = res.ok ? await res.json() : [];
+      this.discoveries = localizeRecords(G, res.ok ? await res.json() : [], 'region');
     } catch {
       this.discoveries = [];
     }
     try {
       const res = await fetch('data/world/landmarks.json');
       this.landmarks = res.ok ? await res.json() : [];
+      for (const item of this.landmarks) item.name ||= item.id;
+      localizeRecords(G, this.landmarks, 'landmark');
     } catch {
       this.landmarks = [];
     }

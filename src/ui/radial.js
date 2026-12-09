@@ -151,6 +151,11 @@ export function createRadialMenu(G) {
       { id: 'walk', label: G.t('button.walk'), icon: 'walk', color: 0x34d399 },
       { id: 'guide', label: G.t('button.guide'), icon: 'compass', color: 0x54aeff },
       { id: 'pet', label: G.t('button.pet'), icon: 'heart', color: 0xf472b6 },
+      // Ask her to do something at home; only offered while the cabin is standing.
+      ...(packed ? [] : [{
+        id: 'ask', label: G.t('radial.ask'), icon: 'house', color: 0xf59e8b,
+        children: ['tv', 'cook', 'bath', 'read', 'nap', 'sleep'].map((a) => ({ id: `ask:${a}`, label: G.t(`radial.ask.${a}`) })),
+      }]),
       { id: 'journal', label: G.t('radial.journal'), icon: 'scroll', color: 0xe0a72e },
       { id: 'bag', label: G.t('radial.bag'), icon: 'bag', color: 0x4ade80 },
       { id: 'home', label: packed ? G.t('button.unpack') : G.t('button.pack'), icon: 'house', color: 0xc98a5a },
@@ -295,7 +300,9 @@ export function createRadialMenu(G) {
       case 'map': command('ui.panel', { panel: 'map' }); break;
       case 'settings': command('ui.panel', { panel: 'settings', open: true }); break;
       case 'save': command('save'); break;
-      default: break;
+      default:
+        if (id.startsWith('ask:')) G.host?.dispatch?.({ type: 'catgirl.request', activity: id.slice(4) });
+        break;
     }
   }
 

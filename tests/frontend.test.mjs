@@ -32,6 +32,8 @@ import { facingWalls, createRadiusCuller, createCutawayView } from '../src/rende
 import { interiorSystem as interior } from '../src/interior/interior.js';
 import { roomOf } from '../src/homestead/property.js';
 import { furnitureSystem as furniture } from '../src/furniture/furniture.js';
+import { playerSystem } from '../src/player/player.js';
+const playerSystemSnapshot = (G) => playerSystem.snapshot.call(G.player, G);
 import { buildSpace, checkPlacement, snapToWall, snapYaw, collisionItems } from '../src/furniture/layout.js';
 import { MagicFX } from '../src/render/magic-fx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1600,7 +1602,7 @@ test('catgirl intent is a location normally and a trip point while guiding', () 
   withCatgirl(() => {
     catgirl.tripAt = null;
     catgirl.location = 'meadow';
-    assert.deepEqual({ ...catgirl.intent() }, { kind: 'location', location: 'meadow', x: catgirl.intent().x, z: catgirl.intent().z });
+    assert.deepEqual({ ...catgirl.intent() }, { kind: 'location', location: 'meadow', x: catgirl.intent().x, z: catgirl.intent().z, use: null });
     catgirl.tripAt = { x: 12, z: 34 };
     const it = catgirl.intent();
     assert.equal(it.kind, 'trip');
@@ -2407,4 +2409,711 @@ test('every system that reads input stands down while the placement mode is open
 test('mouse attacks and camera drags start only on the 3D viewport', () => {
   const src = fs.readFileSync(new URL('../src/core/input.js', import.meta.url), 'utf8');
   assert.match(src, /window\.addEventListener\('mousedown',[\s\S]*?e\.target\?\.id !== 'view'[\s\S]*?down = \{ code, moved: 0 \}/);
+});
+
+// --- T06 furniture use: slots, reservations, owner E prompts, catgirl activities ---
+function useGame() {
+  const ctx = furnitureGame();
+  const { G } = ctx;
+  furniture.occupied.clear();
+  furniture.claims.owner = null;
+  furniture.claims.catgirl = null;
+  furniture._use.rev = -1;
+  G.catgirl = catgirl;
+  G.companion = companion;
+  G.time = { now: 0, band: 'night', season: 'spring', weather: 'sunny' };
+  G.player.using = null;
+  G.player.pose = 'stand';
+  const saved = {
+    activity: catgirl.activity, location: catgirl.location, tripAt: catgirl.tripAt, trip: catgirl.trip,
+    homeSite: catgirl.homeSite, G: catgirl._G, mode: companion.mode, cmd: companion.command, pos: { ...companion.pos },
+  };
+  catgirl._G = G;
+  catgirl.homeSite = { x: 300, z: 292 };
+  catgirl.trip = null;
+  catgirl.tripAt = null;
+  const bed = homestead.property.furniture.find((f) => f.id === 'bed');
+  const chair = homestead.property.furniture.find((f) => f.id === 'chair');
+  return {
+    ...ctx, G, bed, chair,
+    restore: () => {
+      furniture.occupied.clear();
+      furniture.claims.owner = null;
+      furniture.claims.catgirl = null;
+      catgirl.activity = saved.activity;
+      catgirl.location = saved.location;
+      catgirl.tripAt = saved.tripAt;
+      catgirl.trip = saved.trip;
+      catgirl.homeSite = saved.homeSite;
+      catgirl._G = saved.G;
+      companion.mode = saved.mode;
+      companion.command = saved.cmd;
+      companion.pose = 'stand';
+      companion.using = null;
+      Object.assign(companion.pos, saved.pos);
+      ctx.restore();
+    },
+  };
+}
+
+test('slot points follow the piece, its floor and its facing', () => {
+  const { G, bed, restore } = useGame();
+  try {
+    const p = furniture.slotPoint(G, bed.uid, 0, {});
+    const spec = specOf('bed');
+    const s = spec.use.slots[0];
+    assert.ok(Math.abs(p.x - (300 + bed.x + s.at[0])) < 1e-6);
+    assert.ok(Math.abs(p.z - (292 + bed.z + s.at[2])) < 1e-6);
+    assert.ok(Math.abs(p.y - (10 + 3.27 + 0.55)) < 1e-6);
+    assert.deepEqual([p.pose, p.floorId, p.type], ['lie', '2F', 'sleep']);
+    assert.ok(Math.abs(p.floorY - 13.27) < 1e-6);
+  } finally { restore(); }
+});
+
+test('reservations hand out free slots and never give one slot to two actors', () => {
+  const { G, bed, chair, restore } = useGame();
+  try {
+    const c = furniture.claim(G, 'catgirl', 'sleep', null);
+    assert.equal(c.uid, bed.uid);
+    const o = furniture.findUse(G, 'sleep', 'owner', null);
+    assert.equal(o.uid, bed.uid);
+    assert.notEqual(o.slot, c.slot, 'the owner gets the other side of the bed');
+    assert.ok(furniture.use(G, o.uid, o.slot, 'owner', 'owner'));
+    assert.equal(furniture.use(G, bed.uid, c.slot, 'owner'), null, 'a taken slot cannot be grabbed');
+    assert.equal(furniture.release(G, 'catgirl'), true);
+    assert.deepEqual(furniture.freeSlots(bed.uid, 'catgirl'), [c.slot]);
+
+    // A chair has one slot; when the catgirl sits there the owner is told it is full.
+    furniture.release(G, 'owner');
+    const sit = furniture.use(G, chair.uid, 0, 'catgirl');
+    assert.ok(sit);
+    const item = furniture.interactables(G).find((i) => i.id === `furniture:${chair.uid}`);
+    assert.equal(item.canUse(G).ok, false);
+    assert.equal(item.canUse(G).reasonKey, 'furniture.full');
+    // Moving or storing the piece frees whoever was on it.
+    assert.equal(furniture.pickup(G, chair.uid).ok, true);
+    assert.equal(furniture.claims.catgirl, null);
+  } finally { restore(); }
+});
+
+test('the owner lies down with E, stands up beside the bed and saves that spot', () => {
+  const { G, bed, restore } = useGame();
+  try {
+    const near = furniture.slotPoint(G, bed.uid, 1, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    const items = furniture.interactables(G);
+    const offer = items.find((i) => i.id === `furniture:${bed.uid}`);
+    assert.ok(offer);
+    assert.equal(offer.label(G).key, 'furniture.use.sleep');
+    assert.ok(!items.some((i) => i.id.startsWith('furniture:') && homestead.property.furniture.find((f) => `furniture:${f.uid}` === i.id)?.id === 'cat_bed'), 'the cat bed is hers');
+    assert.equal(offer.use(G), true);
+    assert.equal(G.player.pose, 'lie');
+    assert.equal(G.player.using.uid, bed.uid);
+    assert.ok(Math.abs(G.player.pos.y - (13.27 + 0.55)) < 1e-6);
+    assert.equal(offer.where(G), null, 'no lie-down prompt while lying');
+    assert.ok(furniture.interactables(G)[0].where(G), 'stand-up prompt is offered');
+    const snap = playerSystemSnapshot(G);
+    assert.ok(Math.abs(snap.x - near.ax) < 1e-6 && Math.abs(snap.y - near.floorY) < 1e-6);
+    assert.equal(furniture.release(G, 'owner'), true);
+    assert.equal(G.player.using, null);
+    assert.equal(G.player.pose, 'stand');
+    assert.ok(Math.abs(G.player.pos.x - near.ax) < 1e-6 && Math.abs(G.player.pos.y - near.floorY) < 1e-6);
+  } finally { restore(); }
+});
+
+test('in avatar mode the catgirl shares the bed the owner lies in and gets up with them', () => {
+  const { G, bed, restore } = useGame();
+  try {
+    companion.mode = 'avatar';
+    companion.command = 'follow';
+    const near = furniture.slotPoint(G, bed.uid, 0, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    assert.equal(furniture.ownerUse(G, bed.uid), true);
+    furniture.syncUse(G);
+    const share = furniture.claims.catgirl;
+    assert.equal(share.uid, bed.uid);
+    assert.equal(share.reason, 'share');
+    assert.notEqual(share.slot, furniture.claims.owner.slot);
+    assert.ok(G.logs.includes('她也钻进了被窝。'));
+    for (let i = 0; i < 30; i++) companion.update(G, 0.1);
+    assert.equal(companion.pose, 'lie');
+    const sp = furniture.slotPoint(G, bed.uid, share.slot, {});
+    assert.ok(Math.abs(companion.pos.y - sp.y) < 1e-6);
+    furniture.release(G, 'owner');
+    furniture.syncUse(G);
+    assert.equal(furniture.claims.catgirl, null);
+    companion.update(G, 0.1);
+    assert.equal(companion.pose, 'stand');
+  } finally { restore(); }
+});
+
+test('her sleep activity reserves the bed, walks her there and lets go when it ends', () => {
+  const { G, bed, restore } = useGame();
+  try {
+    G.mode = 'observation';
+    companion.mode = 'observation';
+    const sleep = { id: 'sleep', name: '睡觉', location: 'home_bed', duration: 28800, needs: {}, tags: ['home', 'night'], use: 'sleep' };
+    companion.placeAt(G, 300.5, 290.5, 10.57);
+    catgirl.start(G, sleep, true);
+    assert.equal(furniture.claims.catgirl.uid, bed.uid);
+    assert.equal(catgirl.intent().use.uid, bed.uid);
+    for (let i = 0; i < 80; i++) companion.update(G, 0.1);
+    assert.equal(getActor(G, 'catgirl').floor, '2F');
+    assert.equal(companion.pose, 'lie');
+    const sp = furniture.slotPoint(G, bed.uid, furniture.claims.catgirl.slot, {});
+    assert.ok(Math.hypot(companion.pos.x - sp.x, companion.pos.z - sp.z) < 1e-6);
+    catgirl.activity = null;
+    catgirl.syncUse(G);
+    assert.equal(furniture.claims.catgirl, null);
+  } finally { restore(); }
+});
+
+test('activities that need missing furniture score lower; packing frees everything', () => {
+  const { G, bed, restore } = useGame();
+  try {
+    const tv = { id: 'tv', name: '看电视', location: 'home_living', duration: 1200, base: 1, needs: { mood: 9 }, tags: ['home', 'evening'], use: 'watch' };
+    const noUse = { ...tv, use: undefined };
+    const r = Math.random;
+    Math.random = () => 0;
+    try {
+      assert.ok(Math.abs(catgirl.score(noUse, G) - catgirl.score(tv, G) - 30) < 1e-6, 'no tv stand placed yet');
+    } finally { Math.random = r; }
+    furniture.use(G, bed.uid, 0, 'catgirl');
+    homestead.mutate(G, (p) => { p.packed = true; });
+    furniture.syncUse(G);
+    assert.equal(furniture.claims.catgirl, null);
+  } finally { restore(); }
+});
+
+test('every catgirl furniture use type has a piece in the catalog', () => {
+  const types = new Set(furnitureSpecs.filter((e) => e.use).map((e) => e.use.type));
+  const acts = JSON.parse(fs.readFileSync(new URL('../data/catgirl/activities.json', import.meta.url), 'utf8'));
+  for (const a of acts) if (a.use) assert.ok(types.has(a.use), `${a.id} uses ${a.use}`);
+  assert.ok(acts.some((a) => a.id === 'nap' && a.use === 'nap'));
+});
+
+test('walking past the stairs to the stove keeps her on the ground floor', () => {
+  const { G, restore } = useGame();
+  try {
+    G.mode = 'observation';
+    companion.mode = 'observation';
+    // Collision reports the stair treads under her feet, like the real cabin does.
+    G.collision.groundAt = (x, z, y) => {
+      const l = interior.toLocal(x, z, {});
+      if (l.x > 2.78 && l.x < 4.03 && l.z > -2.46 && l.z < 1.14) return 10.35 + (1.14 - l.z) / 3.6 * 2.47;
+      return y > 12.5 ? 13.27 : 10.57;
+    };
+    const s1 = interior.stairPoint('1F', {});
+    companion.placeAt(G, s1.x, s1.z, s1.y);
+    const cook = { id: 'cook', name: '做饭', location: 'home_kitchen', duration: 1500, needs: {}, tags: ['home'], use: 'cook' };
+    catgirl.start(G, cook, true);
+    const claim = furniture.claims.catgirl;
+    assert.equal(claim.type, 'cook');
+    for (let i = 0; i < 200; i++) companion.update(G, 0.05);
+    const sp = furniture.slotPoint(G, claim.uid, claim.slot, {});
+    assert.ok(Math.hypot(companion.pos.x - sp.x, companion.pos.z - sp.z) < 1e-6, 'arrives at the stove');
+    assert.equal(getActor(G, 'catgirl').floor, '1F');
+    assert.equal(companion.pose, 'stand');
+    assert.equal(companion.using.uid, claim.uid);
+  } finally { restore(); }
+});
+
+// --- T07 indoor environment: lamps, muffled ambience, sleeping through the night ---
+test('lamps glow at dusk and night only, on the floor being shown', async () => {
+  const { createFurnitureView, lampLevel } = await import('../src/render/furniture-view.js');
+  assert.equal(lampLevel({ night: 0, dusk: 0 }), 0);
+  assert.equal(lampLevel({ night: 1, dusk: 0 }), 1);
+  assert.ok(lampLevel({ night: 0, dusk: 1 }) > 0.5);
+  const { G, restore } = useGame();
+  try {
+    const homeGroup = new THREE.Group();
+    const world3d = { homeGroup, daylightMood: { night: 1, dusk: 0 } };
+    const view = createFurnitureView(world3d);
+    G.interior.cutaway.active = true;
+    G.interior.cutaway.floor = '1F';
+    view.syncLamps(G);
+    const lamp = homestead.property.furniture.find((f) => f.id === 'floor_lamp');
+    const L = specOf('floor_lamp').light;
+    assert.ok(view.lamps[0].light.intensity > 0);
+    assert.ok(Math.abs(view.lamps[0].light.position.x - lamp.x) < 1e-6);
+    assert.ok(Math.abs(view.lamps[0].light.position.y - (0.57 + L.at[1])) < 1e-6);
+    assert.equal(view.lamps[1].light.intensity, 0, 'only one lamp is placed on 1F');
+    G.interior.cutaway.floor = '2F';
+    view.syncLamps(G);
+    assert.equal(view.lamps[0].light.intensity, 0, 'no lamp on 2F yet');
+    G.interior.cutaway.floor = '1F';
+    world3d.daylightMood = { night: 0, dusk: 0 };
+    view.syncLamps(G);
+    assert.equal(view.lamps[0].light.intensity, 0, 'off in daylight');
+    const lights = [];
+    homeGroup.traverse((o) => { if (o.isLight) lights.push(o); });
+    assert.equal(lights.length, 2, 'a fixed pool of two lights');
+  } finally {
+    G.interior.cutaway.active = false;
+    G.interior.cutaway.floor = null;
+    restore();
+  }
+});
+
+test('indoors the outdoor ambience is muffled but the rain on the roof stays', () => {
+  const out = ambienceTargets({ band: 'afternoon', weather: 'rain' });
+  const inn = ambienceTargets({ band: 'afternoon', weather: 'rain', indoor: 1 });
+  assert.ok(inn.amb_rain > 0.4 && inn.amb_rain < out.amb_rain);
+  const day = ambienceTargets({ band: 'afternoon', weather: 'sunny', indoor: 1 });
+  assert.ok(day.amb_meadow > 0 && day.amb_meadow < 0.35);
+});
+
+test('lying in bed at night for a moment sleeps through to the morning, closer when together', async () => {
+  const { isNight, secondsUntilMorning } = await import('../src/furniture/use.js');
+  assert.equal(isNight(23 * 3600), true);
+  assert.equal(isNight(3 * 3600), true);
+  assert.equal(isNight(12 * 3600), false);
+  assert.equal(secondsUntilMorning(23 * 3600), 7.5 * 3600);
+  assert.equal(secondsUntilMorning(2 * 3600), 4.5 * 3600);
+  const { G, bed, restore } = useGame();
+  const savedRel = { ...catgirl.relationship };
+  const savedNeeds = { ...catgirl.needs };
+  try {
+    companion.mode = 'avatar';
+    companion.command = 'follow';
+    let jumped = 0;
+    G.events.on('time:jump', ({ seconds }) => { jumped = seconds; });
+    G.time = { secondsOfDay: 23 * 3600, advance(g, s) { this.secondsOfDay = (this.secondsOfDay + s) % 86400; } };
+    const near = furniture.slotPoint(G, bed.uid, 0, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    furniture.ownerUse(G, bed.uid);
+    furniture.syncUse(G, 1);
+    assert.equal(furniture.claims.catgirl.reason, 'share');
+    const intimacy = catgirl.relationship.intimacy;
+    furniture.syncUse(G, 1);
+    assert.equal(jumped, 0, 'not yet');
+    furniture.syncUse(G, 1.2);
+    assert.equal(jumped, 7.5 * 3600);
+    assert.equal(G.time.secondsOfDay, 6.5 * 3600);
+    assert.equal(catgirl.relationship.intimacy, Math.min(100, intimacy + 2));
+    assert.ok(G.logs.some((l) => l.includes('一起睡到了天亮')));
+    furniture.syncUse(G, 5);
+    assert.equal(G.time.secondsOfDay, 6.5 * 3600, 'morning is not night: no second jump');
+  } finally {
+    Object.assign(catgirl.relationship, savedRel);
+    Object.assign(catgirl.needs, savedNeeds);
+    restore();
+  }
+});
+
+test('placement changes can be undone one by one and the room reset to the starter layout', () => {
+  const { G, restore } = useGame();
+  try {
+    furniture._history.length = 0;
+    const start = JSON.stringify(homestead.property.furniture.map((f) => [f.id, f.x, f.z]));
+    const sofas = homestead.stockCount('sofa');
+    furniture.openBuild(G, 'sofa');
+    furniture.previewAt(G, '1F', 0.5, -1.4);
+    assert.equal(furniture.commit(G).ok, true);
+    assert.equal(homestead.stockCount('sofa'), sofas - 1);
+    const stove = homestead.property.furniture.find((f) => f.id === 'stove');
+    furniture.previewAt(G, '1F', stove.x, stove.z);
+    furniture.commit(G);
+    furniture.store(G);
+    assert.equal(homestead.property.furniture.some((f) => f.id === 'stove'), false);
+    assert.equal(furniture.undo(G).ok, true, 'stove comes back');
+    assert.ok(homestead.property.furniture.some((f) => f.id === 'stove'));
+    assert.equal(furniture.undo(G).ok, true, 'sofa goes back to stock');
+    assert.equal(homestead.stockCount('sofa'), sofas);
+    assert.equal(JSON.stringify(homestead.property.furniture.map((f) => [f.id, f.x, f.z])), start);
+    assert.equal(furniture.undo(G).ok, false);
+
+    // Move the bed away, add a sofa, then reset: starter set back in place, the sofa in stock.
+    const bed = homestead.property.furniture.find((f) => f.id === 'bed');
+    assert.equal(furniture.move(G, bed.uid, { floorId: '2F', x: 2, z: -1, yaw: 0 }).ok, true);
+    furniture.place(G, 'sofa', { floorId: '1F', x: 0.5, z: -1.4, yaw: 0 });
+    assert.equal(furniture.resetLayout(G).ok, true);
+    assert.equal(JSON.stringify(homestead.property.furniture.map((f) => [f.id, f.x, f.z])), start);
+    assert.equal(homestead.stockCount('sofa'), sofas);
+    assert.equal(furniture.undo(G).ok, true, 'a reset can be undone too');
+    assert.ok(homestead.property.furniture.some((f) => f.id === 'sofa'));
+  } finally {
+    furniture.closeBuild(G);
+    furniture._history.length = 0;
+    restore();
+  }
+});
+
+test('side by side at the table for a while counts once as time together', () => {
+  const { G, restore } = useGame();
+  const savedRel = { ...catgirl.relationship };
+  try {
+    companion.mode = 'avatar';
+    companion.command = 'follow';
+    const table = homestead.property.furniture.find((f) => f.id === 'dining_table');
+    const near = furniture.slotPoint(G, table.uid, 0, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    assert.equal(furniture.ownerUse(G, table.uid), true);
+    furniture.syncUse(G, 0.1);
+    assert.equal(furniture.claims.catgirl?.reason, 'share');
+    for (let i = 0; i < 40; i++) companion.update(G, 0.1);
+    assert.ok(companion.using);
+    const before = catgirl.relationship.intimacy;
+    furniture.syncUse(G, 10);
+    assert.equal(catgirl.relationship.intimacy, before);
+    furniture.syncUse(G, 6);
+    assert.equal(catgirl.relationship.intimacy, Math.min(100, before + 1));
+    furniture.syncUse(G, 30);
+    assert.equal(catgirl.relationship.intimacy, Math.min(100, before + 1), 'once per sitting');
+    assert.ok(G.logs.includes('和她一起吃了顿饭。'));
+  } finally {
+    Object.assign(catgirl.relationship, savedRel);
+    restore();
+  }
+});
+
+// --- indoor routes ---
+test('indoor routes go round partitions and through the doors', async () => {
+  const { buildRoutes, findRoute, clear } = await import('../src/interior/path.js');
+  const R = buildRoutes(homeData);
+  const r = (f, a, b) => findRoute(R[f], a[0], a[1], b[0], b[1]).map((p) => [+p.x.toFixed(2), +p.z.toFixed(2)]);
+  assert.equal(clear(R['1F'], 0, 6, 0, 1.2), true, 'straight in through the front door');
+  assert.equal(clear(R['1F'], 3, 6, 3, 0), false, 'not through the wall beside it');
+  assert.deepEqual(r('1F', [0, 6], [2.4, -4.96]), [[0, 1.2], [2.4, -4.96]]);
+  const dining = r('1F', [0.5, -1.5], [-2.8, -2.4]);
+  assert.ok(dining.length > 1 && dining.some(([x, z]) => z > -0.41), 'goes round the north end of the living partition');
+  const bed = r('2F', [3.4, -3.1], [-3, -3.6]);
+  assert.ok(bed.some(([x, z]) => z < -4.01), 'goes round the bedroom partition');
+  const out = r('1F', [0, 0], [0, -14]);
+  assert.deepEqual(out[0], [0, 2.9], 'leaves by the front door');
+  for (let i = 1; i < out.length; i++) assert.ok(clear(R['1F'], out[i - 1][0], out[i - 1][1], out[i][0], out[i][1]));
+});
+
+test('she walks in by the front door instead of through the wall', () => {
+  const { G, restore } = useGame();
+  try {
+    G.mode = 'observation';
+    companion.mode = 'observation';
+    companion.placeAt(G, 300 + 3, 292 + 6, 10);
+    const cook = { id: 'cook', name: '做饭', location: 'home_kitchen', duration: 1500, needs: {}, tags: ['home'], use: 'cook' };
+    catgirl.start(G, cook, true);
+    let crossed = null;
+    let prev = interior.toLocal(companion.pos.x, companion.pos.z, {});
+    for (let i = 0; i < 400; i++) {
+      companion.update(G, 0.05);
+      const l = interior.toLocal(companion.pos.x, companion.pos.z, {});
+      if (prev.z > 1.99 && l.z <= 1.99) crossed = (prev.x + l.x) / 2;
+      prev = l;
+    }
+    assert.ok(crossed !== null, 'she came inside');
+    assert.ok(Math.abs(crossed) < 0.57, `through the door opening (x=${crossed})`);
+    const sp = furniture.slotPoint(G, furniture.claims.catgirl.uid, furniture.claims.catgirl.slot, {});
+    assert.ok(Math.hypot(companion.pos.x - sp.x, companion.pos.z - sp.z) < 1e-6);
+  } finally { restore(); }
+});
+
+test('the owner cooks a dish at the stove, at most once an hour', () => {
+  const { G, restore } = useGame();
+  const saved = { inventory: { ...economy.inventory }, G: economy.G };
+  try {
+    economy.G = G;
+    economy.inventory = {};
+    furniture._cookedAt = undefined;
+    G.time = { now: 1000, secondsOfDay: 12 * 3600 };
+    const stove = homestead.property.furniture.find((f) => f.id === 'stove');
+    const near = furniture.slotPoint(G, stove.uid, 0, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    assert.equal(furniture.ownerUse(G, stove.uid), true);
+    furniture.syncUse(G, 2);
+    assert.equal(economy.inventory.home_meal, undefined);
+    furniture.syncUse(G, 2.5);
+    assert.equal(economy.inventory.home_meal, 1);
+    assert.equal(G.player.using, null, 'steps back from the stove');
+    assert.equal(G.city.item('home_meal').kind, 'food');
+    furniture.ownerUse(G, stove.uid);
+    furniture.syncUse(G, 5);
+    assert.equal(economy.inventory.home_meal, 1, 'not again within the hour');
+    G.time.now += 3600;
+    furniture.ownerUse(G, stove.uid);
+    furniture.syncUse(G, 5);
+    assert.equal(economy.inventory.home_meal, 2);
+  } finally {
+    economy.inventory = saved.inventory;
+    economy.G = saved.G;
+    furniture._cookedAt = undefined;
+    restore();
+  }
+});
+
+test('she reacts once to each new kind of furniture and remembers it in the save', () => {
+  const { G, restore } = useGame();
+  const saved = { seen: catgirl.seenFurniture.slice(), mood: catgirl.needs.mood };
+  try {
+    catgirl.seenFurniture = [];
+    catgirl.needs.mood = 50;
+    assert.equal(catgirl.noticeFurniture(G, 'sofa'), true);
+    assert.ok(G.logs.at(-1).includes('沙发'));
+    assert.equal(catgirl.needs.mood, 53);
+    assert.equal(catgirl.noticeFurniture(G, 'sofa'), false);
+    assert.equal(catgirl.noticeFurniture(G, 'desk'), true);
+    assert.equal(G.logs.at(-1), '她好奇地围着新的书桌转了一圈。');
+    assert.deepEqual(catgirl.snapshot().seenFurniture, ['sofa', 'desk']);
+  } finally {
+    catgirl.seenFurniture = saved.seen;
+    catgirl.needs.mood = saved.mood;
+    restore();
+  }
+});
+
+test('asked from the radial in avatar mode she goes to the furniture, then comes back to follow', () => {
+  const { G, restore } = useGame();
+  const saved = { activities: catgirl.activities, asked: catgirl.asked };
+  try {
+    G.mode = 'avatar';
+    companion.mode = 'avatar';
+    companion.command = 'follow';
+    G.world.isHome = () => true;
+    const bath = { id: 'bath', name: '洗澡', location: 'home_bath', duration: 1200, needs: { hygiene: 45 }, tags: ['home'], use: 'bath' };
+    const read = { id: 'read', name: '看书', location: 'home_living', duration: 1200, needs: { mood: 8 }, tags: ['home'] };
+    catgirl.activities = [bath, read];
+    G.player.pos = { x: 300.5, y: 10.57, z: 290.5 };
+    companion.placeAt(G, 301, 291, 10.57);
+    catgirl.activity = null;
+    const res = catgirl.request(G, 'bath');
+    assert.equal(res.ok, true);
+    assert.equal(furniture.claims.catgirl?.type, 'bath');
+    assert.equal(companion.onErrand(G), true);
+    for (let i = 0; i < 300; i++) { furniture.syncUse(G, 0.05); companion.update(G, 0.05); }
+    const sp = furniture.slotPoint(G, furniture.claims.catgirl.uid, furniture.claims.catgirl.slot, {});
+    assert.ok(Math.hypot(companion.pos.x - sp.x, companion.pos.z - sp.z) < 1e-6, 'she is in the bathtub');
+    assert.equal(companion.pose, 'lie');
+    // Done: the next activity is her own choice, so she lets go and follows again.
+    catgirl.finish(G, true);
+    assert.equal(catgirl.asked, false);
+    assert.equal(furniture.claims.catgirl, null);
+    assert.equal(companion.onErrand(G), false);
+  } finally {
+    catgirl.activities = saved.activities;
+    catgirl.asked = saved.asked;
+    restore();
+  }
+});
+
+test('she wishes for furniture she lacks, and a wished piece placed at home makes her very happy', () => {
+  const { G, restore } = useGame();
+  const saved = { wishes: catgirl.wishes.slice(), at: catgirl._wishedAt, seen: catgirl.seenFurniture.slice(), rel: { ...catgirl.relationship }, mood: catgirl.needs.mood, idea: catgirl.idea };
+  const r = Math.random;
+  try {
+    Math.random = () => 0;
+    catgirl.wishes = [];
+    catgirl._wishedAt = -Infinity;
+    homestead.mutate(G, (p) => { p.stock = {}; });
+    const wish = catgirl.pickWish(G, 1000);
+    assert.equal(wish.wish, 'cat_bed', 'no cat bed placed or in stock yet');
+    assert.equal(G.t(wish.text, wish.params).includes('猫窝'), true);
+    assert.equal(catgirl.pickWish(G, 2000), null, 'one wish a day');
+    catgirl.idea = { ...wish, at: 1000 };
+    assert.equal(catgirl.acceptIdea(G).wish, 'cat_bed');
+    assert.deepEqual(catgirl.wishes, ['cat_bed']);
+    const intimacy = catgirl.relationship.intimacy;
+    catgirl.needs.mood = 50;
+    assert.equal(catgirl.fulfilWish(G, 'cat_bed'), true);
+    assert.equal(catgirl.relationship.intimacy, Math.min(100, intimacy + 3));
+    assert.equal(catgirl.needs.mood, 58);
+    assert.deepEqual(catgirl.wishes, []);
+    assert.ok(G.logs.at(-1).includes('猫窝'));
+    assert.equal(catgirl.fulfilWish(G, 'cat_bed'), false);
+    assert.deepEqual(catgirl.snapshot().wishes, []);
+  } finally {
+    Math.random = r;
+    catgirl.wishes = saved.wishes;
+    catgirl._wishedAt = saved.at;
+    catgirl.seenFurniture = saved.seen;
+    Object.assign(catgirl.relationship, saved.rel);
+    catgirl.needs.mood = saved.mood;
+    catgirl.idea = saved.idea;
+    restore();
+  }
+});
+
+test('Tab in the placement mode furnishes the other floor and Esc brings the view back', () => {
+  const { G, restore } = useGame();
+  try {
+    let pressed = new Set();
+    G.input = { pressed: (a) => (pressed.has(a) ? (pressed.delete(a), true) : false), clear: () => pressed.clear() };
+    G.world3d = { pointerOnPlane: (y) => ({ x: 300 + 2, z: 292 - 1, y }) };
+    G.player.pos = { x: 300.5, y: 10.57, z: 290.5 };
+    assert.equal(furniture.openBuild(G, 'sofa').ok, true);
+    furniture.update(G, 0.05);
+    assert.equal(furniture.build.preview.floorId, '1F');
+    pressed.add('switchMode');
+    furniture.update(G, 0.05);
+    assert.equal(furniture.build.floor, '2F');
+    assert.equal(interior._overrideFloor, '2F');
+    assert.equal(furniture.build.preview.floorId, '2F');
+    pressed.add('attack');
+    furniture.update(G, 0.05);
+    const placed = homestead.property.furniture.find((f) => f.id === 'sofa');
+    assert.equal(placed?.floorId, '2F', 'placed upstairs while standing downstairs');
+    furniture.closeBuild(G);
+    assert.equal(interior._overrideFloor, null);
+  } finally {
+    furniture.closeBuild(G);
+    restore();
+  }
+});
+
+test('coziness grows with each kind of furniture and slows her mood drop at home', () => {
+  const { G, restore } = useGame();
+  const saved = { mood: catgirl.needs.mood };
+  try {
+    const base = furniture.coziness(G);
+    assert.equal(base, Math.round((3 + 1 + 2 + 2 + 1 * 1.5 + 3 + 3) * 2.5), 'starter set');
+    furniture.place(G, 'plant', { floorId: '1F', x: -4.4, z: 1.4, yaw: 0 });
+    assert.equal(furniture.coziness(G), Math.round((3 + 1 + 2 + 2 + 1.5 + 3 + 3 + 4) * 2.5));
+    G.mode = 'observation';
+    companion.placeAt(G, 300.5, 290.5, 10.57);
+    const comfort = catgirl.homeComfort(G);
+    assert.ok(comfort > 0.4 && comfort < 0.6);
+    catgirl.needs.mood = 80;
+    catgirl.decay(1000, comfort);
+    const indoors = 80 - catgirl.needs.mood;
+    catgirl.needs.mood = 80;
+    catgirl.decay(1000, 0);
+    const outdoors = 80 - catgirl.needs.mood;
+    assert.ok(indoors < outdoors * 0.7, `${indoors} vs ${outdoors}`);
+    companion.placeAt(G, 200, 200, 10);
+    assert.equal(catgirl.homeComfort(G), 0, 'only while she is home');
+  } finally {
+    catgirl.needs.mood = saved.mood;
+    restore();
+  }
+});
+
+test('a shared sofa facing a TV counts as watching together; the bookshelf gives the owner something to read', () => {
+  const { G, restore } = useGame();
+  try {
+    assert.equal(furniture.place(G, 'sofa', { floorId: '1F', x: 0.5, z: -3.4, yaw: 0 }).ok, true);
+    const sofa = homestead.property.furniture.find((f) => f.id === 'sofa');
+    const claim = { uid: sofa.uid, type: 'sit' };
+    assert.equal(furniture.togetherKind(G, claim), 'sit', 'no TV yet');
+    assert.equal(furniture.place(G, 'tv_stand', { floorId: '1F', x: 0.5, z: -0.8, yaw: Math.PI }).ok, true);
+    assert.equal(furniture.togetherKind(G, claim), 'watch');
+    assert.equal(G.t('furniture.together.watch').includes('电视'), true);
+
+    assert.equal(furniture.place(G, 'bookshelf', { floorId: '2F', x: 1.5, z: -5.7, yaw: 0 }).ok, true);
+    const shelf = homestead.property.furniture.find((f) => f.id === 'bookshelf');
+    const near = furniture.slotPoint(G, shelf.uid, 0, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    assert.equal(furniture.ownerUse(G, shelf.uid), true);
+    furniture.syncUse(G, 3.1);
+    assert.ok(G.logs.at(-1).startsWith('翻开') || G.logs.at(-1).includes('一本'));
+    assert.equal(G.player.using, null);
+  } finally { restore(); }
+});
+
+test('colour styles apply to pieces that have the recoloured materials, cycle with C and survive a save', () => {
+  const { G, restore } = useGame();
+  try {
+    const styles = JSON.parse(fs.readFileSync(new URL('../data/home/variants.json', import.meta.url), 'utf8')).variants;
+    furniture.setVariants(styles);
+    assert.deepEqual(furniture.variantsFor('bathtub').map((v) => v.id), ['default'], 'nothing to recolour on the tub');
+    assert.equal(furniture.variantsFor('sofa').length, styles.length);
+    assert.equal(furniture.nextVariant('sofa', 'default'), 'sakura');
+    assert.equal(furniture.nextVariant('bathtub', 'default'), 'default');
+
+    furniture._history.length = 0;
+    furniture.openBuild(G, 'sofa');
+    furniture.cycleVariant(G);
+    furniture.cycleVariant(G);
+    assert.equal(furniture.build.held.variant, 'sage');
+    furniture.previewAt(G, '1F', 0.5, -1.4);
+    assert.equal(furniture.commit(G).ok, true);
+    const sofa = homestead.property.furniture.find((f) => f.id === 'sofa');
+    assert.equal(sofa.variant, 'sage');
+
+    furniture.previewAt(G, '1F', sofa.x, sofa.z);
+    assert.equal(furniture.build.hover, sofa.uid);
+    assert.equal(furniture.cycleVariant(G).variant, 'honey');
+    assert.equal(homestead.property.furniture.find((f) => f.uid === sofa.uid).variant, 'honey');
+    furniture.undo(G);
+    assert.equal(homestead.property.furniture.find((f) => f.uid === sofa.uid).variant, 'sage');
+
+    const saved = JSON.parse(JSON.stringify(homestead.snapshot()));
+    const again = homestead.load(saved, homeData);
+    assert.equal(again.furniture.find((f) => f.uid === sofa.uid).variant, 'sage');
+    assert.equal(again.furniture.find((f) => f.id === 'bed').variant, 'default');
+  } finally {
+    furniture.closeBuild(G);
+    furniture._history.length = 0;
+    restore();
+  }
+});
+
+test('one-time tips: first furniture bought and first time inside', () => {
+  const { G, restore } = useGame();
+  const saved = { coins: economy.coins, G: economy.G };
+  try {
+    G.world.flags = {};
+    economy.G = G;
+    economy.coins = 999;
+    economy.buyItem(G, 'plant');
+    economy.buyItem(G, 'plant');
+    assert.equal(G.logs.filter((l) => l.includes('不占行囊')).length, 1);
+    assert.equal(G.world.flags.tipFurnitureBought, true);
+    G.interior.cutaway.active = true;
+    furniture.syncUse(G, 0.1);
+    furniture.syncUse(G, 0.1);
+    assert.equal(G.logs.filter((l) => l.startsWith('进屋了')).length, 1);
+  } finally {
+    G.interior.cutaway.active = false;
+    economy.coins = saved.coins;
+    economy.G = saved.G;
+    restore();
+  }
+});
+
+test('indoor routes walk round placed furniture but may start or end at a piece', async () => {
+  const { buildRoutes, findRoute, clear } = await import('../src/interior/path.js');
+  const furn = homeData.starterLayout.map((s, i) => ({ ...s, uid: `f${i}` }));
+  const R = buildRoutes(homeData, furn, specOf);
+  const route = findRoute(R['1F'], -2.8, -1.2, -2.8, -4.6).map((p) => [p.x, p.z]);
+  const table = homeData.starterLayout.find((s) => s.id === 'dining_table');
+  const pts = [[-2.8, -1.2], ...route];
+  for (let i = 1; i < pts.length; i++) {
+    // sample the leg: never inside the table footprint
+    for (let t = 0; t <= 1; t += 0.05) {
+      const x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t;
+      const z = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t;
+      assert.ok(!(Math.abs(x - table.x) < 0.6 && Math.abs(z - table.z) < 0.4), `leg ${i} crosses the table at ${x.toFixed(2)},${z.toFixed(2)}`);
+    }
+  }
+  const bedSlot = { x: -3.0 - 0.36, z: -4.81 - 0.2 };
+  const toBed = findRoute(R['2F'], 3.4, -3.1, bedSlot.x, bedSlot.z);
+  assert.deepEqual([toBed.at(-1).x, toBed.at(-1).z], [bedSlot.x, bedSlot.z], 'the bed slot inside the bed is still reachable');
+  assert.equal(clear(R['1F'], -2.8, -1.2, -2.8, -4.6), false);
+});
+
+test('coming home after a while she greets the owner; not when asleep or away', () => {
+  const { G, restore } = useGame();
+  const saved = { social: catgirl.needs.social, act: catgirl.activity };
+  try {
+    G.time = { now: 1000 };
+    companion.placeAt(G, 300.5, 290.5, 10.57);
+    catgirl.activity = null;
+    catgirl._ownerLeftAt = 1000;
+    G.time.now = 1300;
+    assert.equal(catgirl.welcomeHome(G), false, 'only five minutes');
+    catgirl._ownerLeftAt = 1000;
+    G.time.now = 2000;
+    const social = catgirl.needs.social;
+    assert.equal(catgirl.welcomeHome(G), true);
+    assert.equal(catgirl.needs.social, Math.min(100, social + 5));
+    catgirl._ownerLeftAt = 1000;
+    catgirl.activity = { id: 'sleep' };
+    assert.equal(catgirl.welcomeHome(G), false, 'asleep');
+    catgirl.activity = null;
+    catgirl._ownerLeftAt = 1000;
+    companion.placeAt(G, 200, 200, 10);
+    assert.equal(catgirl.welcomeHome(G), false, 'she is out');
+  } finally {
+    catgirl.needs.social = saved.social;
+    catgirl.activity = saved.act;
+    restore();
+  }
 });

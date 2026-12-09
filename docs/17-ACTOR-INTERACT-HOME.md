@@ -221,8 +221,9 @@ furniture.canPlace(G, item) -> { ok, reason, other? }   // reason: outside / wal
 furniture.place(G, id, at) / furniture.move(G, uid, at) / furniture.pickup(G, uid)   // T05 已实现
 furniture.openBuild(G, id?) / furniture.closeBuild(G)   // 摆放模式；命令 furniture.build
 homestead.stockCount(id) / addStock(G, id, n) / takeStock(G, id, n)   // 家具库存，经 mutate 写入
-furniture.use(uid, slot, actorId) / furniture.release(actorId)
-furniture.findUse(type, actorId, near, prefer?) -> { uid, slot } | null
+furniture.use(G, uid, slot, actorId, reason?) / furniture.release(G, actorId)   // T06 已实现，预约不存档
+furniture.findUse(G, type, actorId, near, prefer?) -> { uid, slot } | null
+furniture.claim(G, actorId, type, near?, prefer?, reason?) / furniture.slotPoint(G, uid, slot, out?)
 interior.locate(x, y, z) -> { space, floor, room }
 interior.toLocal(x, z, out?) / interior.toWorld(lx, lz, out?)
 interior.showFloor(floorId)            // 娃娃屋当前显示楼层

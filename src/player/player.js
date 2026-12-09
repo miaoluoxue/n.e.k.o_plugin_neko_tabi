@@ -25,6 +25,8 @@ export const playerSystem = {
   dashX: 0,
   dashZ: 1,
   flightState: 'hover',
+  pose: 'stand',
+  using: null,
 
   init(G) {
     const o = G.state?.owner || {};
@@ -52,6 +54,15 @@ export const playerSystem = {
     if (G.mode !== 'avatar') {
       for (const action of ['jump', 'broom', 'pet', 'dodge', 'attack', 'interact', 'heal']) input.pressed(action);
       this.sprinting = false;
+      return;
+    }
+
+    // Sitting or lying on furniture: stay put; any move key stands up (E is the “stand up” prompt).
+    if (this.using) {
+      for (const action of ['jump', 'broom', 'dodge']) input.pressed(action);
+      if (input.pressed('pet')) G.catgirl?.pet?.(G);
+      const axis = input.axis();
+      if (axis.x || axis.y) G.furniture?.release?.(G, 'owner');
       return;
     }
 
@@ -202,7 +213,10 @@ export const playerSystem = {
     this.vy = 0;
   },
 
-  snapshot() {
+  snapshot(G) {
+    // Saved while lying in bed: store the spot beside it so a reload does not start inside the frame.
+    const pt = this.using && G?.furniture?.slotPoint?.(G, this.using.uid, this.using.slot, {});
+    if (pt) return { x: pt.ax, y: pt.floorY, z: pt.az, yaw: this.yaw, flying: false };
     return { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, flying: this.flying };
   },
 };

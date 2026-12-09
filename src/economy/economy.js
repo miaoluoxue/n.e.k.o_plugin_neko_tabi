@@ -79,6 +79,11 @@ export const economySystem = {
     }
     if (shop) G.city?.take?.(shop, itemId);
     G.log(G.t('shop.bought', { name: item.name, price: item.price }));
+    // First furniture ever bought: say where it went and how to place it.
+    if (item.kind === 'furniture' && G.world?.flags && !G.world.flags.tipFurnitureBought) {
+      G.world.flags.tipFurnitureBought = true;
+      G.log(G.t('tip.furnitureBought'));
+    }
     G.events.emit('economy:buy', { id: itemId });
     return { ok: true };
   },

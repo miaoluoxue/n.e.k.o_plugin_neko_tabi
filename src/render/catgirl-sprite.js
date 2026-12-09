@@ -46,7 +46,7 @@ export async function createCatgirlSprite({ scene, maxAnisotropy = 4 }) {
 
   return {
     mesh,
-    update({ x, y, z, face, speed, dt, camera }) {
+    update({ x, y, z, face, speed, dt, camera, pose = 'stand' }) {
       const moving = speed > 0.25;
       const bearing = Math.atan2(camera.position.x - x, camera.position.z - z);
       let rel = bearing - face;
@@ -75,8 +75,21 @@ export async function createCatgirlSprite({ scene, maxAnisotropy = 4 }) {
       }
 
       applyFrame(row, frame);
+      const facing = Math.atan2(camera.position.x - x, camera.position.z - z);
       mesh.position.set(x, y + 0.01 + bob, z);
-      mesh.rotation.set(0, Math.atan2(camera.position.x - x, camera.position.z - z), 0);
+      mesh.rotation.set(0, facing, 0);
+      mesh.scale.setScalar(1);
+      // The sheet only has standing frames: lying tips the card on its side, sitting sinks it into the seat.
+      if (pose === 'lie' || pose === 'curl') {
+        const s = pose === 'curl' ? 0.6 : 1;
+        mesh.scale.setScalar(s);
+        mesh.rotation.z = Math.PI / 2;
+        mesh.position.x += Math.cos(facing) * (height * s) / 2;
+        mesh.position.z -= Math.sin(facing) * (height * s) / 2;
+        mesh.position.y += 0.12 * s;
+      } else if (pose === 'sit') {
+        mesh.position.y -= 0.38;
+      }
       mesh.visible = true;
     },
     hide() {

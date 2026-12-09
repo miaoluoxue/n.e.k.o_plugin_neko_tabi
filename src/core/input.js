@@ -11,6 +11,8 @@ export const BINDINGS = {
   interact: ['KeyE'],
   pet: ['KeyR'],
   build: ['KeyB'],
+  undo: ['KeyZ'],
+  reset: ['Backspace'],
   dodge: ['KeyQ'],
   attack: ['Mouse0'],
   heal: ['KeyX'],

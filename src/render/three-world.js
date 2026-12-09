@@ -7,6 +7,7 @@ import { BroomAirTrail } from './broom-air-trail.js';
 import { prepareCabinShell } from './cabin-shell.js';
 import { createCutawayView } from './cutaway-view.js';
 import { createFurnitureView } from './furniture-view.js';
+import { getActor } from '../core/actors.js';
 import { daylightMood } from '../world/daylight.js';
 import { MagicFX } from './magic-fx.js';
 
@@ -1502,7 +1503,17 @@ export const world3dSystem = {
     if (p) {
       this.owner.position.set(p.x, p.y, p.z);
       this.owner.rotation.y = G.player.yaw;
-      this.owner.visible = G.mode === 'avatar';
+      // Furniture poses: lie flat along the slot facing (head to the back), or sink into a seat.
+      const pose = G.player.pose || 'stand';
+      this.owner.rotation.x = pose === 'lie' ? -Math.PI / 2 : 0;
+      if (pose === 'lie') {
+        this.owner.position.x += Math.sin(G.player.yaw) * 0.8;
+        this.owner.position.z += Math.cos(G.player.yaw) * 0.8;
+        this.owner.position.y += 0.08;
+      } else if (pose === 'sit') {
+        this.owner.position.y -= 0.42;
+      }
+      this.owner.visible = G.mode === 'avatar' && this.onShownFloor(G, 'owner');
       const flying = !!G.player.flying;
       this.owner.userData.broom.visible = flying;
       if (flying) this.owner.position.y += Math.sin(this.elapsed * 3) * 0.08;
@@ -1521,25 +1532,28 @@ export const world3dSystem = {
         : (G.mode === 'avatar' && p ? Math.atan2(p.x - c.x, p.z - c.z) : this.catgirlFace || 0);
       this.catgirlFace = face;
       const cgY = c.y ?? G.world.heightAt(c.x, c.z);
-      const showSprite = !!this.catgirlSprite && !q;
+      // In the dollhouse view someone on the other floor is hidden with that floor.
+      const shown = this.onShownFloor(G, 'catgirl');
+      const showSprite = !!this.catgirlSprite && !q && shown;
       if (this.catgirlSprite) {
         if (showSprite) {
           this.catgirlSprite.update({
             x: c.x, y: cgY, z: c.z, face,
             speed: catSpeed, dt, camera: this.camera,
+            pose: G.companion?.pose || 'stand',
           });
         } else {
           this.catgirlSprite.hide();
         }
       }
-      this.catgirl.visible = showSprite ? false : (!q || !qReady);
+      this.catgirl.visible = shown && !showSprite && (!q || !qReady);
       this.catgirl.scale.setScalar(q && !qReady ? 0.62 : 1);
       this.catgirl.position.set(c.x, cgY + 0.02, c.z);
       this.catgirl.rotation.y = face;
       this.catgirl.userData.tail.rotation.z = Math.sin(this.elapsed * 2.2) * 0.18;
       this.catgirl.position.y += Math.sin(this.elapsed * 2.4) * 0.025;
       if (this.qpet) {
-        this.qpet.visible = q;
+        this.qpet.visible = q && shown;
         this.qpet.position.set(c.x, cgY + 0.02, c.z);
         this.qpet.rotation.y = face;
       }
@@ -1578,6 +1592,14 @@ export const world3dSystem = {
     }
     this.cutaway?.syncHome(G);
     this.furnitureView?.sync(G);
+  },
+
+  // False only while the cutaway shows one floor and this actor is indoors on the other one.
+  onShownFloor(G, id) {
+    const cut = G.interior?.cutaway;
+    if (!cut?.active) return true;
+    const a = getActor(G, id);
+    return a.space !== 'home' || !a.floor || a.floor === cut.floor;
   },
 
   pointerOnPlane(y) {

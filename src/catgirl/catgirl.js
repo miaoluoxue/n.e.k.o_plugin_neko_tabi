@@ -1,8 +1,11 @@
 // Catgirl needs, mood, ideas and autonomous activity choice.
 import { anchorOf } from '../world/locations.js';
 import { getActor } from '../core/actors.js';
+import { reportHostEvent } from '../plugin/host-events.js';
 
 const NEED_KEYS = ['hunger', 'energy', 'mood', 'hygiene', 'social'];
+// Pieces she may ask for, with the furniture use that tells whether the home already has one.
+const WISHES = [['cat_bed', 'nap'], ['tv_stand', 'watch'], ['sofa', 'sit'], ['bookshelf', 'read'], ['desk', 'study']];
 
 export const catgirlSystem = {
   name: 'catgirl',
@@ -25,6 +28,9 @@ export const catgirlSystem = {
   _idea: 45,
   idea: null,
   together: null,
+  seenFurniture: [],
+  wishes: [],
+  _wishedAt: -Infinity,
 
   async init(G) {
     const res = await fetch('data/catgirl/activities.json');
@@ -43,6 +49,9 @@ export const catgirlSystem = {
       }
       this.recent = Array.isArray(saved.recent) ? saved.recent : [];
       this._wetAt = Number(saved.wetAt) || 0;
+      this.seenFurniture = Array.isArray(saved.seenFurniture) ? saved.seenFurniture.slice(0, 64) : [];
+      this.wishes = Array.isArray(saved.wishes) ? saved.wishes.filter((x) => typeof x === 'string').slice(0, 8) : [];
+      this._wishedAt = Number.isFinite(saved.wishedAt) ? saved.wishedAt : -Infinity;
     }
     if (this.activity?.id) this.activity = this.activities.find((a) => a.id === this.activity.id) || null;
     this._stage = this.relationshipStage();
@@ -58,10 +67,14 @@ export const catgirlSystem = {
     this.idea = null;
     this.together = null;
     G.catgirl = this;
+    this._G = G;
     G.commands?.register('catgirl.pet', () => this.pet(G), { owner: 'catgirl' });
     G.commands?.register('catgirl.request', (payload = {}) => this.request(G, payload.activity), { owner: 'catgirl' });
     G.commands?.register('catgirl.guide', () => this.guide(G), { owner: 'catgirl' });
     G.events.on('time:jump', ({ seconds }) => this.catchUp(G, seconds));
+    G.events.on('furniture:placed', ({ id } = {}) => this.fulfilWish(G, id) || this.noticeFurniture(G, id));
+    G.events.on('home:exited', ({ id } = {}) => { if (id === 'owner') this._ownerLeftAt = G.time?.now ?? 0; });
+    G.events.on('home:entered', ({ id } = {}) => { if (id === 'owner') this.welcomeHome(G); });
     if (!this.activity || (G.time?.now ?? 0) >= this.activityUntil) this.choose(G);
   },
 
@@ -167,7 +180,7 @@ export const catgirlSystem = {
     if (this._acc < 1) return;
     const step = this._acc;
     this._acc = 0;
-    this.decay(step);
+    this.decay(step, this.homeComfort(G));
     this.checkWeather(G);
     const now = G.time?.now ?? 0;
     if (this.activity && now >= this.activityUntil) this.finish(G);
@@ -177,19 +190,43 @@ export const catgirlSystem = {
     }
     this.checkStage(G);
     this.tickIdea(G, step);
+    this.syncUse(G);
+  },
+
+  // Reserves (or lets go of) the furniture her current activity uses; companion walks her there.
+  syncUse(G) {
+    const F = G?.furniture;
+    if (!F?.claim) return;
+    const cur = F.claims.catgirl;
+    if (cur?.reason === 'share') return;
+    const want = this.activity?.use && !this.trip && (G.mode !== 'avatar' || this.asked) && !G.homestead?.packed
+      ? this.activity.use : null;
+    if (!want) {
+      if (cur) F.release(G, 'catgirl');
+      return;
+    }
+    if (cur && cur.type === want) return;
+    F.claim(G, 'catgirl', want, getActor(G, 'catgirl'));
   },
 
   catchUp(G, seconds) {
     if (!Number.isFinite(seconds) || seconds <= 0) return;
-    this.decay(seconds);
+    this.decay(seconds, this.homeComfort(G));
     if (this.activity && (G.time?.now ?? 0) >= this.activityUntil) this.finish(G, true);
     if (!this.trip && !this.activity) this.choose(G, true);
   },
 
-  decay(dt) {
+  // 0–1: how much a cosy home slows her mood dropping, only while she is in it.
+  homeComfort(G) {
+    if (!G?.furniture?.coziness || G.homestead?.packed) return 0;
+    if (getActor(G, 'catgirl')?.space !== 'home') return 0;
+    return G.furniture.coziness(G) / 100;
+  },
+
+  decay(dt, comfort = 0) {
     this.needs.hunger -= 0.0016 * dt;
     this.needs.energy -= 0.0012 * dt;
-    this.needs.mood -= 0.0008 * dt;
+    this.needs.mood -= 0.0008 * dt * (1 - 0.8 * Math.max(0, Math.min(1, comfort)));
     this.needs.hygiene -= 0.0009 * dt;
     this.needs.social -= 0.0007 * dt;
     for (const k of NEED_KEYS) this.needs[k] = Math.max(0, Math.min(100, this.needs[k]));
@@ -226,6 +263,10 @@ export const catgirlSystem = {
     if (outdoor && weather === 'overcast' && tags.includes('day')) s -= 2;
     if (outdoor && this._wetAt && (G.time?.now ?? 0) - this._wetAt < 1800) s -= 30;
     if (activity.id === this.recent[this.recent.length - 1]?.id) s -= 4;
+    // Activities that need a piece of furniture are unlikely without it (sleeping and eating still happen).
+    if (activity.use && G.furniture?.has && !G.homestead?.packed && !G.furniture.has(G, activity.use)) {
+      s -= activity.use === 'sleep' || activity.use === 'eat' ? 6 : 30;
+    }
     return s + Math.random() * 1.5;
   },
 
@@ -247,12 +288,14 @@ export const catgirlSystem = {
   },
 
   start(G, activity, silent = false) {
+    this.asked = false;
     if (this.together && this.together !== activity.id) this.together = null;
     this.activity = activity;
     this.location = activity.location;
     this.activityUntil = (G.time?.now ?? 0) + activity.duration;
     this.recent.push({ id: activity.id, name: activity.name, at: G.time?.now ?? 0 });
     if (this.recent.length > 8) this.recent.shift();
+    this.syncUse(G);
     if (!silent) G.events.emit('catgirl:activity', { id: activity.id, name: activity.name });
   },
 
@@ -283,6 +326,7 @@ export const catgirlSystem = {
     }
     if (!silent) this.bringGift(G, a);
     this.activity = null;
+    this.asked = false;
     this.choose(G, silent);
   },
 
@@ -292,6 +336,7 @@ export const catgirlSystem = {
     this.activity = null;
     this.activityUntil = 0;
     this.together = null;
+    this.asked = false;
   },
 
   tickIdea(G, step) {
@@ -307,14 +352,14 @@ export const catgirlSystem = {
     if (this._idea > 0) return;
     if (G.time?.band === 'night' || this.activity?.id === 'sleep') { this._idea = 60; return; }
     if (this.relationship.intimacy < 5) { this._idea = 120; return; }
-    const idea = this.pickIdea(now);
+    const idea = this.pickWish(G, now) || this.pickIdea(now);
     if (!idea) { this._idea = 120; return; }
     this._idea = 600;
     this.idea = { ...idea, at: now };
     this.ideas.push({ id: idea.activityId, at: now });
     if (this.ideas.length > 8) this.ideas.shift();
-    G.log(G.t('log.catgirlReply', { reply: G.t(idea.text) }));
-    G.events.emit('catgirl:idea', { id: idea.activityId });
+    G.log(G.t('log.catgirlReply', { reply: G.t(idea.text, idea.params) }));
+    G.events.emit('catgirl:idea', { id: idea.activityId || idea.wish });
   },
 
   pickIdea(now) {
@@ -329,9 +374,44 @@ export const catgirlSystem = {
     return null;
   },
 
+  // Furniture she would love to have, tied to an activity she cannot do yet; at most one wish a game day.
+  pickWish(G, now) {
+    const h = G?.homestead;
+    if (!h || h.packed || !G.furniture?.has || now - this._wishedAt < 86400) return null;
+    if (Math.random() > 0.35) return null;
+    for (const [id, use] of WISHES) {
+      if (this.wishes.includes(id) || G.furniture.has(G, use) || h.stockCount?.(id) > 0) continue;
+      this._wishedAt = now;
+      return { wish: id, text: `idea.wish.${id}`, params: { name: G.city?.item?.(id)?.name || id } };
+    }
+    return null;
+  },
+
+  // Called when a piece is placed: a wished-for piece makes her very happy (instead of the plain reaction).
+  fulfilWish(G, id) {
+    const i = this.wishes.indexOf(id);
+    if (i < 0) return false;
+    this.wishes.splice(i, 1);
+    if (!this.seenFurniture.includes(id)) this.seenFurniture.push(id);
+    this.needs.mood = this.clamp(this.needs.mood + 8);
+    this.relationship.intimacy = this.clamp(this.relationship.intimacy + 3);
+    G.log(G.t('log.wishFulfilled', { name: G.city?.item?.(id)?.name || id }));
+    G.events.emit('catgirl:wishFulfilled', { id });
+    reportHostEvent('promise_kept', `主人把她想要的${G.city?.item?.(id)?.name || id}摆进了家里`, ['home', 'wish']);
+    return true;
+  },
+
   acceptIdea(G) {
     const idea = this.idea;
     if (!idea) return { ok: false };
+    if (idea.wish) {
+      this.idea = null;
+      if (!this.wishes.includes(idea.wish)) this.wishes.push(idea.wish);
+      this.relationship.trust = this.clamp(this.relationship.trust + 1);
+      G.log(G.t('log.wishPromised', { name: idea.params?.name || idea.wish }));
+      G.events.emit('catgirl:ideaAccepted', { id: idea.wish });
+      return { ok: true, wish: idea.wish };
+    }
     const target = this.activities.find((a) => a.id === idea.activityId);
     this.idea = null;
     if (!target) {
@@ -382,6 +462,9 @@ export const catgirlSystem = {
       this.stop(true);
     }
     this.start(G, target);
+    // Asked by the owner: she goes and does it even while following them in avatar mode.
+    this.asked = true;
+    this.syncUse(G);
     this.checkStage(G);
     return { ok: true, reply: G.t('reply.ok', { name: target.name }) };
   },
@@ -442,6 +525,33 @@ export const catgirlSystem = {
     return stage;
   },
 
+  // The owner comes back after a while: if she is home and awake she greets them.
+  welcomeHome(G) {
+    const now = G.time?.now ?? 0;
+    const left = this._ownerLeftAt;
+    this._ownerLeftAt = undefined;
+    if (!Number.isFinite(left) || now - left < 600) return false;
+    if (this.activity?.id === 'sleep' || getActor(G, 'catgirl')?.space !== 'home') return false;
+    this._welcome = ((this._welcome ?? -1) + 1) % 3;
+    this.needs.social = this.clamp(this.needs.social + 5);
+    this.needs.mood = this.clamp(this.needs.mood + 2);
+    G.log(G.t(`catgirl.welcome.${this._welcome + 1}`));
+    G.events.emit('catgirl:welcome');
+    return true;
+  },
+
+  // The first time a kind of furniture shows up at home she reacts to it (once per kind, saved).
+  noticeFurniture(G, id) {
+    if (!id || this.seenFurniture.includes(id)) return false;
+    this.seenFurniture.push(id);
+    this.needs.mood = this.clamp(this.needs.mood + 3);
+    const name = G.city?.item?.(id)?.name || id;
+    const key = `catgirl.newFurniture.${id}`;
+    const line = G.t(key, { name });
+    G.log(line && line !== key ? line : G.t('catgirl.newFurniture', { name }));
+    return true;
+  },
+
   // Where she wants to be; companion turns this into her actual position.
   intent() {
     const it = this._intent || (this._intent = { kind: 'location', location: 'home_living', x: 0, z: 0 });
@@ -454,6 +564,8 @@ export const catgirlSystem = {
       it.kind = 'location';
       it.location = this.location;
     }
+    const claim = this._G?.furniture?.claims?.catgirl;
+    it.use = !this.tripAt && claim && claim.reason !== 'share' ? claim : null;
     return it;
   },
 
@@ -474,6 +586,9 @@ export const catgirlSystem = {
       relationship: this.relationship,
       recent: this.recent,
       wetAt: this._wetAt || 0,
+      seenFurniture: this.seenFurniture,
+      wishes: this.wishes,
+      wishedAt: Number.isFinite(this._wishedAt) ? this._wishedAt : null,
     };
   },
 };

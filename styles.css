@@ -111,6 +111,7 @@ button.primary { background: linear-gradient(135deg, var(--blue), var(--deep)); 
 .shop-item b { display: block; font-size: 13px; }
 .shop-item span { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
 .shop-item .shop-left { color: #b4693f; font-variant-numeric: tabular-nums; }
+.shop-item .shop-wish { color: #e0679a; font-weight: 600; }
 .shop-item .bag-desc { line-height: 1.45; }
 .shop-item .bag-sell, .shop-item .shop-sell-price { color: #3c7a52; }
 .bag-group { margin: 6px 0 0; padding: 2px 2px; color: var(--muted); font-size: 11px; letter-spacing: .16em; }

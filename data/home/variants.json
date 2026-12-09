@@ -1,0 +1,11 @@
+{
+  "note": "Furniture colour styles: each swaps the colour of named model materials. Names in locales (style.<id>).",
+  "variants": [
+    {"id": "default", "swaps": {}},
+    {"id": "sakura", "swaps": {"M_Fabric_Blue": "#e7a3b5", "M_Door_Blue": "#d98aa2", "M_Fabric_Pink": "#f2c2cf"}},
+    {"id": "sage", "swaps": {"M_Fabric_Blue": "#9fb89a", "M_Door_Blue": "#7f9c84", "M_Fabric_Pink": "#c8d6b9"}},
+    {"id": "honey", "swaps": {"M_Fabric_Blue": "#e2b867", "M_Door_Blue": "#c99a4a", "M_Fabric_Pink": "#f0d29a"}},
+    {"id": "walnut", "swaps": {"M_Wood_Warm": "#6b4a33", "M_Wood_Light": "#8a6a4c"}},
+    {"id": "snow", "swaps": {"M_Wood_Warm": "#e9e3d7", "M_Wood_Light": "#f2eee6", "M_Fabric_Blue": "#cfd8e3", "M_Door_Blue": "#b9c6d6"}}
+  ]
+}

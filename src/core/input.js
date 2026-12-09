@@ -73,10 +73,13 @@ export function createInput() {
   window.addEventListener('blur', () => {
     keys.clear();
     heldActions.clear();
+    down = null;
   });
 
   let down = null;
   window.addEventListener('mousedown', (e) => {
+    // Only the 3D viewport starts camera drags and attacks; HUD/map clicks must not cast.
+    if (e.target?.id !== 'view') return;
     if (blocked(e)) return;
     const code = `Mouse${e.button}`;
     press(code, false);

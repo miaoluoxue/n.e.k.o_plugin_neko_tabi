@@ -515,6 +515,19 @@ export const world3dSystem = {
       const lctx = lit.getContext('2d');
       lctx.filter = `brightness(${boost.toFixed(2)}) saturate(1.12)`;
       lctx.drawImage(canvas, 0, 0);
+      // Soft-knee the highlights so snowy peaks read as terrain instead of white blobs.
+      const graded = lctx.getImageData(0, 0, size, size);
+      const px = graded.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const luma = px[i] * 0.2126 + px[i + 1] * 0.7152 + px[i + 2] * 0.0722;
+        if (luma > 168) {
+          const k = 168 / luma;
+          px[i] = Math.round(px[i] * k);
+          px[i + 1] = Math.round(px[i + 1] * k);
+          px[i + 2] = Math.round(px[i + 2] * k);
+        }
+      }
+      lctx.putImageData(graded, 0, 0);
       canvas = lit;
     } catch (err) {
       this.G?.reportError?.('world3d:map', err);

@@ -10,6 +10,20 @@ const refQuality = {
   density: 1, particles: 1, viewDist: 2400,
 };
 
+// Raise the reference cloud deck above the flight ceiling so its top edge never becomes a visible ceiling.
+function raiseCloudCeiling() {
+  const uniforms = R?.sky?.mesh?.material?.uniforms || R?.sky?.uniforms;
+  const uniform = uniforms?.uCloudH;
+  if (!uniform || uniform.__ceilingRaised) return;
+  let base = Number(uniform.value) || 0;
+  Object.defineProperty(uniform, 'value', {
+    configurable: true,
+    get: () => base + 70,
+    set: (value) => { base = Number(value) || 0; },
+  });
+  uniform.__ceilingRaised = true;
+}
+
 // Minimal reactor registry for the reference flora chop/fell callbacks.
 function createElementRegistry() {
   let nextId = 1;
@@ -101,6 +115,7 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
 
   tell('加载参考世界天空…');
   await skySystem.init(R);
+  raiseCloudCeiling();
   tell('读取 2560² 地形采样…');
   await terrainSystem.init(R);
   tell('散布整张地图的植被…');

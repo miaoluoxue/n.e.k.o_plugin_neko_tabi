@@ -2403,3 +2403,8 @@ test('every system that reads input stands down while the placement mode is open
     assert.match(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), pattern, file);
   }
 });
+
+test('mouse attacks and camera drags start only on the 3D viewport', () => {
+  const src = fs.readFileSync(new URL('../src/core/input.js', import.meta.url), 'utf8');
+  assert.match(src, /window\.addEventListener\('mousedown',[\s\S]*?e\.target\?\.id !== 'view'[\s\S]*?down = \{ code, moved: 0 \}/);
+});

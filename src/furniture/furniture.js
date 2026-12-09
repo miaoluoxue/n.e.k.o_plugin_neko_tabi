@@ -1,6 +1,7 @@
 // Furniture: placement specs, place/move/pickup through homestead.mutate, collision, placement mode and use.
 import { getActor } from '../core/actors.js';
 import { useMethods } from './use.js';
+import { wallpaperMethods } from './wallpaper.js';
 import {
   buildSpace, checkPlacement, snapToWall, snapGrid, snapYaw, footprintBox, collisionItems, QUARTER,
 } from './layout.js';
@@ -28,8 +29,9 @@ export const furnitureSystem = {
     active: false,
     held: null,          // { id, uid|null, yaw }
     hover: null,         // uid under the cursor when nothing is held
+    hoverRoom: null,     // indoor room under the cursor (wallpaper peel / preview)
     floor: null,         // floor being furnished (Tab switches); null = the owner's floor
-    preview: { floorId: null, x: 0, z: 0, yaw: 0, ok: false, reason: null, valid: false },
+    preview: { floorId: null, x: 0, z: 0, yaw: 0, ok: false, reason: null, valid: false, room: null },
   },
   prompt: '',
   _cand: { uid: null, id: '', floorId: '1F', x: 0, z: 0, yaw: 0 },
@@ -40,9 +42,12 @@ export const furnitureSystem = {
     this.G = G;
     G.furniture = this;
     try {
-      const [res, vres] = await Promise.all([fetch('data/home/furniture.json'), fetch('data/home/variants.json')]);
+      const [res, vres, wres] = await Promise.all([
+        fetch('data/home/furniture.json'), fetch('data/home/variants.json'), fetch('data/home/wallpapers.json'),
+      ]);
       if (res.ok) this.setCatalog(await res.json());
       if (vres.ok) this.setVariants((await vres.json())?.variants);
+      if (wres.ok) this.setWallpapers((await wres.json())?.wallpapers);
     } catch (err) {
       G.reportError?.('furniture:catalog', err);
     }
@@ -51,6 +56,8 @@ export const furnitureSystem = {
     G.commands?.register('furniture.pickup', (p = {}) => this.pickup(G, p.uid), { owner: 'furniture' });
     G.commands?.register('furniture.undo', () => this.undo(G), { owner: 'furniture' });
     G.commands?.register('furniture.reset', () => this.resetLayout(G), { owner: 'furniture' });
+    G.commands?.register('wallpaper.apply', (p = {}) => this.applyWallpaper(G, p.room, p.id), { owner: 'furniture' });
+    G.commands?.register('wallpaper.peel', (p = {}) => this.peelWallpaper(G, p.room), { owner: 'furniture' });
     G.commands?.register('furniture.build', (p = {}) => (p.open === false
       ? { ok: this.closeBuild(G) }
       : this.openBuild(G, p.id || null)), { owner: 'furniture' });
@@ -221,7 +228,7 @@ export const furnitureSystem = {
     return hit;
   },
 
-  // How homely the cabin feels, 0–100: each kind of piece adds its `cozy` value, repeats add half, up to double.
+  // How homely the cabin feels, 0–100: each kind of piece adds its `cozy` value, repeats add half, up to double; papered rooms add theirs.
   coziness(G) {
     const counts = {};
     for (const f of this.placed(G)) counts[f.id] = (counts[f.id] || 0) + 1;
@@ -230,6 +237,7 @@ export const furnitureSystem = {
       const v = Number(this.entry(id)?.cozy) || 0;
       total += v * Math.min(2, 1 + 0.5 * (n - 1));
     }
+    total += this.wallpaperCozy(G);
     return Math.max(0, Math.min(100, Math.round(total * 2.5)));
   },
 
@@ -249,7 +257,7 @@ export const furnitureSystem = {
   remember(G) {
     const p = G?.homestead?.property;
     if (!p) return -1;
-    this._history.push({ furniture: JSON.parse(JSON.stringify(p.furniture)), stock: { ...p.stock } });
+    this._history.push({ furniture: JSON.parse(JSON.stringify(p.furniture)), stock: { ...p.stock }, wallpaper: { ...p.wallpaper } });
     if (this._history.length > 30) this._history.shift();
     return this._history.length - 1;
   },
@@ -270,6 +278,7 @@ export const furnitureSystem = {
     h.mutate(G, (p) => {
       p.furniture = last.furniture;
       p.stock = last.stock;
+      if (last.wallpaper) p.wallpaper = last.wallpaper;
     }, 'furniture:undo');
     if (this.build.held) this.build.held = null;
     G.log?.(G.t('build.undone'));
@@ -323,6 +332,7 @@ export const furnitureSystem = {
     b.active = true;
     b.held = id ? { id, uid: null, yaw: 0 } : null;
     b.hover = null;
+    b.hoverRoom = null;
     b.floor = null;
     b.preview.valid = false;
     this._cozyBand = Math.floor(this.coziness(G) / 20);
@@ -338,6 +348,7 @@ export const furnitureSystem = {
     b.active = false;
     b.held = null;
     b.hover = null;
+    b.hoverRoom = null;
     if (b.floor) G.interior?.showFloor?.(null);
     b.floor = null;
     b.preview.valid = false;
@@ -359,10 +370,24 @@ export const furnitureSystem = {
     const pv = b.preview;
     const held = b.held;
     pv.valid = false;
+    b.hoverRoom = this.paperRoom(G, floorId, lx, lz);
     if (!held) {
       b.hover = this.itemAt(G, floorId, lx, lz)?.uid || null;
       return pv;
     }
+    // A wallpaper roll is aimed at a whole room: any indoor floor point picks that room.
+    if (this.isWallpaper(held.id)) {
+      pv.floorId = floorId;
+      pv.x = lx;
+      pv.z = lz;
+      pv.yaw = 0;
+      pv.room = b.hoverRoom;
+      pv.ok = !!pv.room && this.wallpaperOf(G, pv.room) !== held.id;
+      pv.reason = !pv.room ? 'outside' : pv.ok ? null : 'same';
+      pv.valid = true;
+      return pv;
+    }
+    pv.room = null;
     const spec = this.entry(held.id);
     const space = this.space(G);
     if (!spec || !space) return pv;
@@ -402,6 +427,7 @@ export const furnitureSystem = {
       return { ok: false, reason: pv.reason || 'outside' };
     }
     const held = b.held;
+    if (this.isWallpaper(held.id)) return this.commitWallpaper(G, held, pv.room);
     const at = { floorId: pv.floorId, x: pv.x, z: pv.z, yaw: pv.yaw, variant: held.variant };
     const mark = this.remember(G);
     const res = held.uid ? this.move(G, held.uid, at) : this.place(G, held.id, at);
@@ -417,9 +443,23 @@ export const furnitureSystem = {
     return res;
   },
 
+  commitWallpaper(G, held, room) {
+    const mark = this.remember(G);
+    const res = this.applyWallpaper(G, room, held.id);
+    if (!res.ok) { this.forget(mark); return res; }
+    G.log?.(G.t('build.wallpaper.applied', { room: G.t(`room.${room}`), name: this.nameOf(G, held.id) }));
+    if (!(G.homestead?.stockCount?.(held.id) > 0)) this.build.held = null;
+    this.noteCoziness(G);
+    return res;
+  },
+
   // C: next colour style for the held piece (applied when placed) or the hovered one (applied now, undoable).
   cycleVariant(G) {
     const b = this.build;
+    if (b.held && this.isWallpaper(b.held.id)) {
+      b.held.id = this.nextWallpaper(G, b.held.id);
+      return { ok: true, id: b.held.id };
+    }
     if (b.held) {
       b.held.variant = this.nextVariant(b.held.id, b.held.variant);
       return { ok: true, variant: b.held.variant };
@@ -440,6 +480,14 @@ export const furnitureSystem = {
     const uid = b.held ? b.held.uid : b.hover;
     const id = b.held?.id;
     b.held = null;
+    // Nothing held or hovered: X peels the wallpaper off the room under the cursor.
+    if (!uid && !id && b.hoverRoom && this.wallpaperOf(G, b.hoverRoom)) {
+      const mark = this.remember(G);
+      const res = this.peelWallpaper(G, b.hoverRoom);
+      if (!res.ok) this.forget(mark);
+      else G.log?.(G.t('build.wallpaper.peeled', { room: G.t(`room.${res.room}`), name: this.nameOf(G, res.id) }));
+      return res;
+    }
     if (!uid) return { ok: !!id, reason: id ? 'cancel' : 'none' };
     const mark = this.remember(G);
     const res = this.pickup(G, uid);
@@ -453,9 +501,20 @@ export const furnitureSystem = {
     const b = this.build;
     if (!b.active) { this.prompt = ''; return; }
     if (!b.held) {
+      const paper = !b.hover && b.hoverRoom ? this.wallpaperOf(G, b.hoverRoom) : null;
       this.prompt = b.hover
         ? G.t('build.hover', { name: this.nameOf(G, this.byUid(G, b.hover)?.id) })
-        : G.t('build.idle', { n: this.coziness(G) });
+        : paper
+          ? G.t('build.wallpaper.hover', { room: G.t(`room.${b.hoverRoom}`), name: this.nameOf(G, paper), n: this.coziness(G) })
+          : G.t('build.idle', { n: this.coziness(G) });
+      return;
+    }
+    if (this.isWallpaper(b.held.id)) {
+      const pv = b.preview;
+      const room = pv.room ? G.t(`room.${pv.room}`) : '';
+      const state = !pv.valid || !pv.room ? G.t('build.wallpaper.aim')
+        : pv.ok ? G.t('build.wallpaper.ok', { room }) : G.t('build.wallpaper.same', { room });
+      this.prompt = G.t('build.holding', { name: this.nameOf(G, b.held.id), state });
       return;
     }
     const style = G.t(`style.${b.held.variant || 'default'}`);
@@ -533,4 +592,4 @@ export const furnitureSystem = {
   },
 };
 
-Object.assign(furnitureSystem, useMethods);
+Object.assign(furnitureSystem, useMethods, wallpaperMethods);

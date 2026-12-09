@@ -39,6 +39,7 @@
     "furniture:placed": "家具从库存摆进屋里",
     "furniture:moved": "已摆放的家具换了位置或朝向",
     "furniture:removed": "家具收回库存",
+    "wallpaper:changed": "一个房间贴上、换掉或撕下了壁纸",
     "furniture:used": "主人或猫娘占用了一件家具的使用位",
     "furniture:released": "主人或猫娘离开了家具的使用位",
     "furniture:together": "主人和猫娘并排用同一件家具一段时间（共同活动）",

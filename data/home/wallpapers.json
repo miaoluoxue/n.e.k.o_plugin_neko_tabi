@@ -1,0 +1,11 @@
+{
+  "note": "Interior wallpapers: drawn by render/wallpaper-view.js as a pattern over each indoor wall face. Names/prices live in data/economy/items.json (kind wallpaper). pattern: plain | stripe | dot | check | diamond | wainscot; scale = pattern repeat in metres.",
+  "wallpapers": [
+    { "id": "wallpaper_cream_stripe", "pattern": "stripe", "base": "#f3e6cf", "ink": "#e3cfae", "scale": 0.32, "cozy": 2 },
+    { "id": "wallpaper_sakura_dot", "pattern": "dot", "base": "#f7dfe3", "ink": "#e7a3b5", "scale": 0.26, "cozy": 2 },
+    { "id": "wallpaper_sage_check", "pattern": "check", "base": "#dfe8d6", "ink": "#b7cbb0", "scale": 0.4, "cozy": 2 },
+    { "id": "wallpaper_honey_diamond", "pattern": "diamond", "base": "#f4e2b8", "ink": "#e2b867", "scale": 0.36, "cozy": 2 },
+    { "id": "wallpaper_walnut_wainscot", "pattern": "wainscot", "base": "#efe6d8", "ink": "#6b4a33", "scale": 0.18, "cozy": 3 },
+    { "id": "wallpaper_night_sky", "pattern": "dot", "base": "#3d4a6b", "ink": "#f0d29a", "scale": 0.22, "cozy": 2 }
+  ]
+}

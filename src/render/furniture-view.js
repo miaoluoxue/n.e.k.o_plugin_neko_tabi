@@ -205,6 +205,9 @@ export function createFurnitureView(world3d) {
           g.rotation.y = pv.yaw;
           paintGhost(pv.ok ? GHOST_OK : GHOST_BAD);
           g.visible = true;
+        } else if (ghost) {
+          // A wallpaper roll has no model: hide the last piece's ghost.
+          ghost.visible = false;
         }
       } else if (ghost) {
         ghost.visible = false;

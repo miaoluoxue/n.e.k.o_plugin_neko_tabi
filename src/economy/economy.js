@@ -1,4 +1,6 @@
-// Coins, inventory and buy/sell; furniture goods are held as the home's unplaced stock instead of the bag.
+// Coins, inventory and buy/sell; furniture and wallpaper are held as the home's unplaced stock instead of the bag.
+const HOME_KINDS = new Set(['furniture', 'wallpaper']);
+export const isHomeGood = (item) => HOME_KINDS.has(item?.kind);
 export const economySystem = {
   name: 'economy',
   coins: 30,
@@ -15,9 +17,9 @@ export const economySystem = {
     G.commands?.register('economy.use', (payload = {}) => this.useItem(G, payload.id), { owner: 'economy' });
   },
 
-  // Items of kind 'furniture' live in homestead.property.stock (one count, one writer).
+  // Furniture and wallpaper live in homestead.property.stock (one count, one writer).
   isFurniture(G, itemId) {
-    return (G || this.G)?.city?.item?.(itemId)?.kind === 'furniture';
+    return isHomeGood((G || this.G)?.city?.item?.(itemId));
   },
 
   buy(item, price) {
@@ -47,7 +49,7 @@ export const economySystem = {
   useItem(G, itemId) {
     const item = G.city?.item?.(itemId);
     if (!item) return { ok: false, reason: 'missing' };
-    if (item.kind === 'furniture') return { ok: false, reason: 'furniture' };
+    if (isHomeGood(item)) return { ok: false, reason: item.kind };
     if (!this.count(itemId)) return { ok: false, reason: 'empty' };
     if (!G.catgirl?.consume) return { ok: false, reason: 'unavailable' };
     const result = G.catgirl.consume(G, item);
@@ -70,7 +72,7 @@ export const economySystem = {
       G.log(G.t('shop.noMoney'));
       return { ok: false };
     }
-    if (item.kind === 'furniture') {
+    if (isHomeGood(item)) {
       if (!G.homestead?.addStock?.(G, itemId, 1)) return { ok: false, reason: 'unavailable' };
       this.coins -= item.price;
     } else {
@@ -83,6 +85,10 @@ export const economySystem = {
     if (item.kind === 'furniture' && G.world?.flags && !G.world.flags.tipFurnitureBought) {
       G.world.flags.tipFurnitureBought = true;
       G.log(G.t('tip.furnitureBought'));
+    }
+    if (item.kind === 'wallpaper' && G.world?.flags && !G.world.flags.tipWallpaperBought) {
+      G.world.flags.tipWallpaperBought = true;
+      G.log(G.t('tip.wallpaperBought'));
     }
     G.events.emit('economy:buy', { id: itemId });
     return { ok: true };
@@ -118,7 +124,7 @@ export const economySystem = {
     if (item.kind === 'key' || item.sell === false) return { ok: false, reason: 'bound' };
     const price = this.sellValue(item);
     if (price <= 0) return { ok: false, reason: 'worthless' };
-    if (item.kind === 'furniture') {
+    if (isHomeGood(item)) {
       if (!G.homestead?.takeStock?.(G, itemId, 1)) return { ok: false, reason: 'empty' };
     } else {
       this.inventory[itemId] -= 1;

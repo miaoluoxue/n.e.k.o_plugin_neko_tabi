@@ -8,6 +8,7 @@ import { prepareCabinShell } from './cabin-shell.js';
 import { createCutawayView } from './cutaway-view.js';
 import { createFurnitureView } from './furniture-view.js';
 import { createWallpaperView } from './wallpaper-view.js';
+import { createFarmView } from './farm-view.js';
 import { getActor } from '../core/actors.js';
 import { daylightMood } from '../world/daylight.js';
 import { MagicFX } from './magic-fx.js';
@@ -1012,6 +1013,7 @@ export const world3dSystem = {
     this.cutaway = createCutawayView(this);
     if (!this.furnitureView) this.furnitureView = createFurnitureView(this);
     if (!this.wallpaperView) this.wallpaperView = createWallpaperView(this);
+    if (!this.farmView) this.farmView = createFarmView(this);
     this.homeGroup.visible = !G.homestead?.packed;
   },
 
@@ -1601,6 +1603,7 @@ export const world3dSystem = {
     this.cutaway?.syncHome(G);
     this.furnitureView?.sync(G);
     this.wallpaperView?.sync(G);
+    this.farmView?.sync(G);
   },
 
   // False only while the cutaway shows one floor and this actor is indoors on the other one.

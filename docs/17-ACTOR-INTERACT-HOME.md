@@ -189,6 +189,7 @@ Property {
   stock: { [furnitureId | wallpaperId]: count },
   wallpaper: { [roomId]: wallpaperId },                    // 室内房间的壁纸，见 04-HOME-BUILD.md「壁纸」
   functional: [],                                          // H7 预留
+  farm: [FarmPlot],                                        // 院子耕地，见 18-YARD-FARM.md；缺省 []
   updatedAt: number,
 }
 

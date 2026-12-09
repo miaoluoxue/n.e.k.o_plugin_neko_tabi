@@ -11,7 +11,8 @@
     "test:reference": "node --test tests/reference-assets.test.mjs",
     "test:sprite": "node --test tests/catgirl-sprite.test.mjs",
     "release": "node build.mjs --release",
-    "test:furniture": "node --test tests/furniture-catalog.test.mjs"
+    "test:furniture": "node --test tests/furniture-catalog.test.mjs",
+    "test:farm": "node --test tests/farm.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

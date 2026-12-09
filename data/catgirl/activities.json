@@ -2,7 +2,7 @@
   { "id": "breakfast", "name": "吃早餐", "location": "home_kitchen", "duration": 900, "base": 2, "needs": { "hunger": 35, "mood": 4 }, "tags": ["home", "morning"], "use": "eat" },
   { "id": "snack", "name": "吃点东西", "location": "home_kitchen", "duration": 600, "base": 0, "needs": { "hunger": 24, "mood": 2 }, "tags": ["home", "day"], "use": "eat" },
   { "id": "read", "name": "看书", "location": "home_living", "duration": 1200, "base": 1, "needs": { "mood": 8, "energy": -4 }, "tags": ["home", "calm"], "use": "read" },
-  { "id": "garden", "name": "浇花", "location": "yard", "duration": 900, "base": 1, "needs": { "mood": 6, "energy": -6 }, "tags": ["outdoor", "day"], "seasons": ["spring", "summer"] },
+  { "id": "garden", "name": "浇花", "location": "yard", "duration": 900, "base": 1, "needs": { "mood": 6, "energy": -6 }, "tags": ["outdoor", "day"], "seasons": ["spring", "summer"], "farm": true },
   { "id": "walk_meadow", "name": "去草甸散步", "location": "meadow", "duration": 1800, "base": 1, "needs": { "mood": 12, "energy": -10, "social": -4 }, "tags": ["outdoor", "day"], "seasons": ["spring", "autumn"] },
   { "id": "sit_lake", "name": "在湖边坐一会", "location": "lake", "duration": 1500, "base": 1, "needs": { "mood": 10, "energy": -3 }, "tags": ["outdoor", "calm"], "seasons": ["summer"] },
   { "id": "tv", "name": "看电视", "location": "home_living", "duration": 1200, "base": 1, "needs": { "mood": 9, "energy": 2 }, "tags": ["home", "evening"], "use": "watch" },

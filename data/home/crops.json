@@ -1,0 +1,6 @@
+[
+  { "id": "turnip", "seed": "seed_turnip", "produce": "turnip", "hours": 12, "yield": [2, 3], "seasons": ["spring", "autumn"], "leaf": "#6fbf5a", "fruit": "#f3eef7", "shape": "bulb" },
+  { "id": "strawberry", "seed": "seed_strawberry", "produce": "strawberry", "hours": 24, "yield": [3, 4], "seasons": ["spring", "summer"], "leaf": "#4f9e48", "fruit": "#e2404e", "shape": "berry" },
+  { "id": "catnip", "seed": "seed_catnip", "produce": "catnip", "hours": 18, "yield": [2, 2], "seasons": ["spring", "summer", "autumn"], "leaf": "#7cc28a", "fruit": "#b7a2e6", "shape": "flower" },
+  { "id": "pumpkin", "seed": "seed_pumpkin", "produce": "pumpkin", "hours": 36, "yield": [1, 2], "seasons": ["summer", "autumn"], "leaf": "#5a9a3e", "fruit": "#ef8a26", "shape": "gourd" }
+]

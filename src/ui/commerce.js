@@ -1,8 +1,8 @@
 // Shop and bag rendering, actions and inventory rows.
 import { reportHostEvent } from '../plugin/host-events.js';
 
-const KIND_ORDER = { food: 0, gift: 1, material: 2, furniture: 3, wallpaper: 4 };
-const KIND_LABEL = { food: 'bag.kind.food', gift: 'bag.kind.gift', material: 'bag.kind.material', furniture: 'bag.kind.furniture', wallpaper: 'bag.kind.wallpaper' };
+const KIND_ORDER = { food: 0, gift: 1, seed: 2, material: 3, furniture: 4, wallpaper: 5 };
+const KIND_LABEL = { food: 'bag.kind.food', gift: 'bag.kind.gift', material: 'bag.kind.material', furniture: 'bag.kind.furniture', seed: 'bag.kind.seed', wallpaper: 'bag.kind.wallpaper' };
 const NEED_LABEL = { hunger: 'need.hunger', energy: 'need.energy', mood: 'need.mood', hygiene: 'need.hygiene', social: 'need.social' };
 
 export function bagRows(G) {

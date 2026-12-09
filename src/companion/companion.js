@@ -59,6 +59,7 @@ export const companionSystem = {
     t.slot = null;
     if (!it) { t.x = 300; t.z = 298; t.floor = null; return t; }
     if (it.kind === 'trip') { t.x = it.x; t.z = it.z; t.floor = null; return t; }
+    if (it.spot) { t.x = it.spot.x; t.z = it.spot.z; t.floor = null; return t; }
     // An activity that reserved a piece of furniture walks to its slot instead of the room anchor.
     const claim = it.use;
     const pt = claim ? G.furniture?.slotPoint?.(G, claim.uid, claim.slot, this._slotPt) : null;
@@ -166,6 +167,7 @@ export const companionSystem = {
 
   // Sent on an errand by the owner (radial “家里”): she leaves their side until it is done.
   onErrand(G) {
+    if (G.catgirl?.asked && G.catgirl.activity?.farm && !G.homestead?.packed) return true;
     const c = G.furniture?.claims?.catgirl;
     return !!(c && c.reason === 'activity' && G.catgirl?.asked);
   },

@@ -1,4 +1,6 @@
 // Property shape for the cabin: normalising saves, room lookup and the starter furniture set.
+import { cleanFarm } from '../farm/grow.js';
+
 export const PROPERTY_DEFAULT = {
   id: 'cabin',
   kind: 'cabin',
@@ -10,6 +12,7 @@ export const PROPERTY_DEFAULT = {
   stock: null,
   wallpaper: {},
   functional: [],
+  farm: [],
   updatedAt: 0,
 };
 
@@ -72,6 +75,7 @@ export function normalizeProperty(raw, data) {
     stock: cleanStock(src.stock),
     wallpaper: cleanWallpaper(src.wallpaper),
     functional: Array.isArray(src.functional) ? src.functional.slice() : [],
+    farm: cleanFarm(src.farm),
     updatedAt: Math.max(0, Math.floor(num(src.updatedAt))),
   };
 }

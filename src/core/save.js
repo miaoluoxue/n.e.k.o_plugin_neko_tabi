@@ -42,7 +42,7 @@ export function defaultSave() {
     teleport: { unlocked: ['home_gate'] },
     homestead: {
       id: 'cabin', kind: 'cabin', packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter',
-      floors: [], furniture: null, stock: null, wallpaper: {}, functional: [], updatedAt: 0,
+      floors: [], furniture: null, stock: null, wallpaper: {}, functional: [], farm: [], updatedAt: 0,
     },
     economy: { coins: 30, inventory: {} },
     city: { sold: {}, day: 0 },

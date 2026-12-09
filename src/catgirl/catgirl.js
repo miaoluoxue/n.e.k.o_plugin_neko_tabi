@@ -325,6 +325,7 @@ export const catgirlSystem = {
       if (!silent) G.log(G.t('log.together', { name: a.name }));
     }
     if (!silent) this.bringGift(G, a);
+    if (!silent) this.cookForOwner(G, a);
     this.activity = null;
     this.asked = false;
     this.choose(G, silent);
@@ -447,6 +448,18 @@ export const catgirlSystem = {
     G.log(G.t('log.catgirlGift', { name: item.name }));
     G.events.emit('catgirl:giftBack', { id: giftId, name: item.name });
     return giftId;
+  },
+
+  // She cooked a dish for the owner at home; offline catch-up stays silent instead of filling the bag.
+  cookForOwner(G, activity) {
+    if (activity?.id !== 'cook' || !G.furniture?.has?.(G, 'cook')) return null;
+    const now = G.time?.now ?? 0;
+    if (Number.isFinite(this._cookedForAt) && now - this._cookedForAt < 6 * 3600) return null;
+    this._cookedForAt = now;
+    G.economy?.addItem?.('home_meal', 1);
+    G.log?.(G.t('catgirl.cookedForYou'));
+    G.events?.emit?.('catgirl:cooked', { id: 'home_meal' });
+    return 'home_meal';
   },
 
   request(G, id) {

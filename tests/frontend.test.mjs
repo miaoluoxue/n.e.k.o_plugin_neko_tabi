@@ -2840,6 +2840,75 @@ test('the owner cooks a dish at the stove, at most once an hour', () => {
   }
 });
 
+test('a cooked dish served at the table is eaten together and feeds her', () => {
+  const { G, restore } = useGame();
+  const saved = {
+    inventory: { ...economy.inventory }, G: economy.G,
+    hunger: catgirl.needs.hunger, intimacy: catgirl.relationship.intimacy,
+  };
+  try {
+    economy.G = G;
+    economy.inventory = { home_meal: 1 };
+    companion.mode = 'avatar';
+    companion.command = 'follow';
+    const table = homestead.property.furniture.find((f) => f.id === 'dining_table');
+    const near = furniture.slotPoint(G, table.uid, 0, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    assert.equal(furniture.ownerUse(G, table.uid), true);
+    assert.ok(G.logs.includes('把家常菜端上了餐桌。'));
+    assert.equal(economy.inventory.home_meal, 1, 'still in the bag until she joins');
+    furniture.syncUse(G, 0.1);
+    for (let i = 0; i < 40; i++) companion.update(G, 0.1);
+    assert.ok(companion.using);
+    furniture.syncUse(G, 10);
+    assert.equal(economy.inventory.home_meal, 1, 'not eaten before 15 s');
+    furniture.syncUse(G, 6);
+    assert.equal(economy.inventory.home_meal, undefined);
+    assert.equal(catgirl.needs.hunger, Math.min(100, saved.hunger + 40));
+    assert.ok(G.logs.includes('和她一起把家常菜吃完了，她满足地眯起了眼睛。'));
+    furniture.syncUse(G, 30);
+    assert.equal(economy.inventory.home_meal, undefined, 'one dish per sitting');
+    // Standing up before she joins leaves the dish in the bag.
+    economy.inventory = { home_meal: 1 };
+    furniture.release(G, 'owner');
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    furniture.ownerUse(G, table.uid);
+    furniture.release(G, 'owner');
+    assert.equal(economy.inventory.home_meal, 1);
+  } finally {
+    economy.inventory = saved.inventory;
+    economy.G = saved.G;
+    catgirl.needs.hunger = saved.hunger;
+    catgirl.relationship.intimacy = saved.intimacy;
+    restore();
+  }
+});
+
+test("when she cooks at home she leaves a dish in the owner's bag", () => {
+  const { G, restore } = useGame();
+  const saved = { inventory: { ...economy.inventory }, G: economy.G, at: catgirl._cookedForAt };
+  try {
+    economy.G = G;
+    economy.inventory = {};
+    catgirl._cookedForAt = undefined;
+    G.time = { now: 5000, band: 'evening', season: 'spring', weather: 'sunny' };
+    assert.equal(catgirl.cookForOwner(G, { id: 'cook' }), 'home_meal');
+    assert.equal(economy.inventory.home_meal, 1);
+    assert.ok(G.logs.includes('她把刚做好的家常菜放进了你的行囊。'));
+    G.time.now += 3600;
+    assert.equal(catgirl.cookForOwner(G, { id: 'cook' }), null, 'not again within six game hours');
+    G.time.now += 6 * 3600;
+    assert.equal(catgirl.cookForOwner(G, { id: 'cook' }), 'home_meal');
+    assert.equal(economy.inventory.home_meal, 2);
+    assert.equal(catgirl.cookForOwner(G, { id: 'read' }), null);
+  } finally {
+    economy.inventory = saved.inventory;
+    economy.G = saved.G;
+    catgirl._cookedForAt = saved.at;
+    restore();
+  }
+});
+
 test('she reacts once to each new kind of furniture and remembers it in the save', () => {
   const { G, restore } = useGame();
   const saved = { seen: catgirl.seenFurniture.slice(), mood: catgirl.needs.mood };

@@ -41,6 +41,7 @@ export const useMethods = {
   _useList: [],
   _use: { packed: null, rev: -1, n: -1 },
   _standItem: null,
+  _served: null,
   _tmpLocal: { x: 0, z: 0 },
   _tmpWorld: { x: 0, z: 0 },
 
@@ -141,6 +142,7 @@ export const useMethods = {
     if (this.occupied.get(key) === actorId) this.occupied.delete(key);
     this.claims[actorId] = null;
     if (actorId === 'owner' && G?.player) {
+      this._served = null;
       const p = G.player;
       if (p.using) {
         const pt = this.slotPoint(G, c.uid, c.slot, {});
@@ -184,7 +186,47 @@ export const useMethods = {
     p.grounded = true;
     p.using = { uid: hit.uid, slot: hit.slot };
     p.pose = pt.pose;
+    // A dish stays in the bag until she actually shares the meal at the table.
+    this._served = null;
+    if (pt.type === 'eat') {
+      const dish = this.dish(G);
+      if (dish) {
+        this._served = dish.id;
+        G.log?.(G.t('furniture.mealServed', { name: dish.name }));
+      }
+    }
     G.events?.emit?.('interact:refresh');
+    return true;
+  },
+
+  // Ready dish in the bag that can be served at the table; home cooking first.
+  dish(G) {
+    const inv = G?.economy?.inventory || {};
+    const ids = Object.keys(inv).filter((id) => inv[id] > 0 && id !== 'home_meal');
+    ids.unshift('home_meal');
+    for (const id of ids) {
+      const item = G?.city?.item?.(id);
+      if (item?.kind === 'food') return item;
+    }
+    return null;
+  },
+
+  // Eating together consumes the served dish and feeds her from it.
+  serveMeal(G, claim) {
+    const id = this._served;
+    this._served = null;
+    const item = id && G?.city?.item?.(id);
+    if (!item || !G.economy?.take?.(id, 1)) return false;
+    const cat = G.catgirl;
+    const clamp = (v) => Math.max(0, Math.min(100, Number(v) || 0));
+    for (const [k, v] of Object.entries(item.needs || {})) {
+      if (k in (cat?.needs || {})) cat.needs[k] = clamp(cat.needs[k] + v);
+    }
+    for (const [k, v] of Object.entries(item.relationship || {})) {
+      if (k in (cat?.relationship || {})) cat.relationship[k] = clamp(cat.relationship[k] + v);
+    }
+    G.log?.(G.t('furniture.mealTogether', { name: item.name }));
+    G.events?.emit?.('furniture:meal', { id, uid: claim.uid });
     return true;
   },
 
@@ -311,6 +353,7 @@ export const useMethods = {
         // Shared moments become memories for the N.E.K.O host (no-op outside the host page).
         reportHostEvent(kind === 'eat' ? 'shared_meal' : 'together', G.t(`furniture.together.${kind}`), ['home', kind]);
         G.events?.emit?.('furniture:together', { uid: this.claims.owner.uid, type: this.claims.owner.type });
+        if (own.type === 'eat' && this._served) this.serveMeal(G, own);
       }
     } else {
       this._togetherT = 0;

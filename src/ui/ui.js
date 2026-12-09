@@ -5,6 +5,7 @@ import { renderSettings } from './settings.js';
 import { createRadialMenu } from './radial.js';
 import { createSpellbar } from './spellbar.js';
 import { createWorldMap } from './worldmap.js';
+import { getActor } from '../core/actors.js';
 
 const REGION_FILL = {
   water: 'rgba(120, 180, 214, .55)',
@@ -683,7 +684,7 @@ export const uiSystem = {
         ctx.stroke();
       }
     }
-    const cat = G.catgirl?.position?.();
+    const cat = G.companion ? getActor(G, 'catgirl') : null;
     if (cat && inWindow(cat.x, cat.z, center)) {
       const at = project(cat.x, cat.z, center, size);
       ctx.beginPath();

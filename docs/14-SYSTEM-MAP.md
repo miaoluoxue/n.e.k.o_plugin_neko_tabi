@@ -18,7 +18,7 @@
 | 世界与环境 | 地形、水面、天空、昼夜、天气、季节、植被、地标、区域、发现 | `src/world/world.js`、`src/world/daylight.js`、`data/world/` | 17 区域、17 传送点、22 地标、参考世界完整地形与植被、天气感知的黎明黄昏 | 成熟 | 区域内容偏背景；缺通用地面/障碍/楼层查询 |
 | 模型碰撞与实体化 | 模型碰撞规格、静态碰撞体、平台、分组、参考世界代理 | `src/physics/collision.js`、`data/physics/model-colliders.json` | 盒/圆柱/平台/立柱、8 m 网格、小屋 110+ 局部碰撞、参考世界 69k 碰撞代理 | 可用 | 家具动态碰撞待接；斜坡屋顶用 AABB；后门暂不可通行 |
 | 主人移动与相机 | 步行、跑步、跳跃、缓降、闪避、扫帚、飞行、攻击、相机 | `src/player/player.js` | 移动/飞行/相机/扫帚姿态/灵诀蓄力/水面最低高度 | 可用 | 无建筑与家具碰撞；无室内模式、楼梯、相机防穿墙 |
-| 猫娘 AI | 需求、情绪、活动、决策、关系、想法、带路、离线补算 | `src/catgirl/catgirl.js`、`data/catgirl/activities.json` | 13 个活动、评分决策、关系阶段、主动邀请、带路、离线摘要 | 可用但抽象 | 位置是抽象偏移；活动不依赖家具/房间；无真实寻路、门、楼梯 |
+| 猫娘 AI | 需求、情绪、活动、决策、关系、想法、带路、离线补算 | `src/catgirl/catgirl.js`、`data/catgirl/activities.json` | 13 个活动、评分决策、关系阶段、主动邀请、带路、离线摘要 | 可用 | 活动不依赖家具/房间；无真实寻路、门、楼梯（位置已统一由 companion 持有） |
 | 陪伴与 Q 版 | 跟随、Q 版形态、呼唤/留下、协助接口 | `src/companion/companion.js` | 跟随插值、Q 版形态、跟随/留下命令 | 基础 | 无寻路、碰撞、门、楼梯；Q 版判定用 42m 家半径；协助攻击未接 |
 | 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理、16 件家具目录与模型 | 基础 | H3 目录/模型已完成；H2 室内壳、H4 摆放、H5 交互、H6 室内环境、建造仍缺；室内布局由他人接手，动工前对齐 |
 | 城市 | 商店、摊位、NPC、房产、营业时间 | `src/city/city.js`、`data/economy/shops.json` | 2 个商店、每日库存、营业时间、购买/出售页签 | 基础 | 无 NPC、无房产、无摊位经营、无猫娘自主购物；商铺只是交互点 |
@@ -113,7 +113,7 @@ ui.panel
 
 ## 5. 四个结构性卡点
 
-1. **角色位置不统一**：`catgirl` 是抽象 location，`companion` 是实际 pos，`player` 是实际 pos。进入室内前必须统一成 `actor + floor/room + position`。
+1. ~~**角色位置不统一**~~（已解决，见 17 号 C-ACTOR）：`catgirl` 只产生意图 `intent()`，`companion` 是猫娘位置的唯一写入者，所有读取走 `src/core/actors.js` 的 `getActor()`；空间、楼层、房间由位置推算（`interior.locate`），不另存。
 2. **交互散在渲染层**：传送、商店、家提示都在 `three-world.updateInteraction`，`interact` 系统闲置。家具交互必须先收口。
 3. **家的状态没有单一权威**：`homestead`、`interior.furniture`、`three-world.homeGroup` 各持有一部分。需要明确 `Property / Interior / Furniture` 的归属。
 4. **UI 单体化**：`ui.js` 继续加建造/家具面板会失控，应拆成 HUD、圆盘、手记、行囊、商店、设置、建造、家具等 panel。

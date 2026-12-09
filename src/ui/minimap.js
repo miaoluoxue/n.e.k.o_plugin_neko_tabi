@@ -1,8 +1,9 @@
 // Local minimap projection: a window of the world centred on the player.
+import { getActor } from '../core/actors.js';
 export const MAP_SPAN = 560;
 
 export function mapCenter(G) {
-  const p = G.mode === 'avatar' ? G.player?.pos : G.catgirl?.position?.();
+  const p = G.mode === 'avatar' ? G.player?.pos : (G.companion ? getActor(G, 'catgirl') : null);
   if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) return { x: p.x, z: p.z };
   const home = G.world?.data?.home || { x: 300, z: 292 };
   return { x: home.x, z: home.z };

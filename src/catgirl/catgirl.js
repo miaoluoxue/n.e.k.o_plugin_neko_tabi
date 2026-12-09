@@ -1,14 +1,8 @@
 // Catgirl needs, mood, ideas and autonomous activity choice.
-import { locationOf } from '../world/locations.js';
+import { anchorOf } from '../world/locations.js';
+import { getActor } from '../core/actors.js';
 
 const NEED_KEYS = ['hunger', 'energy', 'mood', 'hygiene', 'social'];
-const HOME_OFFSETS = {
-  home_kitchen: { x: 5, z: 0 },
-  home_living: { x: 0, z: 6 },
-  home_bed: { x: -5, z: -2 },
-  home_bath: { x: 8, z: -6 },
-  yard: { x: 0, z: 14 },
-};
 
 export const catgirlSystem = {
   name: 'catgirl',
@@ -104,7 +98,7 @@ export const catgirlSystem = {
     if (G.mode === 'avatar') return { ok: false, reply: G.t('reply.guideAvatar') };
     const left = world.discoveries.filter((d) => !world.discovered?.has(d.id));
     if (!left.length) return { ok: false, reply: G.t('reply.guideAll') };
-    const here = this.position();
+    const here = G.companion ? getActor(G, 'catgirl') : this.position();
     let best = null;
     for (const entry of left) {
       const area = (world.data?.regions || []).find((r) => r.id === entry.id);
@@ -448,12 +442,25 @@ export const catgirlSystem = {
     return stage;
   },
 
+  // Where she wants to be; companion turns this into her actual position.
+  intent() {
+    const it = this._intent || (this._intent = { kind: 'location', location: 'home_living', x: 0, z: 0 });
+    if (this.tripAt) {
+      it.kind = 'trip';
+      it.location = null;
+      it.x = this.tripAt.x;
+      it.z = this.tripAt.z;
+    } else {
+      it.kind = 'location';
+      it.location = this.location;
+    }
+    return it;
+  },
+
+  // deprecated: read getActor(G, 'catgirl'); kept for tests and the intent anchor.
   position() {
     if (this.tripAt) return this.tripAt;
-    const home = this.homeSite || { x: 300, z: 292 };
-    const offset = HOME_OFFSETS[this.location];
-    if (offset) return { x: home.x + offset.x, z: home.z + offset.z };
-    return locationOf(this.location);
+    return anchorOf(this.location, this.homeSite);
   },
 
   snapshot() {

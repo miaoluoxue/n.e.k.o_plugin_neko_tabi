@@ -37,6 +37,7 @@ export function defaultSave() {
     time: { day: 1, secondsOfDay: 8 * 3600, weather: 'sunny', weatherUntil: 0 },
     owner: { x: 300, z: 314, yaw: 0, flying: false },
     catgirl: null,
+    companion: { form: 'normal', command: 'follow', x: null, y: null, z: null },
     teleport: { unlocked: ['home_gate'] },
     homestead: { packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter' },
     economy: { coins: 30, inventory: {} },
@@ -55,6 +56,9 @@ export function migrate(raw) {
   out.version = VERSION;
   out.time = section(base.time, raw.time);
   out.owner = section(base.owner, raw.owner);
+  out.companion = section(base.companion, raw.companion);
+  if (out.companion.command !== 'stay') out.companion.command = 'follow';
+  for (const k of ['x', 'y', 'z']) if (!Number.isFinite(out.companion[k])) out.companion[k] = null;
   out.teleport = section(base.teleport, raw.teleport);
   out.teleport.unlocked = Array.isArray(raw.teleport?.unlocked)
     ? raw.teleport.unlocked.filter((id) => typeof id === 'string')
@@ -193,6 +197,7 @@ export function captureState(G) {
     time: G.time?.snapshot?.() || G.state?.time,
     owner: G.player?.snapshot?.() || G.state?.owner,
     catgirl: G.catgirl?.snapshot?.() || G.state?.catgirl,
+    companion: G.companion?.snapshot?.() || G.state?.companion,
     teleport: G.teleport?.snapshot?.() || G.state?.teleport,
     homestead: G.homestead?.snapshot?.() || G.state?.homestead,
     economy: G.economy?.snapshot?.() || G.state?.economy,

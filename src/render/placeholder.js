@@ -1,4 +1,5 @@
 // Temporary 2D placeholder until Three.js is wired in.
+import { getActor } from '../core/actors.js';
 const LOC = {
   home_kitchen: { x: 6, z: -2 },
   home_living: { x: 0, z: 2 },
@@ -48,7 +49,7 @@ export function draw(G) {
 
   const center = G.mode === 'avatar' && G.player
     ? G.player.pos
-    : (G.companion?.pos || G.catgirl?.position?.() || { x: 0, z: 0 });
+    : (G.companion ? getActor(G, 'catgirl') : { x: 0, z: 0 });
   const scale = 2.1;
   const cx = w / 2;
   const cy = h / 2;
@@ -93,7 +94,7 @@ export function draw(G) {
     ctx.stroke();
   }
 
-  const cp = G.mode === 'avatar' && G.companion ? G.companion.pos : (G.catgirl?.position?.() || { x: 0, z: 2 });
+  const cp = G.companion ? getActor(G, 'catgirl') : { x: 0, z: 2 };
   const catX = sx(cp.x);
   const catY = sy(cp.z);
   const q = G.mode === 'avatar' && G.companion?.form === 'qpet';

@@ -20,7 +20,7 @@
 | 猫娘 `catgirl` | `companion` | `world3d`、`interact`、`catgirl`、`ui` |
 
 - `catgirl` **不再持有位置**，只持有意图（想去哪、想用什么）。现有 `catgirl.position()` 改为 `catgirl.intent()`，由 `companion` 把意图解析成目标点并移动。
-- `interior` 只提供室内空间的几何查询（碰撞、地面高度、楼层），不保存任何角色位置。
+- `interior` 只提供“这个位置在不在屋里、在几楼、哪个房间”的判断（`locate`），不保存任何角色位置。碰撞和地面高度统一用 `collision`（见 `16-COLLISION.md`）。
 
 **数据结构**：
 
@@ -45,11 +45,12 @@ CatgirlIntent {
 }
 ```
 
-**兼容约定**（降低改动面）：
+**空间与楼层由位置推算**（小屋在大世界里原地可进入，见 C 部分）：
 
-- `player.pos` / `companion.pos` **继续表示世界坐标**，现有渲染、小地图、尾迹、跟随代码不用改。
-- 角色在室内时：`pos` 停在门口锚点（小屋 `site` + `doorTrigger`），室内坐标放在 `actor.local = { floor, x, y, z }`；`actor.space` 决定哪一份是活的。
-- 新代码一律通过 `getActor(G, id)` 读取，不直接拼 `pos` 和 `local`。
+- `player.pos` / `companion.pos` **永远是世界坐标**，在屋里也一样；不另存室内坐标。
+- `space`、`floor`、`room` 不存档、不手动设置，由 `getActor()` 调用 `G.interior.locate(x, y, z)` 推算：落在小屋占地内且小屋已展开时为 `'home'`，楼层按高度判断，房间按小屋局部坐标查表。没有 `interior` 或小屋打包时一律为 `'world'`。
+- 需要小屋局部坐标的地方（家具摆放、房间判断）用 `interior.toLocal(x, z)` / `toWorld(lx, lz)` 换算，基准是 `homestead.property.site`。
+- 新代码一律通过 `getActor(G, id)` 读取。
 
 **对外 API**（新增 `src/core/actors.js`，纯函数）：
 
@@ -62,16 +63,16 @@ distance(a, b) -> number            // 不同空间或楼层返回 Infinity
 **事件**：
 
 ```text
-actor:moved     { id, space, floor }   // 仅空间或楼层变化时发，不每帧发
-home:entered    { id }                 // 某角色进入小屋室内
+actor:moved     { id, space, floor }   // 推算出的空间或楼层变化时发，不每帧发
+home:entered    { id }                 // 某角色进入小屋（space 由 world 变 home）
 home:exited     { id }
 ```
 
 **存档字段**（v3，见 C 部分迁移）：
 
 ```text
-owner:     { x, y, z, yaw, flying, space, local: null | { floor, x, y, z } }
-companion: { form, command, space, local: null | { floor, x, y, z } }
+owner:     { x, y, z, yaw, flying }        // 不变；space/floor 读档后由位置推算
+companion: { form, command, x, y, z }      // 新增：保存猫娘实际位置，读档不跳
 catgirl:   不再保存位置；location 保留，作为意图的来源
 ```
 
@@ -79,10 +80,10 @@ catgirl:   不再保存位置；location 保留，作为意图的来源
 
 1. 全仓搜索：除 `companion` 外，没有代码写猫娘位置；`catgirl.position()` 已删除或只剩转调 `intent()` 的兼容壳并标注弃用。
 2. 观察模式与化身模式来回切换 10 次，猫娘位置连续、不跳。
-3. 存档 → 刷新 → 读档后，主人和猫娘的 `space`、`floor`、坐标与存档前一致（加 `frontend.test.mjs` 往返测试）。
+3. 存档 → 刷新 → 读档后，主人和猫娘的坐标与存档前一致，推算出的 `space`、`floor` 也一致（加 `frontend.test.mjs` 往返测试）。
 4. 现有 33+ 条前端测试全部通过，其中“猫娘与世界共用地点锚点”“带路回家”两条必须保持。
 
-**明确不做**：寻路（室外仍按现有插值，室内跨楼层先直接落位）；多猫娘；NPC 位置。
+**明确不做**：寻路（室外仍按现有插值；猫娘在屋内的移动与跨楼层由 T04 处理）；多猫娘；NPC 位置。
 
 ---
 
@@ -130,7 +131,7 @@ interact.target  -> Interactable | null
 |---|---|---|---|---|
 | `teleport` | 每个法阵节点；未解锁时 label 为“点亮”，已解锁为“传送” | 6 | 10 | `three-world.updateInteraction` 的传送分支 |
 | `city` | 每个商店；营业时 use 开店，打烊时 canUse 返回 `log.shopClosed` | 5 | 10 | 商店分支 |
-| `homestead`（下一片） | 小屋门，`use` 进屋 | 2.6 | 30 | 新增 |
+| `interior`（T04） | 楼梯口，`use` 切到另一层（上楼 / 下楼）；前门可直接走进，不需要交互 | 1.2 | 30 | 新增 |
 | `furniture`（H5） | 每个家具使用点、灯开关 | 1.0 | 20 | 新增 |
 
 同一位置附近传送优先于商店的现状要保持：两者 priority 相同，按距离比；如果测试发现回归，把 teleport 调到 11。
@@ -169,7 +170,8 @@ interact:used { id, kind }      // 提供方原有事件（teleport:use、shop:o
 | 状态 | 归谁 | 说明 |
 |---|---|---|
 | `Property`（打包、选址、外壳、楼层、房间、家具实例、家具库存、功能件） | `homestead` | 唯一持久化来源 |
-| 室内空间运行时（几何、碰撞、地面高度、楼层判断、进出门切场景） | `interior` | 只读 `Property`，不存档 |
+| 室内运行时（`locate` 判断在屋里/楼层/房间、局部坐标换算、娃娃屋视角、当前显示楼层、楼梯口切层、进屋后的渲染范围） | `interior` | 只读 `Property`，不存档 |
+| 小屋与家具的碰撞 | `collision`（`home:cabin`、`home:props`，家具新增 `home:furniture` 分组） | 由 `homestead` / `furniture` 在变化时重建 |
 | 家具目录、摆放、收起、校验、使用与预约 | `furniture`（新增 `src/furniture/`） | 通过 `homestead` 的 API 改 `Property` |
 | 外观与室内渲染 | `world3d`（含室内视图） | 只读 |
 
@@ -182,7 +184,7 @@ Property {
   packed: bool,
   site: { x, z, yaw },
   shellId: 'starter',
-  floors: [{ id: '1F', y: 0 }, { id: '2F', y: 2.7 }],     // 来自 data/home/interior.json
+  floors: [{ id: '1F', y: 0 }, { id: '2F', y: 2.7 }],     // 小屋局部高度，来自 data/home/interior.json（按 cabin_shell.glb 实测）
   furniture: [FurnitureInstance],
   stock: { [furnitureId]: count },
   functional: [],                                          // H7 预留
@@ -194,7 +196,7 @@ FurnitureInstance {
   id: string,             // 目录 id，引用 data/home/furniture.json
   floorId: '1F' | '2F',
   roomId: string | null,  // 摆放时按位置推算并写入
-  x, z, yaw,              // 室内坐标
+  x, z, yaw,              // 小屋局部坐标（原点为小屋中心，+Z 为正门方向）
   outdoor: bool,          // 摆在阳台为 true
 }
 ```
@@ -219,7 +221,9 @@ furniture.canPlace(item) -> { ok, reason, other? }
 furniture.place(id, at) / furniture.move(uid, at) / furniture.pickup(uid)
 furniture.use(uid, slot, actorId) / furniture.release(actorId)
 furniture.findUse(type, actorId, near, prefer?) -> { uid, slot } | null
-interior.enter(actorId) / interior.exit(actorId)
+interior.locate(x, y, z) -> { space, floor, room }
+interior.toLocal(x, z) / interior.toWorld(lx, lz)
+interior.showFloor(floorId)            // 娃娃屋当前显示楼层
 ```
 
 **事件**（`14-SYSTEM-MAP.md` 第 3 节命名）：
@@ -235,26 +239,36 @@ furniture:used / furniture:released
 
 **命令**（宿主桥 / UI）：`homestead.pack`、`homestead.unpack`、`home.enter`、`home.exit`、`furniture.place`、`furniture.pickup`、`furniture.move`。
 
-**存档字段**（save v3）：
+**存档字段**（`main` 上 `VERSION` 已是 3，本契约的变更做成 **v4**）：
 
 ```text
-version: 3
+version: 4
 homestead: Property          // 替换现在的 { packed, site, shellId }
 owner / companion: 见 A 部分
 ```
 
-`migrate()` 从 v2 升 v3：
+`migrate()` 从 v3 升 v4：
 
 1. `homestead.{packed, site, shellId}` 原样搬进 `Property`。
 2. `furniture` 为空时写入**初始家具**（生活必需品，见下方“已确认”第 3 条），`stock` 写入开发期库存。
-3. `owner.space = 'world'`、`local = null`；`companion` 同理。
-4. v2 存档读入后立刻能玩，旧字段不丢；补“v2 → v3 → 存档 → 读档”往返测试。
+3. `owner`、`companion` 字段不变（空间由位置推算）。
+4. v3 存档读入后立刻能玩，旧字段不丢；补“v3 → v4 → 存档 → 读档”往返测试。
+
+**室内呈现：原地娃娃屋**（沫儿方案）
+
+- 小屋留在大世界里，不切场景。窗外、阳台外看到的就是小屋所在位置的真实世界，雨、萤火、日落同步。
+- 主人进入小屋（`space` 变为 `'home'`）后：
+  - 拿掉屋顶和当前楼层以上的部分，镜头斜着俯视当前楼层；
+  - 挡视线的前墙变透明或半透明；
+  - 只显示当前楼层。当前楼层默认跟随角色高度；楼梯口注册一个 `interact` 项（“按 E 上楼 / 下楼”），按 E 直接切到另一层的楼梯口。
+- 进屋后把可视范围收到小屋周围 15–20 m，边缘用雾柔化；出门恢复。具体参数以 S1 性能探针报告为准。
+- 小屋模型目前在加载时按材质合并成 16 块。要单独隐藏屋顶和楼层，`prepareCabinShell()` 需要改为按“屋顶 / 2F / 1F / 四面外墙”分组合并。
 
 **验收步骤**：
 
 1. 全仓只有 `homestead` 写 `Property`；`interior.js` 里不再有 `furniture` 数组。
 2. 打包 → 搬到别处展开后，家具、库存原样还在（H0 验收）。
-3. v2 存档迁移测试、v3 往返测试通过。
+3. v3 → v4 迁移测试、v4 往返测试通过。
 4. 改名事件后，打包/展开音效照常。
 
 **明确不做**：多处房产、城市房产购买（阶段 7）；模块化外观（H7）。
@@ -263,8 +277,8 @@ owner / companion: 见 A 部分
 
 ## 已确认（2026-12-06）
 
-1. **进门方式**：进门切到独立的室内场景。切换时用现有过场图 `assets/ui/transition-enter.png` / `transition-exit.png` 遮住加载，不额外做载入页。
-2. **楼层**：两层（F1 / F2），布局以 `cabin_shell.glb`（沫儿的小屋）为准；室内尺寸、楼梯、阳台都按该模型实测。代码里的楼层 id 用 `1F` / `2F`。
+1. **进门方式**（2026-12-08 修订，按沫儿方案）：小屋**原地**可进入，不切场景；进屋后切成娃娃屋视角并收窄渲染范围（见 C 部分“室内呈现”）。进出门暂定用很短的淡入淡出；过场图 `transition-enter.png` / `transition-exit.png` 是否用在这里待定。
+2. **楼层**：两层（F1 / F2），以 `cabin_shell.glb` 为准；楼梯口按 E 切层，只显示当前层。代码里的楼层 id 用 `1F` / `2F`。
 3. **初始家具**：开局给齐正常生活需要的家具，摆在默认位置，主人可以随意移动或收起；其余家具进库存（之后从商店来），放不放、放哪由主人决定。
    - 开局摆好（生活必需）：床、衣柜、灶台、餐桌、椅子 ×2、浴缸、落地灯。
    - 进库存由主人决定：沙发、茶几、电视柜、书架、书桌、床头柜、地毯、盆栽、猫窝。

@@ -11,6 +11,7 @@
   { "id": "fiber", "name": "草纤维", "price": 2, "sell": 1, "kind": "material", "desc": "柔韧的草纤维，日后可以用于制作。" },
   { "id": "stone", "name": "碎石", "price": 3, "sell": 1, "kind": "material", "desc": "从岩边捡到的碎石。" },
   { "id": "home_meal", "name": "家常菜", "price": 0, "sell": 6, "kind": "food", "desc": "主人在灶台上做的家常菜，热乎乎的，她最爱吃。", "needs": { "hunger": 40, "mood": 10 }, "relationship": { "intimacy": 1 } },
+  { "id": "duo_meal", "name": "一起做的家常菜", "price": 0, "sell": 8, "kind": "food", "desc": "和她在灶台前一起做的菜，她看火、你掌勺，味道刚刚好。", "needs": { "hunger": 50, "mood": 15 }, "relationship": { "intimacy": 2 } },
   { "id": "bed", "name": "双人床", "price": 160, "sell": 80, "kind": "furniture", "desc": "软乎乎的双人床，两个人都睡得下。" },
   { "id": "nightstand", "name": "床头柜", "price": 36, "sell": 18, "kind": "furniture", "desc": "带小台灯的床头柜，睡前放本书刚好。" },
   { "id": "wardrobe", "name": "衣柜", "price": 120, "sell": 60, "kind": "furniture", "desc": "能挂下一整季衣服的木衣柜。" },

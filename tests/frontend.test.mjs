@@ -2814,6 +2814,7 @@ test('the owner cooks a dish at the stove, at most once an hour', () => {
     economy.G = G;
     economy.inventory = {};
     furniture._cookedAt = undefined;
+    companion.command = 'stay';
     G.time = { now: 1000, secondsOfDay: 12 * 3600 };
     const stove = homestead.property.furniture.find((f) => f.id === 'stove');
     const near = furniture.slotPoint(G, stove.uid, 0, {});
@@ -2838,6 +2839,85 @@ test('the owner cooks a dish at the stove, at most once an hour', () => {
     furniture._cookedAt = undefined;
     restore();
   }
+});
+
+test('cooking together at the stove: she comes to help, the dish is better and it counts as time together', () => {
+  const { G, restore } = useGame();
+  const saved = {
+    inventory: { ...economy.inventory }, G: economy.G,
+    mood: catgirl.needs.mood, intimacy: catgirl.relationship.intimacy,
+  };
+  try {
+    economy.G = G;
+    economy.inventory = {};
+    furniture._cookedAt = undefined;
+    companion.mode = 'avatar';
+    companion.command = 'follow';
+    catgirl.needs.mood = 50;
+    catgirl.relationship.intimacy = 20;
+    G.time = { now: 1000, secondsOfDay: 18 * 3600 };
+    const events = [];
+    const emit = G.events.emit;
+    G.events.emit = (name, e) => { if (name === 'furniture:together') events.push(e); return emit?.(name, e); };
+    const stove = homestead.property.furniture.find((f) => f.id === 'stove');
+    const near = furniture.slotPoint(G, stove.uid, 0, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    assert.equal(furniture.ownerUse(G, stove.uid), true);
+    assert.equal(G.player.using.slot, 0, 'the owner takes the main slot');
+    furniture.syncUse(G, 0.1);
+    assert.equal(furniture.claims.catgirl?.uid, stove.uid);
+    assert.equal(furniture.claims.catgirl.slot, 1, 'she takes the helper slot beside the stove');
+    assert.ok(G.logs.includes('她系上围裙，凑到你旁边帮忙。'));
+    furniture.syncUse(G, 4);
+    assert.equal(economy.inventory.home_meal, undefined, 'waits for her instead of cooking alone');
+    for (let i = 0; i < 40; i++) companion.update(G, 0.1);
+    assert.equal(companion.using?.uid, stove.uid);
+    const helper = furniture.slotPoint(G, stove.uid, 1, {});
+    assert.ok(Math.hypot(companion.pos.x - helper.x, companion.pos.z - helper.z) < 1e-3);
+    furniture.syncUse(G, 3);
+    assert.equal(economy.inventory.duo_meal, undefined, 'not done before 6 s together');
+    furniture.syncUse(G, 3.5);
+    assert.equal(economy.inventory.duo_meal, 1);
+    assert.equal(economy.inventory.home_meal, undefined);
+    assert.equal(G.city.item('duo_meal').kind, 'food');
+    assert.equal(catgirl.needs.mood, 54);
+    assert.equal(catgirl.relationship.intimacy, 21);
+    assert.ok(G.logs.some((l) => l.includes('一起做的家常菜')));
+    assert.equal(G.player.using, null, 'steps back from the stove');
+    assert.deepEqual(events.map((e) => e.type), ['cook']);
+    furniture.syncUse(G, 0.1);
+    assert.equal(furniture.claims.catgirl, null, 'she leaves the stove with the owner');
+    // Within the hour: no second dish and no second reward.
+    furniture.ownerUse(G, stove.uid);
+    furniture.syncUse(G, 0.1);
+    for (let i = 0; i < 40; i++) companion.update(G, 0.1);
+    furniture.syncUse(G, 7);
+    assert.equal(economy.inventory.duo_meal, 1);
+    assert.equal(catgirl.relationship.intimacy, 21);
+    // The served dish at the table is the one cooked together.
+    assert.equal(furniture.dish(G).id, 'duo_meal');
+  } finally {
+    economy.inventory = saved.inventory;
+    economy.G = saved.G;
+    catgirl.needs.mood = saved.mood;
+    catgirl.relationship.intimacy = saved.intimacy;
+    furniture._cookedAt = undefined;
+    restore();
+  }
+});
+
+test('she cooks at the main slot on her own, and the owner joins her from the side', () => {
+  const { G, restore } = useGame();
+  try {
+    const stove = homestead.property.furniture.find((f) => f.id === 'stove');
+    const mine = furniture.findUse(G, 'cook', 'catgirl', furniture.slotPoint(G, stove.uid, 1, {}));
+    assert.equal(mine.slot, 0, 'main slot preferred even when the helper slot is nearer');
+    furniture.use(G, stove.uid, 0, 'catgirl', 'activity');
+    const near = furniture.slotPoint(G, stove.uid, 0, {});
+    G.player.pos = { x: near.ax, y: near.floorY, z: near.az };
+    assert.equal(furniture.ownerUse(G, stove.uid), true);
+    assert.equal(G.player.using.slot, 1);
+  } finally { restore(); }
 });
 
 test('a cooked dish served at the table is eaten together and feeds her', () => {

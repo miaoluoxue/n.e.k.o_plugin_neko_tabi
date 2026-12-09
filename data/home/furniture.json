@@ -24,7 +24,7 @@
   { "id": "bookshelf", "materials": ["M_Wood_Warm", "M_Wood_Light", "M_Fabric_Cream", "M_Door_Blue", "M_Book_B", "M_Book_A"], "cozy": 3, "model": "furn_bookshelf", "category": "study", "size": [0.9, 1.8, 0.35], "place": "floor", "wall": true,
     "use": { "type": "read", "slots": [ { "at": [0, 0, 0.6], "yaw": 3.1416, "pose": "stand", "approach": [0, 0.75] } ] } },
   { "id": "stove", "materials": ["M_Trim_White", "M_Wood_Warm", "M_Tile_Cream", "M_Door_Blue", "M_Brass", "M_Metal_Dark"], "cozy": 2, "model": "furn_stove", "category": "kitchen", "size": [1.22, 1.5, 0.64], "place": "floor", "wall": true,
-    "use": { "type": "cook", "slots": [ { "at": [0, 0, 0.62], "yaw": 3.1416, "pose": "stand", "approach": [0, 0.8] } ] } },
+    "use": { "type": "cook", "slots": [ { "at": [0, 0, 0.62], "yaw": 3.1416, "pose": "stand", "approach": [0, 0.8] }, { "at": [-0.85, 0, 0.55], "yaw": 2.2, "pose": "stand", "approach": [-0.85, 0.8], "helper": true } ] } },
   { "id": "bathtub", "materials": ["M_Trim_White", "M_Water", "M_Brass"], "cozy": 3, "model": "furn_bathtub", "category": "bath", "size": [1.6, 0.88, 0.8], "place": "floor", "wall": true,
     "use": { "type": "bath", "slots": [ { "at": [0, 0.3, 0], "yaw": 1.5708, "pose": "lie", "approach": [0, 0.75] } ] } },
   { "id": "floor_lamp", "materials": ["M_Wood_Warm", "M_Brass", "M_WarmLight", "M_Trim_White"], "cozy": 3, "model": "furn_floor_lamp", "category": "light", "size": [0.41, 1.58, 0.4], "place": "floor", "wall": false,

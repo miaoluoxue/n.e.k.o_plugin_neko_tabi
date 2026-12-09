@@ -29,7 +29,7 @@
 | 音频 | 总线、音量、音效、环境声、音乐导演 | `src/audio/`、`src/audio/sounds.js` | WebAudio 图、24 声部、解码缓存、10 环境声床、7 首配乐、77 个音效、事件映射、设置面板 | 可用 | 无室内/家具音效；无战斗/结局曲目；OGG 在 Safari 兼容性待补 |
 | 关系与叙事 | 请求/邀请、共同活动、关系阶段、手记、对话 | `src/catgirl/catgirl.js`、`src/ui/ui.js` | 关系值/阶段、抚摸/喂食/送礼、主动邀请、日志 | 可用 | 无对话 UI、无结构化手记、共同活动未绑定到达与家具 |
 | 宿主与后端记忆 | 人设读取、记忆、情绪弧、事件推送、离线摘要 | `backend/`、`src/plugin/` | 记忆、五条情绪弧、人设、`push_message` 适配、事件队列 | 可用 | 前端事件粒度偏粗；家园/家具事件未接入 |
-| 存档与迁移 | schema、迁移、损坏备份、各系统快照 | `src/core/save.js` | v3、v2 迁移、损坏备份、系统注册快照 provider、wreck 记录 | 稳定 | Home/Interior/Furniture schema 仍待室内切片定义 |
+| 存档与迁移 | schema、迁移、损坏备份、各系统快照 | `src/core/save.js` | v4（家 = Property）、v3/v2 迁移、损坏备份、系统注册快照 provider、wreck 记录 | 稳定 | 家具摆放事务随 H3 切片补测试 |
 | 内容与数据 | 活动、商品、家具、部件、地标、区域数据 | `data/`、`assets/manifest.json` | 13 活动、11 商品、16 家具、4 部件、22 地标、8 灵诀 | 基础 | 内容量小；无家具摆放/房间校验器；无任务/节日/收集目录 |
 | 性能与资源 | 画质档位、动态分辨率、启动与加载、资源回收 | `src/render/`、`src/core/loop.js` | 参考世界渲染、尾迹、植被、画质设置 | 可用 | 无自动画质、动态分辨率、30fps 调度；启动偏慢 |
 
@@ -67,7 +67,7 @@ spell:select / spell:cast / spell:charged / spell:impact / element:reaction
 catgirl:pet / catgirl:feed / catgirl:gift / catgirl:giftBack
 catgirl:activity / catgirl:idea / catgirl:ideaAccepted / catgirl:ideaDeclined
 catgirl:guide / catgirl:guideArrived / catgirl:homeMoved / catgirl:stage
-homestead:packed / homestead:unpacked
+home:packed / home:unpacked / home:moved / home:entered / home:exited
 teleport:unlock / teleport:use
 actor:moved / interact:used / interact:refresh
 shop:opened / shop:closed / economy:buy / economy:sell / economy:use / city:restock
@@ -100,7 +100,7 @@ ui.panel
 
 | 子项 | 负责什么 | 现有实现 | 状态 | 下一片 |
 |---|---|---|---|---|
-| H0 地产与搬迁 | `Property`、packed/site/shellId、搬迁事务、回滚 | `homestead.js` 的 pack/unpack/canPlace/snapshot | 基础 | Property schema + move 事务 |
+| H0 地产与搬迁 | `Property`、packed/site/shellId、搬迁事务、回滚 | `homestead.js` 持有 Property（site/floors/furniture/stock），`mutate()` 唯一写入口；`property.js` 规范化与房间查询；`data/home/interior.json` 楼层/房间/初始家具 | 可用 | 搬迁回滚（展开失败时恢复原址） |
 | H1 小屋外部 | 外壳、地基、门、篱笆、院子道具、外观变体 | `cabin_shell.glb`、地基、篱笆、长椅、石灯、木桶、草地清理 | 基础可用 | 门交互 + 院子套件 |
 | H2 室内空间 | 1F/2F、楼梯、阳台、室内外连接、室内光照/环境声 | `interior.js` 只有 `furniture` 数组 | 骨架 | 可进入的两层壳（含阳台） |
 | H3 家具目录 | id、模型、尺寸、footprint、变体、分类、价格 | `data/home/furniture.json` 16 条，16 个 GLB 与 manifest 登记，`test:furniture` 校验尺寸/三角面 | 已完成 | H4 摆放与家具库存 |

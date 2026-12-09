@@ -184,7 +184,7 @@ Property {
   packed: bool,
   site: { x, z, yaw },
   shellId: 'starter',
-  floors: [{ id: '1F', y: 0 }, { id: '2F', y: 2.7 }],     // 小屋局部高度，来自 data/home/interior.json（按 cabin_shell.glb 实测）
+  floors: [{ id: '1F', y: 0.57 }, { id: '2F', y: 3.27 }], // 小屋局部高度（地板顶面），来自 data/home/interior.json（按 cabin_shell.glb 实测）
   furniture: [FurnitureInstance],
   stock: { [furnitureId]: count },
   functional: [],                                          // H7 预留
@@ -235,7 +235,7 @@ furniture:placed / furniture:removed / furniture:moved
 furniture:used / furniture:released
 ```
 
-> 迁移注意：`src/audio/audio.js` 目前监听 `homestead:packed` / `homestead:unpacked`。改名的那个 PR 必须同时更新音频映射，或者在一个版本内同时发新旧两个名字，不能让音效静默失效。
+> 已完成（T03）：`homestead:*` 一次性改为 `home:*`，`src/audio/audio.js` 同步更新，测试检查音频不再监听旧名。`home:moved` 只在展开到新地点时发，先于 `home:unpacked`。
 
 **命令**（宿主桥 / UI）：`homestead.pack`、`homestead.unpack`、`home.enter`、`home.exit`、`furniture.place`、`furniture.pickup`、`furniture.move`。
 

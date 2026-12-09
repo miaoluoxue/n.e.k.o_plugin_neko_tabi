@@ -1,16 +1,25 @@
-// Carryable cabin state and site selection.
+// Carryable cabin: the single owner of the home Property (site, floors, furniture, stock).
+import { normalizeProperty, completeProperty, cloneProperty, roomOf } from './property.js';
+
 export const homesteadSystem = {
   name: 'homestead',
-  packed: true,
-  site: { x: 0, z: 0, yaw: 0 },
-  shellId: 'starter',
+  data: null,
+  property: completeProperty(normalizeProperty(null, null), null),
 
-  init(G) {
-    const h = G.state?.homestead || {};
-    this.packed = h.packed !== false;
-    this.site = { ...this.site, ...(h.site || {}) };
-    this.shellId = h.shellId || 'starter';
+  // Read-only views kept for the many existing readers; write through pack/unpack/mutate only.
+  get packed() { return this.property.packed; },
+  get site() { return this.property.site; },
+  get shellId() { return this.property.shellId; },
+
+  async init(G) {
     G.homestead = this;
+    try {
+      const res = await fetch('data/home/interior.json');
+      if (res.ok) this.data = await res.json();
+    } catch (err) {
+      G.reportError?.('homestead:data', err);
+    }
+    this.load(G.state?.homestead);
     G.commands?.register('homestead.pack', () => {
       this.pack(G);
       return { ok: true };
@@ -22,10 +31,31 @@ export const homesteadSystem = {
     }, { owner: 'homestead' });
   },
 
+  // Replaces the Property from a saved (v3 or v4) homestead section.
+  load(raw, data = this.data) {
+    this.property = completeProperty(normalizeProperty(raw, data), data);
+    return this.property;
+  },
+
+  // The only write path: fn edits a draft; returning false discards it.
+  mutate(G, fn, reason = 'change') {
+    const draft = cloneProperty(this.property);
+    if (fn(draft) === false) return false;
+    draft.updatedAt = (this.property.updatedAt || 0) + 1;
+    this.property = completeProperty(draft, this.data);
+    this.lastReason = reason;
+    G?.saveNow?.();
+    return true;
+  },
+
+  roomAt(floorId, x, z) {
+    return roomOf(this.data, floorId, x, z);
+  },
+
   pack(G) {
-    this.packed = true;
+    this.mutate(G, (p) => { p.packed = true; }, 'pack');
     G.log(G.t('log.pack'));
-    G.events.emit('homestead:packed');
+    G.events.emit('home:packed');
   },
 
   unpack(G, x = this.site.x, z = this.site.z) {
@@ -33,13 +63,17 @@ export const homesteadSystem = {
       G.log(G.t('log.unpackBlocked'));
       return { ok: false, reason: 'blocked' };
     }
-    this.site = { x, z, yaw: this.site.yaw || 0 };
-    this.packed = false;
+    const moved = x !== this.site.x || z !== this.site.z;
+    this.mutate(G, (p) => {
+      p.site = { x, z, yaw: p.site.yaw || 0 };
+      p.packed = false;
+    }, 'unpack');
     if (G.world) G.world.homeSite = { x, z };
     G.teleport?.moveHomeGate?.(G, x, z);
     G.catgirl?.moveHome?.(G, this.site);
     G.log(G.t('log.unpackAt', { name: G.world?.regionAt?.(x, z)?.name || G.t('hud.wilds') }));
-    G.events.emit('homestead:unpacked', { x, z });
+    if (moved) G.events.emit('home:moved', { x, z });
+    G.events.emit('home:unpacked', { x, z });
     return { ok: true, site: this.site };
   },
 
@@ -61,6 +95,6 @@ export const homesteadSystem = {
   },
 
   snapshot() {
-    return { packed: this.packed, site: this.site, shellId: this.shellId };
+    return cloneProperty(this.property);
   },
 };

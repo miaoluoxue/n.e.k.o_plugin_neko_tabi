@@ -166,18 +166,25 @@ Room {
 
 ## 8. 数据与存档
 
+当前实现（存档 v4，`src/homestead/property.js`）：
+
 ```text
 Property {
-  id, kind: 'cabin' | 'house',
+  id: 'cabin', kind: 'cabin',
   packed, site: { x, z, yaw },
   shellId,
-  parts: [{ id, type, x, y, z, yaw, scale, variant }],
-  rooms: [{ id, name, floor, polygon, height }],
-  furniture: [{ id, x, y, z, yaw, scale, variant }],
-  functional: [{ id, type, x, y, z, yaw, data }],
-  updatedAt
+  floors: [{ id: '1F' | '2F', y }],                 // 来自 data/home/interior.json
+  furniture: [{ uid, id, floorId, roomId, x, z, yaw, outdoor }],   // 小屋本地坐标
+  stock: { [furnitureId]: count },                 // 已拥有未摆放
+  functional: [],
+  updatedAt                                        // 每次 mutate +1
 }
 ```
+
+- 房间（`hall`、`kitchen`、`lounge`、`bedroom`、`balcony`）只存在 `data/home/interior.json`，不进存档；`roomId`、`outdoor` 由位置推算，读档时重算。
+- 小屋本地坐标 = three-world 里 `homeGroup` 的坐标系：原点在地基底面中心，+Z 朝前门。与 `cabin_shell.glb` 原始坐标的换算写在 interior.json 的 `note`。
+- `furniture: null`（旧档）时写入初始家具和库存；空数组表示主人清空了家，不会再补。
+- 写入只走 `G.homestead.mutate(G, fn, reason)`；`site`、`packed`、`shellId` 是只读属性。
 
 - 所有字段有默认值；旧档可读。
 - 家具/部件用 id 引用目录，不存模型路径。

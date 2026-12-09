@@ -10,6 +10,7 @@ export const G = {
   mode: 'observation',
   titleOpen: false,
   shopOpen: false,
+  buildOpen: false,
   bagOpen: false,
   settingsOpen: false,
   journalOpen: false,

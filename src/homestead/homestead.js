@@ -48,6 +48,23 @@ export const homesteadSystem = {
     return true;
   },
 
+  // Unplaced furniture the owner has; changes go through mutate like everything else.
+  stockCount(id) {
+    return this.property.stock?.[id] || 0;
+  },
+
+  addStock(G, id, n = 1) {
+    const k = Math.max(0, Math.floor(Number(n) || 0));
+    if (!id || !k) return false;
+    return this.mutate(G, (p) => { p.stock[id] = (p.stock[id] || 0) + k; }, 'stock');
+  },
+
+  takeStock(G, id, n = 1) {
+    const k = Math.max(0, Math.floor(Number(n) || 0));
+    if (!id || !k || this.stockCount(id) < k) return false;
+    return this.mutate(G, (p) => { p.stock[id] -= k; }, 'stock');
+  },
+
   roomAt(floorId, x, z) {
     return roomOf(this.data, floorId, x, z);
   },

@@ -10,6 +10,7 @@ export const BINDINGS = {
   broom: ['KeyF'],
   interact: ['KeyE'],
   pet: ['KeyR'],
+  build: ['KeyB'],
   dodge: ['KeyQ'],
   attack: ['Mouse0'],
   heal: ['KeyX'],

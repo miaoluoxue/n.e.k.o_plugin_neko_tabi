@@ -9,5 +9,21 @@
   { "id": "bell", "name": "小铃铛", "price": 22, "sell": 11, "kind": "gift", "desc": "会叮当作响的小铃铛，是份郑重的心意。", "needs": { "mood": 12 }, "relationship": { "intimacy": 3, "trust": 1.5 } },
   { "id": "wood", "name": "木料", "price": 4, "sell": 2, "kind": "material", "desc": "砍树得到的木料，可以在商店出售。" },
   { "id": "fiber", "name": "草纤维", "price": 2, "sell": 1, "kind": "material", "desc": "柔韧的草纤维，日后可以用于制作。" },
-  { "id": "stone", "name": "碎石", "price": 3, "sell": 1, "kind": "material", "desc": "从岩边捡到的碎石。" }
+  { "id": "stone", "name": "碎石", "price": 3, "sell": 1, "kind": "material", "desc": "从岩边捡到的碎石。" },
+  { "id": "bed", "name": "双人床", "price": 160, "sell": 80, "kind": "furniture", "desc": "软乎乎的双人床，两个人都睡得下。" },
+  { "id": "nightstand", "name": "床头柜", "price": 36, "sell": 18, "kind": "furniture", "desc": "带小台灯的床头柜，睡前放本书刚好。" },
+  { "id": "wardrobe", "name": "衣柜", "price": 120, "sell": 60, "kind": "furniture", "desc": "能挂下一整季衣服的木衣柜。" },
+  { "id": "desk", "name": "书桌", "price": 70, "sell": 35, "kind": "furniture", "desc": "结实的木书桌，适合写信和看书。" },
+  { "id": "chair", "name": "椅子", "price": 22, "sell": 11, "kind": "furniture", "desc": "简单的木椅，摆在哪里都合适。" },
+  { "id": "dining_table", "name": "餐桌", "price": 80, "sell": 40, "kind": "furniture", "desc": "方方正正的餐桌，两个人吃饭正好。" },
+  { "id": "sofa", "name": "沙发", "price": 130, "sell": 65, "kind": "furniture", "desc": "松软的布沙发，窝进去就不想起来。" },
+  { "id": "coffee_table", "name": "茶几", "price": 45, "sell": 22, "kind": "furniture", "desc": "矮矮的茶几，放点心和花茶。" },
+  { "id": "tv_stand", "name": "电视柜", "price": 90, "sell": 45, "kind": "furniture", "desc": "带小电视的矮柜，晚上可以一起看。" },
+  { "id": "bookshelf", "name": "书架", "price": 75, "sell": 37, "kind": "furniture", "desc": "能放下几十本书的书架。" },
+  { "id": "stove", "name": "灶台", "price": 140, "sell": 70, "kind": "furniture", "desc": "烧柴的灶台，做饭全靠它。" },
+  { "id": "bathtub", "name": "浴缸", "price": 150, "sell": 75, "kind": "furniture", "desc": "白瓷浴缸，泡澡能解乏。" },
+  { "id": "floor_lamp", "name": "落地灯", "price": 38, "sell": 19, "kind": "furniture", "desc": "暖黄色的落地灯，夜里很温柔。" },
+  { "id": "rug", "name": "地毯", "price": 40, "sell": 20, "kind": "furniture", "desc": "厚实的地毯，光脚踩上去很舒服。" },
+  { "id": "plant", "name": "盆栽", "price": 18, "sell": 9, "kind": "furniture", "desc": "一盆好养的绿植，让屋子有生气。" },
+  { "id": "cat_bed", "name": "猫窝", "price": 42, "sell": 21, "kind": "furniture", "desc": "圆圆的猫窝，猫娘午睡专用。" }
 ]

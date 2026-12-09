@@ -20,9 +20,9 @@
 | 主人移动与相机 | 步行、跑步、跳跃、缓降、闪避、扫帚、飞行、攻击、相机 | `src/player/player.js` | 移动/飞行/相机/扫帚姿态/灵诀蓄力/水面最低高度 | 可用 | 无建筑与家具碰撞；无室内模式、楼梯、相机防穿墙 |
 | 猫娘 AI | 需求、情绪、活动、决策、关系、想法、带路、离线补算 | `src/catgirl/catgirl.js`、`data/catgirl/activities.json` | 13 个活动、评分决策、关系阶段、主动邀请、带路、离线摘要 | 可用 | 活动不依赖家具/房间；无真实寻路、门、楼梯（位置已统一由 companion 持有） |
 | 陪伴与 Q 版 | 跟随、Q 版形态、呼唤/留下、协助接口 | `src/companion/companion.js` | 跟随插值、Q 版形态、跟随/留下命令、室内地板高度与随主人/目标跨层 | 基础 | 无真实寻路与障碍绕行；Q 版判定用 42m 家半径；协助攻击未接 |
-| 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理、16 件家具目录与模型、原地娃娃屋室内（H2.1） | 基础 | H2.1 室内壳与 H3 目录/模型已完成；H4 摆放、H5 交互、H6 室内环境、建造仍缺 |
+| 家园 | 地产、选址、外部、内部、家具、家具交互、建造、功能件 | `src/homestead/`、`src/interior/`、`src/build/`、`data/home/` | 打包/展开、外壳、地基、篱笆、院子道具、草地清理、16 件家具目录与模型、原地娃娃屋室内（H2.1）、家具摆放模式（H4 v1） | 基础 | H5 交互、H6 室内环境、外观建造仍缺 |
 | 城市 | 商店、摊位、NPC、房产、营业时间 | `src/city/city.js`、`data/economy/shops.json` | 2 个商店、每日库存、营业时间、购买/出售页签 | 基础 | 无 NPC、无房产、无摊位经营、无猫娘自主购物；商铺只是交互点 |
-| 经济与物品 | 货币、背包、买卖、物品目录 | `src/economy/economy.js`、`data/economy/items.json` | 星屑、食物/礼物/材料统一目录、购买/出售、喂食/送礼、木料掉落 | 可用 v1 | 无格子容量、无排序/筛选、无家具物品 |
+| 经济与物品 | 货币、背包、买卖、物品目录 | `src/economy/economy.js`、`data/economy/items.json` | 星屑、食物/礼物/材料/家具统一目录、购买/出售、喂食/送礼、木料掉落；家具买来进小屋库存，背包里单列“家具” | 可用 v1 | 无格子容量、无排序/筛选 |
 | 灵诀与环境受击 | 八系灵诀、魔力/蓄力/冷却、元素状态、弹道与区域、树木受击/倒伏 | `src/combat/combat.js`、`src/render/magic-fx.js`、`src/render/three-world.js`、`src/render/reference-world.js` | 八系小/大法术、法阵/光束/雨云/龙卷/陨石、燃烧冻结潮湿导电、木料与 wreck 存档 | 可用 | 无敌人与伤害数字；法术对生物的数值尚未接入 |
 | 交互 | 交互注册、提示、动词、可达性 | `src/interact/interact.js` | 注册表、`interactables(G)` 收集、同空间优先级/距离查询、传送/商店/楼梯口换层收口 | 可用 | 家具交互待后续切片注册；角色坐标已统一读 `getActor` |
 | UI | HUD、圆盘、手记、行囊、商店、设置、地图、标题、法术栏 | `src/ui/` | HUD、10 项圆盘、手记、分类行囊、商店买卖页签、设置、附近小地图、全屏大地图（缓存正交底图/标点/迷雾/缩放拖动）、标题页、八格法术栏 | 可用 | 无建造/家具/室内 UI；`ui.js` 单体化；法术栏与移动端底部面板会挤在一起 |
@@ -51,7 +51,7 @@
 - **世界**：`world` 持有世界数据、区域、发现、地形高度；`world3d` 只负责渲染与视觉。
 - **角色**：`player` 持有主人位置；`companion` 持有猫娘实际位置与形态；`catgirl` 持有需求、活动、关系。三者不能各自维护一份“猫娘在哪”。
 - **家园**：`homestead` 持有 `Property`（packed/site/shellId/rooms/furniture/functional）；`interior` 只负责室内空间运行时；`furniture` 只负责目录、实例、摆放与交互；`three-world` 只把状态渲染出来。
-- **城市与经济**：`city` 持有商店与库存；`economy` 持有货币与背包；物品主目录应只有一份，家具、食物、礼物都从同一份目录引用。
+- **城市与经济**：`city` 持有商店与库存；`economy` 持有货币与背包；物品主目录只有一份（`data/economy/items.json`），家具、食物、礼物都从这里取名字和价格。`kind: "furniture"` 的物品不进背包，数量记在 `homestead.property.stock`，由 `economy` 经 `homestead.addStock / takeStock` 改写。
 - **交互**：`interact` 负责注册、最近目标、提示、`canUse/use`；渲染层不应再直接判断传送/商店/家具。
 - **UI**：UI 只发命令和展示快照，不直接改业务状态。
 
@@ -68,6 +68,7 @@ catgirl:pet / catgirl:feed / catgirl:gift / catgirl:giftBack
 catgirl:activity / catgirl:idea / catgirl:ideaAccepted / catgirl:ideaDeclined
 catgirl:guide / catgirl:guideArrived / catgirl:homeMoved / catgirl:stage
 home:packed / home:unpacked / home:moved / home:entered / home:exited
+furniture:placed / furniture:moved / furniture:removed / build:opened / build:closed
 teleport:unlock / teleport:use
 actor:moved / interact:used / interact:refresh
 shop:opened / shop:closed / economy:buy / economy:sell / economy:use / city:restock
@@ -104,7 +105,7 @@ ui.panel
 | H1 小屋外部 | 外壳、地基、门、篱笆、院子道具、外观变体 | `cabin_shell.glb`、地基、篱笆、长椅、石灯、木桶、草地清理 | 基础可用 | 门交互 + 院子套件 |
 | H2 室内空间 | 1F/2F、楼梯、阳台、室内外连接、室内光照/环境声 | `interior.js`（`locate`/`toLocal`/`toWorld`/`stairPoint`/楼梯口 E 换层）+ `cabin-shell.js` 按层合并 + `cutaway-view.js`（剖面隐藏、镜头限位、20 m 裁剪与 18 m 雾墙） | 可用 | H6 室内光照与环境声 |
 | H3 家具目录 | id、模型、尺寸、footprint、变体、分类、价格 | `data/home/furniture.json` 16 条，16 个 GLB 与 manifest 登记，`test:furniture` 校验尺寸/三角面 | 已完成 | H4 摆放与家具库存 |
-| H4 摆放与收起 | ghost、网格、旋转、贴墙、碰撞、收回库存、撤销 | 无 | 缺失 | 单件摆放/收起 |
+| H4 摆放与收起 | ghost、网格、旋转、贴墙、碰撞、收回库存、撤销 | `src/furniture/`：摆放模式、`layout.js` 校验与贴墙、`home:furniture` 碰撞、`furniture-view.js` 显示与预览 | 可用 v1 | 撤销、整房复位 |
 | H5 家具交互 | anchor、提示、使用状态、预约、猫娘自主使用、共同活动 | 无 | 缺失 | 床的第一条闭环 |
 | H6 室内环境 | 室内灯、窗光、环境声、天气屏蔽、阳台室外感 | 无 | 缺失 | 灯光 + 天气屏蔽 |
 | H7 建造与扩展 | 模块化墙/地板/屋顶/门窗/露台/围栏、耕地、泳池、储物 | `build.js` 骨架、`parts.json` 4 条 | 骨架 | v0.2 再开 |

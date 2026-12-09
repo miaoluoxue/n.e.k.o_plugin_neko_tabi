@@ -16,6 +16,29 @@
     "pitchMin": 0.75, "distMin": 8, "distMax": 14,
     "wallDot": 0.25, "ghostWalls": false
   },
+  "walls": [
+    { "floor": "1F", "kind": "wall", "rect": [-5.11, -6.12, -4.89, 2.1] },
+    { "floor": "1F", "kind": "wall", "rect": [4.89, -6.12, 5.11, 2.1] },
+    { "floor": "1F", "kind": "wall", "rect": [-5.11, -6.12, 5.11, -5.9] },
+    { "floor": "1F", "kind": "wall", "rect": [-5.11, 1.88, 5.11, 2.1] },
+    { "floor": "1F", "kind": "wall", "rect": [-1.85, -4.29, 1.45, -4.14] },
+    { "floor": "1F", "kind": "wall", "rect": [-1.28, -4.81, -1.13, -0.41] },
+    { "floor": "2F", "kind": "wall", "rect": [-5.11, -6.12, -4.89, 2.1] },
+    { "floor": "2F", "kind": "wall", "rect": [4.89, -6.12, 5.11, 2.1] },
+    { "floor": "2F", "kind": "wall", "rect": [-5.11, -6.12, 5.11, -5.9] },
+    { "floor": "2F", "kind": "wall", "rect": [-5.11, 1.88, 5.11, 2.1] },
+    { "floor": "2F", "kind": "wall", "rect": [-1.08, -4.01, -0.92, -0.41] },
+    { "floor": "2F", "kind": "railing", "rect": [-4.9, 2.1, -4.79, 4.99] },
+    { "floor": "2F", "kind": "railing", "rect": [4.79, 2.1, 4.9, 4.99] },
+    { "floor": "2F", "kind": "railing", "rect": [-4.9, 4.88, 4.9, 4.99] }
+  ],
+  "keepout": [
+    { "floor": "1F", "why": "stairs", "rect": [2.78, -2.46, 4.03, 1.88] },
+    { "floor": "1F", "why": "door", "rect": [-0.9, 0.9, 0.9, 1.88] },
+    { "floor": "1F", "why": "door", "rect": [-0.95, -5.9, 0.95, -5.1] },
+    { "floor": "2F", "why": "stairs", "rect": [2.8, -3.7, 4.0, -2.5] },
+    { "floor": "2F", "why": "door", "rect": [-1.8, 1.1, 1.8, 2.9] }
+  ],
   "footprint": [-5.0, -6.01, 5.0, 1.99],
   "balcony": { "floor": "2F", "rect": [-4.9, 1.88, 4.9, 4.99] },
   "rooms": [
@@ -29,7 +52,7 @@
     { "id": "bed", "floorId": "2F", "x": -3.0, "z": -4.81, "yaw": 0 },
     { "id": "wardrobe", "floorId": "2F", "x": -4.54, "z": -1.81, "yaw": 1.5708 },
     { "id": "bathtub", "floorId": "2F", "x": 4.48, "z": -4.41, "yaw": -1.5708 },
-    { "id": "stove", "floorId": "1F", "x": 0.6, "z": -5.57, "yaw": 0 },
+    { "id": "stove", "floorId": "1F", "x": 2.4, "z": -5.58, "yaw": 0 },
     { "id": "dining_table", "floorId": "1F", "x": -2.8, "z": -2.91, "yaw": 0 },
     { "id": "chair", "floorId": "1F", "x": -2.8, "z": -2.06, "yaw": 3.1416 },
     { "id": "chair", "floorId": "1F", "x": -2.8, "z": -3.76, "yaw": 0 },

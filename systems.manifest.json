@@ -9,6 +9,7 @@
   { "name": "homestead", "path": "src/homestead/homestead.js", "export": "homesteadSystem" },
   { "name": "build", "path": "src/build/build.js", "export": "buildSystem" },
   { "name": "interior", "path": "src/interior/interior.js", "export": "interiorSystem" },
+  { "name": "furniture", "path": "src/furniture/furniture.js", "export": "furnitureSystem" },
   { "name": "interact", "path": "src/interact/interact.js", "export": "interactSystem" },
   { "name": "city", "path": "src/city/city.js", "export": "citySystem" },
   { "name": "economy", "path": "src/economy/economy.js", "export": "economySystem" },

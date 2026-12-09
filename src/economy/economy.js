@@ -1,4 +1,4 @@
-// Coins, inventory and buy/sell skeleton.
+// Coins, inventory and buy/sell; furniture goods are held as the home's unplaced stock instead of the bag.
 export const economySystem = {
   name: 'economy',
   coins: 30,
@@ -9,9 +9,15 @@ export const economySystem = {
     this.coins = e.coins ?? 30;
     this.inventory = { ...(e.inventory || {}) };
     G.economy = this;
+    this.G = G;
     G.commands?.register('economy.buy', (payload = {}) => this.buyItem(G, payload.id, payload.shopId), { owner: 'economy' });
     G.commands?.register('economy.sell', (payload = {}) => this.sellItem(G, payload.id, payload.shopId), { owner: 'economy' });
     G.commands?.register('economy.use', (payload = {}) => this.useItem(G, payload.id), { owner: 'economy' });
+  },
+
+  // Items of kind 'furniture' live in homestead.property.stock (one count, one writer).
+  isFurniture(G, itemId) {
+    return (G || this.G)?.city?.item?.(itemId)?.kind === 'furniture';
   },
 
   buy(item, price) {
@@ -30,6 +36,10 @@ export const economySystem = {
   addItem(itemId, n = 1) {
     const count = Math.max(0, Math.round(Number(n) || 0));
     if (!itemId || !count) return 0;
+    if (this.isFurniture(null, itemId)) {
+      this.G?.homestead?.addStock?.(this.G, itemId, count);
+      return this.count(itemId);
+    }
     this.inventory[itemId] = (this.inventory[itemId] || 0) + count;
     return this.inventory[itemId];
   },
@@ -37,6 +47,7 @@ export const economySystem = {
   useItem(G, itemId) {
     const item = G.city?.item?.(itemId);
     if (!item) return { ok: false, reason: 'missing' };
+    if (item.kind === 'furniture') return { ok: false, reason: 'furniture' };
     if (!this.count(itemId)) return { ok: false, reason: 'empty' };
     if (!G.catgirl?.consume) return { ok: false, reason: 'unavailable' };
     const result = G.catgirl.consume(G, item);
@@ -59,8 +70,13 @@ export const economySystem = {
       G.log(G.t('shop.noMoney'));
       return { ok: false };
     }
-    this.coins -= item.price;
-    this.inventory[itemId] = (this.inventory[itemId] || 0) + 1;
+    if (item.kind === 'furniture') {
+      if (!G.homestead?.addStock?.(G, itemId, 1)) return { ok: false, reason: 'unavailable' };
+      this.coins -= item.price;
+    } else {
+      this.coins -= item.price;
+      this.inventory[itemId] = (this.inventory[itemId] || 0) + 1;
+    }
     if (shop) G.city?.take?.(shop, itemId);
     G.log(G.t('shop.bought', { name: item.name, price: item.price }));
     G.events.emit('economy:buy', { id: itemId });
@@ -68,6 +84,7 @@ export const economySystem = {
   },
 
   count(itemId) {
+    if (this.isFurniture(null, itemId)) return this.G?.homestead?.stockCount?.(itemId) || 0;
     return this.inventory[itemId] || 0;
   },
 
@@ -85,8 +102,12 @@ export const economySystem = {
     if (item.kind === 'key' || item.sell === false) return { ok: false, reason: 'bound' };
     const price = this.sellValue(item);
     if (price <= 0) return { ok: false, reason: 'worthless' };
-    this.inventory[itemId] -= 1;
-    if (!this.inventory[itemId]) delete this.inventory[itemId];
+    if (item.kind === 'furniture') {
+      if (!G.homestead?.takeStock?.(G, itemId, 1)) return { ok: false, reason: 'empty' };
+    } else {
+      this.inventory[itemId] -= 1;
+      if (!this.inventory[itemId]) delete this.inventory[itemId];
+    }
     this.coins += price;
     G.log(G.t('shop.soldItem', { name: item.name, price }));
     G.events.emit('economy:sell', { id: itemId, price, shopId: shopId || null });

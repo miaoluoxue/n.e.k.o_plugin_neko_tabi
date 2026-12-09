@@ -12,7 +12,7 @@ export const LOCATIONS = {
 
 // Indoor spots follow the cabin wherever it is unpacked.
 export const HOME_OFFSETS = {
-  home_kitchen: { x: 0.6, z: -4.7, floor: '1F' },
+  home_kitchen: { x: 2.4, z: -4.75, floor: '1F' },
   home_living: { x: 0.5, z: -1.5, floor: '1F' },
   home_bed: { x: -3.0, z: -3.6, floor: '2F' },
   home_bath: { x: 3.6, z: -4.4, floor: '2F' },

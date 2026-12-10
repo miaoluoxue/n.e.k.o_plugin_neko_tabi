@@ -1,4 +1,5 @@
-// Draws the yard planters (frame, skirt, soil, crops) as one vertex-coloured mesh, rebuilt only when a plot changes.
+// Draws the yard planters (frame, skirt, soil, mulch, crops) and the stakes of the next build site as one
+// vertex-coloured mesh, rebuilt only when a plot changes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stageOf, inSeason } from '../farm/grow.js';
@@ -10,6 +11,9 @@ const SOIL_DRY = 0x7d5638;
 const SOIL_WET = 0x3e271a;
 const MOUND = 0x5e3f29;
 const WINTER_LEAF = 0x9a8f62;
+const MULCH = [0x6b4a2a, 0x8a5a2b, 0xa0672e, 0x5a3d22];
+const STAKE = 0xc9a172;
+const TWINE = 0xe8dcc0;
 const CHECK_MS = 300;            // real milliseconds between signature checks
 const PLANTS = [[-0.45, -0.25], [0, -0.25], [0.45, -0.25], [-0.45, 0.25], [0, 0.25], [0.45, 0.25]];
 
@@ -101,13 +105,40 @@ export function createFarmView(world3d) {
     }
   }
 
+  // Leaf-mould flecks scattered over the soil (fixed pattern, so rebuilds do not shimmer).
+  function mulch(x, soil, z, box) {
+    const hw = box.w / 2 - box.board - 0.06;
+    const hd = box.d / 2 - box.board - 0.06;
+    for (let i = 0; i < 14; i++) {
+      const fx = (((i * 37) % 23) / 22 - 0.5) * 2 * hw;
+      const fz = (((i * 53) % 19) / 18 - 0.5) * 2 * hd;
+      add(unitBox, x + fx, soil + 0.012, z + fz, 0.11, 0.02, 0.07, MULCH[i % MULCH.length], 0, i * 0.9, 0);
+    }
+  }
+
+  // Four corner stakes and a twine loop where the next planter can be built.
+  function stakes(box, f, baseY) {
+    const { w, d } = box;
+    const y = f.hi - baseY;
+    const lo = f.lo - baseY;
+    // Stakes reach down to the lowest corner so none floats on a slope.
+    const sh = y + 0.36 - lo;
+    for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      add(unitBox, f.lx + cx * w / 2, lo + sh / 2, f.lz + cz * d / 2, 0.05, sh, 0.05, STAKE);
+    }
+    add(unitBox, f.lx, y + 0.3, f.lz - d / 2, w, 0.015, 0.015, TWINE);
+    add(unitBox, f.lx, y + 0.3, f.lz + d / 2, w, 0.015, 0.015, TWINE);
+    add(unitBox, f.lx - w / 2, y + 0.3, f.lz, 0.015, 0.015, d, TWINE);
+    add(unitBox, f.lx + w / 2, y + 0.3, f.lz, 0.015, 0.015, d, TWINE);
+  }
+
   function signature(G, F) {
-    let s = `${F._key}|${F._layoutVersion}|${G.time?.season}`;
+    let s = `${F._key}|${F._layoutVersion}|${G.time?.season}|${F.nextSite?.(G) ?? -1}`;
     for (let i = 0; i < F.fits.length; i++) {
-      if (!F.fits[i].ok) { s += '|x'; continue; }
+      if (!F.fits[i].ok || !F.usable(G, i)) { s += '|x'; continue; }
       const p = F.view(G, i);
       const crop = F.crop(p.crop);
-      s += `|${p.crop || '-'}${stageOf(p, crop)}${p.wetUntil > (G.time?.now ?? 0) ? 'w' : 'd'}`;
+      s += `|${p.crop || '-'}${stageOf(p, crop)}${p.wetUntil > (G.time?.now ?? 0) ? 'w' : 'd'}${p.mulch ? 'm' : ''}`;
     }
     return s;
   }
@@ -118,14 +149,17 @@ export function createFarmView(world3d) {
     const box = F.yard.box;
     for (let i = 0; i < F.fits.length; i++) {
       const f = F.fits[i];
-      if (!f.ok) continue;
+      if (!f.ok || !F.usable(G, i)) continue;
       const soil = planter(box, f, baseY);
       const p = F.view(G, i);
       const crop = F.crop(p.crop);
       const wet = !!crop && p.wetUntil > (G.time?.now ?? 0);
       add(unitBox, f.lx, (soil + f.hi - baseY) / 2, f.lz, box.w - 2 * box.board, Math.max(0.02, soil - (f.hi - baseY)), box.d - 2 * box.board, wet ? SOIL_WET : SOIL_DRY);
+      if (crop && p.mulch) mulch(f.lx, soil, f.lz, box);
       if (crop) crops(crop, stageOf(p, crop), wet, !inSeason(crop, G.time?.season), f.lx, soil, f.lz);
     }
+    const next = F.nextSite?.(G) ?? -1;
+    if (next >= 0) stakes(box, F.fits[next], baseY);
     mesh.geometry.dispose();
     mesh.geometry = parts.length ? mergeGeometries(parts, false) : new THREE.BufferGeometry();
     for (const g of parts) g.dispose();

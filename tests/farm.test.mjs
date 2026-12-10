@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { cleanFarm, settlePlot, stageOf, pickSeed, plotFit, emptyPlot } from '../src/farm/grow.js';
+import { cleanFarm, cleanPlanters, settlePlot, stageOf, pickSeed, plotFit, emptyPlot } from '../src/farm/grow.js';
 import { farmSystem as farm } from '../src/farm/farm.js';
 import { homesteadSystem as homestead } from '../src/homestead/homestead.js';
 import { normalizeProperty } from '../src/homestead/property.js';
@@ -235,8 +235,16 @@ test('farm plots survive save normalisation and old saves get an empty farm', ()
   assert.deepEqual(defaultSave().homestead.farm, []);
   const raw = [{ slot: 2, crop: 'turnip', growth: 3, wetUntil: 9, at: 5, plantedAt: 4 }, { slot: 2, crop: 'x' }, { slot: -1 }, null];
   const p = normalizeProperty({ farm: raw }, null);
-  assert.deepEqual(p.farm, [{ slot: 2, crop: 'turnip', growth: 3, wetUntil: 9, at: 5, plantedAt: 4 }]);
+  assert.deepEqual(p.farm, [{ slot: 2, crop: 'turnip', growth: 3, wetUntil: 9, at: 5, plantedAt: 4, mulch: false }]);
   assert.deepEqual(cleanFarm(JSON.parse(JSON.stringify(p.farm))), p.farm);
+  assert.equal(cleanFarm([{ slot: 1, crop: 'turnip', mulch: 1 }])[0].mulch, true);
+});
+
+test('built planters survive save normalisation; old saves have none', () => {
+  assert.deepEqual(defaultSave().homestead.planters, []);
+  assert.deepEqual(migrate({ version: 3, homestead: { packed: false, site: { x: 1, z: 2 } } }).homestead.planters, []);
+  assert.deepEqual(normalizeProperty({ planters: [8, 6, 6, 2, -1, 'x', 7.9] }, null).planters, [6, 7, 8]);
+  assert.deepEqual(cleanPlanters(null), []);
 });
 
 test('her watering spots are clear of every planter, the cabin wall and the fence', () => {
@@ -245,6 +253,7 @@ test('her watering spots are clear of every planter, the cabin wall and the fenc
   G.companion = { pos: { x: 0, z: 0 } };
   G.catgirl = { activity: { id: 'garden', farm: true } };
   G.inv.seed_turnip = yard.plots.length;
+  homestead.mutate(G, (p) => { p.planters = yard.plots.map((_, i) => i).slice(yard.starter); });
   const { w, d } = yard.box;
   for (let i = 0; i < yard.plots.length; i++) farm.plant(G, i);
   for (let i = 0; i < yard.plots.length; i++) {
@@ -421,4 +430,122 @@ test('farm cache includes yaw without changing the existing local rotation formu
   assert.notEqual(farm._key, key);
   assert.ok(Math.abs(farm.fits[0].x - (300 + yard.plots[0].z)) < 1e-9);
   assert.ok(Math.abs(farm.fits[0].z - (292 - yard.plots[0].x)) < 1e-9);
+});
+
+test('build sites stay off the yard until built from fiber and wood, in plot order', () => {
+  const G = game();
+  const starter = yard.starter;
+  assert.ok(starter < yard.plots.length);
+  assert.equal(farm.usable(G, starter), false);
+  assert.equal(farm.plant(G, starter).reason, 'blocked');
+  const build = farm.interactables(G).find((i) => i.id === 'farm:build');
+  assert.ok(build);
+  assert.equal(build.where(G).x, 300 + yard.plots[starter].x);
+  assert.equal(build.label(G).key, 'farm.build');
+  assert.equal(build.canUse(G).reasonKey, 'farm.buildShort');
+  assert.equal(farm.build(G).reason, 'short');
+  G.inv.fiber = yard.build.fiber;
+  G.inv.wood = yard.build.wood - 1;
+  assert.equal(farm.build(G).reason, 'short');
+  assert.equal(G.inv.fiber, yard.build.fiber, 'nothing taken when short');
+  G.inv.wood += 1;
+  assert.equal(build.canUse(G).ok, true);
+  assert.equal(build.use(G), true);
+  assert.deepEqual(homestead.property.planters, [starter]);
+  assert.equal(G.inv.fiber, 0);
+  assert.equal(G.inv.wood, 0);
+  assert.equal(farm.usable(G, starter), true);
+  assert.equal(farm.nextSite(G), starter + 1);
+  assert.ok(G.logs.some((l) => l.startsWith('farm.built')));
+  assert.ok(farm.interactables(G).some((i) => i.id === `farm:${starter}`));
+  G.inv.seed_turnip = 1;
+  assert.equal(farm.plant(G, starter).ok, true);
+  for (let i = starter + 1; i < yard.plots.length; i++) {
+    G.inv.fiber = yard.build.fiber;
+    G.inv.wood = yard.build.wood;
+    assert.equal(farm.build(G).slot, i);
+  }
+  assert.equal(farm.nextSite(G), -1);
+  assert.equal(farm.build(G).reason, 'full');
+  assert.equal(farm.interactables(G).some((i) => i.id === 'farm:build'), false);
+});
+
+test('a rejected build gives the materials back', () => {
+  const G = game();
+  G.inv.fiber = yard.build.fiber;
+  G.inv.wood = yard.build.wood;
+  const mutate = homestead.mutate;
+  homestead.mutate = () => false;
+  try { assert.equal(farm.build(G).ok, false); }
+  finally { homestead.mutate = mutate; }
+  assert.equal(G.inv.fiber, yard.build.fiber);
+  assert.equal(G.inv.wood, yard.build.wood);
+});
+
+test('build skips a site that is too steep here', () => {
+  const s = yard.plots[yard.starter];
+  // Only the first build site sits on a steep bump.
+  const G = game({ height: (x, z) => (Math.abs(x - 300 - s.x) < 1 && Math.abs(z - 292 - s.z) < 0.7 ? 10 + (x - 300 - s.x) : 10) });
+  assert.equal(farm.fits[yard.starter].ok, false);
+  assert.equal(farm.nextSite(G), yard.starter + 1);
+});
+
+test('leaf mould: spread on a growing crop, grows it faster, used once per crop', () => {
+  const G = game();
+  const item = farm.interactables(G)[0];
+  G.inv.seed_turnip = 2;
+  farm.plant(G, 0);
+  G.inv.leaf_mould = 2;
+  assert.equal(item.label(G).key, 'farm.water', 'water first');
+  item.use(G);
+  assert.equal(item.label(G).key, 'farm.mulch');
+  assert.equal(item.canUse(G).ok, true);
+  item.use(G);
+  assert.equal(G.inv.leaf_mould, 1);
+  assert.equal(homestead.property.farm[0].mulch, true);
+  assert.equal(item.label(G).key, 'farm.growingMulch');
+  assert.equal(item.canUse(G).ok, false, 'once per crop');
+  assert.equal(farm.mulch(G, 0).ok, false);
+  const rate = yard.mulch.rate;
+  G.time.now += 4 * H;
+  assert.ok(Math.abs(farm.view(G, 0).growth - 4 * rate) < 1e-9);
+  G.time.now += Math.ceil(12 / rate) * H - 4 * H;
+  assert.equal(farm.stage(G, 0), 4, `turnip ripe after ${Math.ceil(12 / rate)} wet hours`);
+  farm.harvest(G, 0);
+  farm.plant(G, 0);
+  assert.equal(homestead.property.farm[0].mulch, false, 'the next crop starts unmulched');
+  G.inv.leaf_mould = 0;
+  farm.water(G, 0);
+  assert.equal(item.label(G).key, 'farm.growing');
+  assert.equal(farm.canMulch(G, 0), false);
+});
+
+test('mulched growth settles the same in pieces as at once', () => {
+  const crop = crops[3];
+  const a = { ...emptyPlot(0), crop: crop.id, wetUntil: 9.5 * H, mulch: true };
+  const b = { ...a };
+  for (let t = 0; t <= 20 * H; t += 977) settlePlot(a, crop, t, () => 'summer', false, 1.5);
+  settlePlot(a, crop, 20 * H, () => 'summer', false, 1.5);
+  settlePlot(b, crop, 20 * H, () => 'summer', false, 1.5);
+  assert.ok(Math.abs(a.growth - 9.5 * 1.5) < 1e-9);
+  assert.ok(Math.abs(a.growth - b.growth) < 1e-9);
+});
+
+test('leaf mould comes from the woods and is a catalog material', () => {
+  assert.equal(items.find((i) => i.id === yard.mulch.item)?.kind, 'material');
+  const gather = read('data/world/gather.json');
+  assert.ok(gather.kinds.some((k) => k.drops.some((d) => d.item === yard.mulch.item)));
+  for (const id of Object.keys(yard.build)) assert.ok(gather.kinds.some((k) => k.drops.some((d) => d.item === id)), id);
+});
+
+test('unbuilt planter sites never block unpacking; built ones do', () => {
+  const G = game();
+  homestead.mutate(G, (p) => { p.packed = true; });
+  G.farm = farm;
+  const s = yard.plots[yard.starter];
+  // Only the first build site sits on a steep bump.
+  G.world.heightAt = (x, z) => (Math.abs(x - 300 - s.x) < 1 && Math.abs(z - 292 - s.z) < 0.7 ? 10 + (x - 300 - s.x) : 10);
+  assert.equal(farm.steepAt(G, 300, 292), 0);
+  homestead.mutate(G, (p) => { p.planters = [yard.starter]; });
+  assert.equal(farm.steepAt(G, 300, 292), 1);
 });

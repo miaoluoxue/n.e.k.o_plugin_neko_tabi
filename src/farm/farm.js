@@ -1,6 +1,7 @@
-// Yard farm: planter plots beside the cabin, planting, watering, harvest, rain and the catgirl's watering round.
+// Yard farm: planter plots beside the cabin, planting, watering, harvest, rain and the catgirl's watering round,
+// plus building extra planters and mulching from gathered materials.
 import { getActor } from '../core/actors.js';
-import { emptyPlot, settlePlot, stageOf, pickSeed, plotFit, inSeason, RAIN } from './grow.js';
+import { emptyPlot, settlePlot, stageOf, pickSeed, plotFit, inSeason, cleanPlanters, RAIN } from './grow.js';
 import { farmTerrain } from './terrain.js';
 
 const OK = { ok: true };
@@ -31,6 +32,7 @@ export const farmSystem = {
   _terrain: null,
   _heightAt: null,
   _layoutVersion: 0,
+  _cost: [],
 
   async init(G) {
     this.G = G;
@@ -64,6 +66,119 @@ export const farmSystem = {
     return null;
   },
 
+  // Plots that come with the cabin; the rest of yard.plots are build sites.
+  starter() {
+    const n = Number(this.yard?.starter);
+    const all = this.yard?.plots?.length || 0;
+    return Number.isFinite(n) ? Math.max(0, Math.min(all, Math.floor(n))) : all;
+  },
+
+  planters(G = this.G) {
+    return cleanPlanters(G?.homestead?.property?.planters, this.starter());
+  },
+
+  built(G, slot) {
+    if (slot < this.starter()) return slot >= 0;
+    const list = G?.homestead?.property?.planters;
+    return Array.isArray(list) && list.includes(slot);
+  },
+
+  mulchItem() {
+    return this.yard?.mulch?.item || 'leaf_mould';
+  },
+
+  mulchRate() {
+    return Math.max(1, Number(this.yard?.mulch?.rate) || 1.5);
+  },
+
+  // [{ item, n }] from yard.build, cached.
+  buildCost() {
+    const src = this.yard?.build || {};
+    const key = JSON.stringify(src);
+    if (this._cost.key !== key) {
+      this._cost = Object.entries(src).map(([item, n]) => ({ item, n: Math.max(0, Math.floor(Number(n) || 0)) })).filter((c) => c.n > 0);
+      this._cost.key = key;
+    }
+    return this._cost;
+  },
+
+  // The first build site that is not built yet and sits level enough here; -1 when none.
+  nextSite(G) {
+    if (!this.yard || G?.homestead?.packed) return -1;
+    for (let i = this.starter(); i < this.fits.length; i++) {
+      if (this.fits[i]?.ok && !this.built(G, i)) return i;
+    }
+    return -1;
+  },
+
+  // Materials still missing for one planter: [{ item, n }] (empty when the owner has enough).
+  shortFor(G) {
+    const out = [];
+    for (const c of this.buildCost()) {
+      const have = G?.economy?.count?.(c.item) || 0;
+      if (have < c.n) out.push({ item: c.item, n: c.n - have });
+    }
+    return out;
+  },
+
+  listText(G, list) {
+    const sep = G?.t?.('gather.sep') ?? ', ';
+    return list.map((c) => G?.t?.('gather.item', { name: this.itemName(G, c.item), n: c.n }) ?? `${c.item} x${c.n}`).join(sep);
+  },
+
+  build(G) {
+    const slot = this.nextSite(G);
+    if (slot < 0) return { ok: false, reason: 'full' };
+    if (this.shortFor(G).length) return { ok: false, reason: 'short' };
+    const cost = this.buildCost();
+    const taken = [];
+    for (const c of cost) {
+      if (!G.economy?.take?.(c.item, c.n)) {
+        for (const t of taken) G.economy?.addItem?.(t.item, t.n);
+        return { ok: false, reason: 'short' };
+      }
+      taken.push(c);
+    }
+    const done = G.homestead?.mutate?.(G, (p) => {
+      const list = cleanPlanters(p.planters, this.starter());
+      if (list.includes(slot)) return false;
+      list.push(slot);
+      p.planters = list.sort((a, b) => a - b);
+    }, 'farm:build');
+    if (!done) {
+      for (const t of taken) G.economy?.addItem?.(t.item, t.n);
+      return { ok: false };
+    }
+    this._key = '';
+    this.layout(G);
+    G.log?.(G.t('farm.built', { cost: this.listText(G, cost) }));
+    G.events?.emit?.('farm:built', { slot, cost: cost.map((c) => ({ item: c.item, n: c.n })) });
+    return { ok: true, slot };
+  },
+
+  canMulch(G, slot) {
+    if (!this.usable(G, slot)) return false;
+    const v = this.view(G, slot);
+    const crop = this.crop(v.crop);
+    if (!crop || v.mulch || stageOf(v, crop) >= 4 || !inSeason(crop, G?.time?.season)) return false;
+    return (G?.economy?.count?.(this.mulchItem()) || 0) > 0;
+  },
+
+  mulch(G, slot) {
+    if (!this.canMulch(G, slot)) return { ok: false };
+    const crop = this.crop(this.view(G, slot).crop);
+    const item = this.mulchItem();
+    if (!G.economy?.take?.(item, 1)) return { ok: false };
+    const done = this.write(G, slot, (p, r) => {
+      if (!r.crop || r.mulch) return false;
+      r.mulch = true;
+    }, 'farm:mulch');
+    if (!done) { G.economy?.addItem?.(item, 1); return { ok: false }; }
+    G.log?.(G.t('farm.mulched', { name: this.itemName(G, crop?.produce) }));
+    G.events?.emit?.('farm:mulched', { slot, crop: crop?.id || null });
+    return { ok: true };
+  },
+
   now(G = this.G) {
     return G?.time?.now ?? 0;
   },
@@ -87,7 +202,7 @@ export const farmSystem = {
     const r = this.row(G, slot);
     if (!r) { Object.assign(v, emptyPlot(slot)); return v; }
     Object.assign(v, r);
-    settlePlot(v, this.crop(v.crop), this.now(G), this.seasonAt(G), !!G?.homestead?.packed);
+    settlePlot(v, this.crop(v.crop), this.now(G), this.seasonAt(G), !!G?.homestead?.packed, this.mulchRate());
     return v;
   },
 
@@ -97,7 +212,7 @@ export const farmSystem = {
   },
 
   usable(G, slot) {
-    return !!this.fits[slot]?.ok && !G?.homestead?.packed;
+    return !!this.fits[slot]?.ok && !G?.homestead?.packed && this.built(G, slot);
   },
 
   // Every write settles all plots to now first, then applies fn to the draft row of a slot.
@@ -108,7 +223,8 @@ export const farmSystem = {
     const season = this.seasonAt(G);
     return h.mutate(G, (p) => {
       if (!Array.isArray(p.farm)) p.farm = [];
-      for (const r of p.farm) settlePlot(r, this.crop(r.crop), now, season, false);
+      const rate = this.mulchRate();
+      for (const r of p.farm) settlePlot(r, this.crop(r.crop), now, season, false, rate);
       let r = p.farm.find((x) => x.slot === slot);
       if (!r && slot >= 0) { r = emptyPlot(slot); r.at = now; p.farm.push(r); p.farm.sort((a, b) => a.slot - b.slot); }
       return fn(p, r, now);
@@ -192,7 +308,7 @@ export const farmSystem = {
     G.homestead.mutate(G, (p) => { for (const x of p.farm || []) x.at = now; }, 'farm:unpack');
   },
 
-  // Pending reference terrain must not count as permission to unfold the cabin.
+  // Pending reference terrain must not count as permission to unfold the cabin; unbuilt planter sites never count.
   steepAt(G, x, z, yaw = 0) {
     if (!this.yard) return 0;
     const terrain = farmTerrain(G);
@@ -203,7 +319,10 @@ export const farmSystem = {
     const heightAt = (wx, wz) => terrain.heightAt(wx, wz);
     const fit = {};
     let bad = 0;
-    for (const plot of this.yard.plots) if (!plotFit(this.yard.box, plot, toWorld, heightAt, fit).ok) bad++;
+    const plots = this.yard.plots;
+    for (let i = 0; i < plots.length; i++) {
+      if (this.built(G, i) && !plotFit(this.yard.box, plots[i], toWorld, heightAt, fit).ok) bad++;
+    }
     return bad;
   },
 
@@ -215,7 +334,7 @@ export const farmSystem = {
     const s = h.site;
     const terrain = farmTerrain(G);
     const base = G.interior?.baseY?.() ?? terrain?.heightAt(s.x, s.z) ?? 0;
-    const key = packed ? 'packed' : !terrain ? 'pending' : `${s.x.toFixed(2)},${s.z.toFixed(2)},${s.yaw || 0},${base.toFixed(3)}`;
+    const key = packed ? 'packed' : !terrain ? 'pending' : `${s.x.toFixed(2)},${s.z.toFixed(2)},${s.yaw || 0},${base.toFixed(3)}|${this.planters(G).join(',')}`;
     if (key === this._key && terrain === this._terrain && terrain?.heightAt === this._heightAt) return;
     this._terrain = terrain;
     this._heightAt = terrain?.heightAt;
@@ -237,6 +356,7 @@ export const farmSystem = {
     const items = [];
     for (let i = 0; i < this.yard.plots.length; i++) {
       const f = plotFit(box, this.yard.plots[i], toWorld, heightAt, this.fits[i]);
+      if (!this.built(G, i)) continue;
       if (!f.ok) { bad++; continue; }
       items.push({ shape: 'box', x: f.lx, z: f.lz, hw: box.w / 2, hd: box.d / 2, y0: f.lo - base - 0.05, y1: f.hi - base + box.h });
     }
@@ -274,11 +394,11 @@ export const farmSystem = {
     const now = this.now(G);
     let dry = false;
     for (const r of G.homestead.property.farm || []) {
-      if (r.crop && this.fits[r.slot]?.ok && r.wetUntil < now + wet - 3600) dry = true;
+      if (r.crop && this.usable(G, r.slot) && r.wetUntil < now + wet - 3600) dry = true;
     }
     if (!dry) return;
     this.write(G, -1, (p) => {
-      for (const r of p.farm) if (r.crop && this.fits[r.slot]?.ok) r.wetUntil = now + wet;
+      for (const r of p.farm) if (r.crop && this.usable(G, r.slot)) r.wetUntil = now + wet;
     }, 'farm:rain');
     G.events?.emit?.('farm:watered', { slot: -1, crop: null, by: 'rain' });
     if (!this._rainTold) {
@@ -289,7 +409,7 @@ export const farmSystem = {
 
   tickRipe(G) {
     for (const r of G.homestead.property.farm || []) {
-      if (!r.crop || !this.fits[r.slot]?.ok) continue;
+      if (!r.crop || !this.usable(G, r.slot)) continue;
       const key = `${r.slot}:${r.plantedAt}`;
       if (this._told.has(key) || this.stage(G, r.slot) < 4) continue;
       this._told.add(key);
@@ -343,11 +463,13 @@ export const farmSystem = {
       lz = plot.z;
     } else {
       let any = false;
-      for (const r of G.homestead.property.farm || []) if (r.crop && this.fits[r.slot]?.ok) any = true;
+      for (const r of G.homestead.property.farm || []) if (r.crop && this.usable(G, r.slot)) any = true;
       if (!any) return null;
-      const last = this.yard.plots[this.yard.plots.length - 1];
-      lx = (this.yard.plots[0].x + last.x) / 2;
-      lz = last.z + box.d / 2 + 1.2;
+      // Just in front of the front-most planter in use.
+      let front = -Infinity;
+      for (let i = 0; i < this.yard.plots.length; i++) if (this.usable(G, i)) front = Math.max(front, this.yard.plots[i].z);
+      lx = this.midX();
+      lz = front + box.d / 2 + 1.2;
     }
     const w = G.interior?.toWorld ? G.interior.toWorld(lx, lz, this._p) : { x: G.homestead.site.x + lx, z: G.homestead.site.z + lz };
     this._spot.x = w.x;
@@ -377,7 +499,7 @@ export const farmSystem = {
     this._listKey = key;
     const list = [];
     for (let i = 0; i < this.fits.length; i++) {
-      if (!this.fits[i].ok) continue;
+      if (!this.fits[i].ok || !this.built(this.G, i)) continue;
       const slot = i;
       const loc = { space: 'world', floor: null, x: 0, z: 0 };
       const label = { key: 'farm.empty', params: { name: '' } };
@@ -400,8 +522,42 @@ export const farmSystem = {
         use: (g) => this.actOn(g || this.G, slot),
       });
     }
+    if (this.nextSite(this.G) >= 0) list.push(this.buildInteractable());
     this._list = list;
     return list;
+  },
+
+  // The next build site: shows stakes in the yard and builds a planter from fiber and wood.
+  buildInteractable() {
+    const loc = { space: 'world', floor: null, x: 0, z: 0 };
+    const label = { key: 'farm.build', params: { cost: '' } };
+    const deny = { ok: false, reasonKey: 'farm.buildShort', params: { need: '' } };
+    return {
+      id: 'farm:build',
+      kind: 'farm',
+      radius: Number(this.yard?.reach) || 1.4,
+      priority: 15,
+      modes: ['avatar'],
+      where: (g) => {
+        const game = g || this.G;
+        const slot = this.nextSite(game);
+        if (slot < 0 || game?.player?.using) return null;
+        loc.x = this.fits[slot].x;
+        loc.z = this.fits[slot].z;
+        return loc;
+      },
+      label: (g) => {
+        label.params.cost = this.listText(g || this.G, this.buildCost());
+        return label;
+      },
+      canUse: (g) => {
+        const short = this.shortFor(g || this.G);
+        if (!short.length) return OK;
+        deny.params.need = this.listText(g || this.G, short);
+        return deny;
+      },
+      use: (g) => this.build(g || this.G).ok,
+    };
   },
 
   labelFor(G, slot, out) {
@@ -416,8 +572,9 @@ export const farmSystem = {
     out.params.name = this.itemName(G, crop.produce);
     if (stageOf(v, crop) >= 4) out.key = 'farm.harvest';
     else if (!inSeason(crop, G.time?.season)) out.key = 'farm.resting';
-    else if (v.wetUntil > this.now(G)) out.key = 'farm.growing';
-    else out.key = 'farm.water';
+    else if (v.wetUntil <= this.now(G)) out.key = 'farm.water';
+    else if (this.canMulch(G, slot)) out.key = 'farm.mulch';
+    else out.key = v.mulch ? 'farm.growingMulch' : 'farm.growing';
     return out;
   },
 
@@ -426,7 +583,7 @@ export const farmSystem = {
     const crop = this.crop(v.crop);
     if (crop) {
       if (stageOf(v, crop) >= 4) return OK;
-      return this.needsWater(G, slot) ? OK : IDLE;
+      return this.needsWater(G, slot) || this.canMulch(G, slot) ? OK : IDLE;
     }
     const pick = pickSeed(this.crops, (id) => G.economy?.count?.(id) || 0, G.time?.season, this._seed);
     if (pick.crop) return OK;
@@ -440,6 +597,7 @@ export const farmSystem = {
     const crop = this.crop(v.crop);
     if (!crop) return this.plant(G, slot).ok;
     if (stageOf(v, crop) >= 4) return this.harvest(G, slot).ok;
+    if (!this.needsWater(G, slot) && this.canMulch(G, slot)) return this.mulch(G, slot).ok;
     return this.water(G, slot, 'owner').ok;
   },
 

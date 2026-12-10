@@ -24,7 +24,7 @@
       "drops": [{ "item": "flower", "n": [1, 2], "seasons": ["spring", "summer", "autumn"] }, { "item": "fiber", "n": [0, 1] }],
       "seeds": { "chance": 0.35, "from": ["seed_catnip", "seed_strawberry"] } },
     { "id": "berry", "name": "莓果丛", "shape": "bush", "leaf": "#4f8f45", "accent": "#d2384a", "size": 1.6, "respawnHours": 18,
-      "drops": [{ "item": "berry", "n": [1, 3], "seasons": ["spring", "summer", "autumn"] }, { "item": "fiber", "n": [0, 1] }],
+      "drops": [{ "item": "berry", "n": [1, 3], "seasons": ["spring", "summer", "autumn"] }, { "item": "fiber", "n": [0, 1] }, { "item": "leaf_mould", "n": [1, 1], "chance": 0.25 }],
       "seeds": { "chance": 0.3, "from": ["seed_strawberry"] } },
     { "id": "vine", "name": "野瓜藤", "shape": "vine", "leaf": "#5c9a3c", "accent": "#ec8a2c", "size": 1.8, "respawnHours": 24,
       "drops": [{ "item": "fiber", "n": [1, 2] }],
@@ -32,6 +32,6 @@
     { "id": "rocks", "name": "碎石堆", "shape": "rocks", "leaf": "#9a9a92", "accent": "#7d7b74", "size": 1.8, "respawnHours": 24,
       "drops": [{ "item": "stone", "n": [1, 3] }] },
     { "id": "deadwood", "name": "枯枝", "shape": "sticks", "leaf": "#7a5a3a", "accent": "#5d8a44", "size": 1.5, "respawnHours": 16,
-      "drops": [{ "item": "wood", "n": [1, 2] }, { "item": "fiber", "n": [0, 1] }] }
+      "drops": [{ "item": "wood", "n": [1, 2] }, { "item": "fiber", "n": [0, 1] }, { "item": "leaf_mould", "n": [1, 1], "chance": 0.5 }] }
   ]
 }

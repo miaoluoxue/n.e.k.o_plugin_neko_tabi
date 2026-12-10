@@ -6,7 +6,18 @@ export const RAIN = new Set(['drizzle', 'rain', 'storm']);
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
 export function emptyPlot(slot) {
-  return { slot, crop: null, growth: 0, wetUntil: 0, at: 0, plantedAt: 0 };
+  return { slot, crop: null, growth: 0, wetUntil: 0, at: 0, plantedAt: 0, mulch: false };
+}
+
+// Built extra planters: unique slot numbers past the starter set; never throws.
+export function cleanPlanters(raw, starter = 6) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const v of raw) {
+    const slot = Math.floor(num(v, -1));
+    if (slot >= starter && slot <= 63 && !out.includes(slot)) out.push(slot);
+  }
+  return out.sort((a, b) => a - b);
 }
 
 // Never throws: drops broken rows, keeps one row per slot.
@@ -26,6 +37,7 @@ export function cleanFarm(raw) {
       wetUntil: Math.max(0, num(r.wetUntil)),
       at: Math.max(0, num(r.at)),
       plantedAt: Math.max(0, num(r.plantedAt)),
+      mulch: !!r.mulch,
     });
   }
   return out.sort((a, b) => a.slot - b.slot);
@@ -35,8 +47,9 @@ export function inSeason(crop, seasonId) {
   return !Array.isArray(crop?.seasons) || crop.seasons.includes(seasonId);
 }
 
-// Advances growth from plot.at to now: only while wet, in season and not packed. Mutates and returns plot.
-export function settlePlot(plot, crop, now, seasonAt, packed = false) {
+// Advances growth from plot.at to now: only while wet, in season and not packed. Mulched soil grows `rate`
+// times as fast. Mutates and returns plot.
+export function settlePlot(plot, crop, now, seasonAt, packed = false, rate = 1.5) {
   if (!plot) return plot;
   if (!crop || packed || !(now > plot.at)) {
     if (now > plot.at || !crop) plot.at = Math.max(plot.at, now);
@@ -44,6 +57,7 @@ export function settlePlot(plot, crop, now, seasonAt, packed = false) {
   }
   let t = Math.max(plot.at, now - MAX_SETTLE);
   const cap = num(crop.hours, 1);
+  const k = plot.mulch ? Math.max(1, num(rate, 1)) : 1;
   while (t < now && plot.growth < cap) {
     const hourEnd = (Math.floor(t / HOUR) + 1) * HOUR;
     const seasonEnd = seasonAt?.nextBoundary?.(t) ?? Infinity;
@@ -51,7 +65,7 @@ export function settlePlot(plot, crop, now, seasonAt, packed = false) {
     const step = Math.min(hourEnd, seasonEnd, wetEnd, now) - t;
     if (!(step > 0)) break;
     if (t < plot.wetUntil && inSeason(crop, seasonAt ? seasonAt(t) : null)) {
-      plot.growth = Math.min(cap, plot.growth + Math.min(step, plot.wetUntil - t) / HOUR);
+      plot.growth = Math.min(cap, plot.growth + (k * Math.min(step, plot.wetUntil - t)) / HOUR);
     }
     t += step;
   }

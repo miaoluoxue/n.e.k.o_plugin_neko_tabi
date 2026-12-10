@@ -242,6 +242,7 @@
   "log.unlock": "传送法阵已点亮：{name}。",
   "log.pack": "小屋已打包。",
   "log.unpackAt": "小屋在{name}展开了，猫娘探头看了看新家。",
+  "log.unpackSteepYard": "院子这块坡太陡，田垄摆不平，换个平一点的地方再展开吧。",
   "log.unpackBlocked": "这里太靠水或坡太陡，小屋落不下来。",
   "log.broomOn": "扫帚已唤出。",
   "log.broomOff": "扫帚已收起。",

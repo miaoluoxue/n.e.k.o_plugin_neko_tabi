@@ -242,6 +242,7 @@
   "log.unlock": "Gate unlocked: {name}.",
   "log.pack": "Cabin packed.",
   "log.unpackAt": "Cabin unpacked at {name}. She peeks at her new home.",
+  "log.unpackSteepYard": "The yard here is too steep for the planters. Try somewhere flatter.",
   "log.unpackBlocked": "Too close to water or too steep to unpack the cabin.",
   "log.broomOn": "Broom summoned.",
   "log.broomOff": "Broom dismissed.",

@@ -80,6 +80,11 @@ export const homesteadSystem = {
       G.log(G.t('log.unpackBlocked'));
       return { ok: false, reason: 'blocked' };
     }
+    // The yard planters must all sit level enough here; a slope that would leave any unusable blocks the cabin.
+    if (G.farm?.steepAt?.(G, x, z, this.site.yaw || 0) > 0) {
+      G.log(G.t('log.unpackSteepYard'));
+      return { ok: false, reason: 'steep' };
+    }
     const moved = x !== this.site.x || z !== this.site.z;
     this.mutate(G, (p) => {
       p.site = { x, z, yaw: p.site.yaw || 0 };

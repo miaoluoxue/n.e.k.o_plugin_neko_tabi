@@ -188,6 +188,19 @@ export const farmSystem = {
     G.homestead.mutate(G, (p) => { for (const x of p.farm || []) x.at = now; }, 'farm:unpack');
   },
 
+  // How many planters would be too steep if the cabin stood at (x, z, yaw); 0 when there is no yard data.
+  steepAt(G, x, z, yaw = 0) {
+    if (!this.yard || !G?.world?.heightAt) return 0;
+    const c = Math.cos(yaw || 0);
+    const sn = Math.sin(yaw || 0);
+    const toWorld = (lx, lz, o) => { o.x = x + lx * c + lz * sn; o.z = z - lx * sn + lz * c; return o; };
+    const heightAt = (wx, wz) => G.world.heightAt(wx, wz);
+    const fit = {};
+    let bad = 0;
+    for (const plot of this.yard.plots) if (!plotFit(this.yard.box, plot, toWorld, heightAt, fit).ok) bad++;
+    return bad;
+  },
+
   // Planter positions follow the cabin; recomputed (and the colliders rebuilt) only when the site moves.
   layout(G) {
     const h = G?.homestead;

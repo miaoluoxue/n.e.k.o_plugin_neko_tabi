@@ -174,7 +174,7 @@ test('rain waters every planted plot once and logs once', () => {
   assert.equal(G.logs.filter((l) => l.startsWith('farm.rain')).length, 1);
 });
 
-test('steep ground makes planters unusable but does not block the cabin', () => {
+test('a cabin already standing on steep ground hides the unusable planters (legacy saves)', () => {
   const G = game({ height: (x) => x * 0.8 });
   assert.equal(farm.fits.every((f) => !f.ok), true);
   assert.equal(farm.interactables(G).length, 0);
@@ -294,4 +294,25 @@ test('rejected harvest mutation grants nothing', () => {
   try { assert.equal(farm.harvest(G, 0).ok, false); assert.equal(G.inv.turnip, undefined); }
   finally { homestead.mutate = mutate; }
   assert.equal(farm.stage(G, 0), 4);
+});
+
+test('the cabin will not unpack where the yard is too steep for the planters', () => {
+  const G = game();
+  homestead.mutate(G, (p) => { p.packed = true; });
+  G.farm = farm;
+  G.world.inBounds = () => true;
+  G.world.isWater = () => false;
+  // Flat at the cabin, but the left yard drops away steeply.
+  G.world.heightAt = (x) => (x < 294 ? (294 - x) * 0.8 : 0);
+  assert.ok(farm.steepAt(G, 300, 292) > 0);
+  const res = homestead.unpack(G, 300, 292);
+  assert.equal(res.reason, 'steep');
+  assert.equal(homestead.packed, true);
+  assert.ok(G.logs.some((l) => l.startsWith('log.unpackSteepYard')));
+  G.world.heightAt = () => 0;
+  assert.equal(farm.steepAt(G, 300, 292), 0);
+  homestead.data = interior;
+  G.teleport = null;
+  const ok = homestead.unpack(G, 300, 292);
+  assert.equal(ok.ok, true);
 });

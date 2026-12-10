@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "note": "Wild gathering spots: one jittered candidate per global grid cell inside a region, kind picked by the region's weights. Drops are item ids from data/economy/items.json.",
+  "cell": 14,
+  "keep": 0.4,
+  "minHeight": 0.6,
+  "slope": 0.9,
+  "view": 60,
+  "reach": 1.6,
+  "homeClear": 24,
+  "regions": {
+    "home": { "grass": 4, "flowers": 3, "rocks": 1, "deadwood": 1 },
+    "meadow": { "grass": 3, "flowers": 4, "vine": 2, "berry": 1, "rocks": 1 },
+    "grass": { "grass": 4, "flowers": 2, "vine": 2, "rocks": 2 },
+    "forest": { "berry": 4, "deadwood": 4, "grass": 2, "rocks": 1 },
+    "rock": { "rocks": 6, "grass": 1, "deadwood": 1 },
+    "water": { "grass": 3, "rocks": 2, "flowers": 1 }
+  },
+  "kinds": [
+    { "id": "grass", "name": "草丛", "shape": "tuft", "leaf": "#7fb25a", "accent": "#c9c27a", "size": 1.8, "respawnHours": 8,
+      "drops": [{ "item": "fiber", "n": [1, 3] }],
+      "seeds": { "chance": 0.3, "from": ["seed_turnip", "seed_catnip"] } },
+    { "id": "flowers", "name": "野花丛", "shape": "flowers", "leaf": "#6fae55", "accent": "#f3b7d2", "size": 1.8, "respawnHours": 12,
+      "drops": [{ "item": "flower", "n": [1, 2], "seasons": ["spring", "summer", "autumn"] }, { "item": "fiber", "n": [0, 1] }],
+      "seeds": { "chance": 0.35, "from": ["seed_catnip", "seed_strawberry"] } },
+    { "id": "berry", "name": "莓果丛", "shape": "bush", "leaf": "#4f8f45", "accent": "#d2384a", "size": 1.6, "respawnHours": 18,
+      "drops": [{ "item": "berry", "n": [1, 3], "seasons": ["spring", "summer", "autumn"] }, { "item": "fiber", "n": [0, 1] }],
+      "seeds": { "chance": 0.3, "from": ["seed_strawberry"] } },
+    { "id": "vine", "name": "野瓜藤", "shape": "vine", "leaf": "#5c9a3c", "accent": "#ec8a2c", "size": 1.8, "respawnHours": 24,
+      "drops": [{ "item": "fiber", "n": [1, 2] }],
+      "seeds": { "chance": 0.55, "from": ["seed_pumpkin", "seed_turnip"] } },
+    { "id": "rocks", "name": "碎石堆", "shape": "rocks", "leaf": "#9a9a92", "accent": "#7d7b74", "size": 1.8, "respawnHours": 24,
+      "drops": [{ "item": "stone", "n": [1, 3] }] },
+    { "id": "deadwood", "name": "枯枝", "shape": "sticks", "leaf": "#7a5a3a", "accent": "#5d8a44", "size": 1.5, "respawnHours": 16,
+      "drops": [{ "item": "wood", "n": [1, 2] }, { "item": "fiber", "n": [0, 1] }] }
+  ]
+}

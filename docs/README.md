@@ -23,6 +23,7 @@
 | [16-COLLISION.md](16-COLLISION.md) | 模型碰撞规格、参考世界代理、小屋自动碰撞、玩家与平台接入 |
 | [17-ACTOR-INTERACT-HOME.md](17-ACTOR-INTERACT-HOME.md) | 角色位置、交互、家产状态三份契约 |
 | [18-YARD-FARM.md](18-YARD-FARM.md) | 院子耕地：花箱地块、作物成长、猫娘浇水 |
+| [19-WILD-GATHER.md](19-WILD-GATHER.md) | 野外采集：大世界采集点、种子和材料掉落、长回 |
 | [GIT-WORKFLOW.md](GIT-WORKFLOW.md) | 作者署名、分支、提交、推送与令牌安全 |
 | [DEVELOPMENT-REQUIREMENTS.md](DEVELOPMENT-REQUIREMENTS.md) | 开发要求、仓库纪律、测试与提交规则 |
 

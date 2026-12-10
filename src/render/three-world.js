@@ -10,6 +10,7 @@ import { createCutawayView } from './cutaway-view.js';
 import { createFurnitureView } from './furniture-view.js';
 import { createWallpaperView } from './wallpaper-view.js';
 import { createFarmView } from './farm-view.js';
+import { createGatherView } from './gather-view.js';
 import { createEmoteBubble } from './emote-bubble.js';
 import { emoteFor } from '../catgirl/emote.js';
 import { getActor } from '../core/actors.js';
@@ -1436,6 +1437,8 @@ export const world3dSystem = {
     this.updateAvatars(G, dt);
     this.updateNodes(G, dt);
     this.updateHome(G);
+    if (!this.gatherView) this.gatherView = createGatherView(this);
+    this.gatherView.sync(G);
     if (!G.photo?.drives?.()) this.updateWake(G, dt);
     this.broomFx?.update(dt, G);
     this.updateWeather(G, dt);

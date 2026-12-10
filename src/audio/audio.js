@@ -132,6 +132,7 @@ export const audioSystem = {
     on('economy:buy', () => { this.play('buy'); this.play('coin'); });
     on('catgirl:pet', () => { this.play('chime', { volume: 0.55 }); this.play('cloth', { volume: 0.3 }); });
     on('catgirl:feed', () => this.play('pickup'));
+    on('gather:picked', () => this.play('pickup'));
     on('catgirl:gift', () => this.play('pickup_gem'));
     on('catgirl:stage', () => this.play('levelup'));
     on('catgirl:idea', () => this.play('chime', { volume: 0.35 }));

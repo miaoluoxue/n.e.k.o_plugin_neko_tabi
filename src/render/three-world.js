@@ -12,6 +12,7 @@ import { createWallpaperView } from './wallpaper-view.js';
 import { createFarmView } from './farm-view.js';
 import { createGatherView } from './gather-view.js';
 import { createEmoteBubble } from './emote-bubble.js';
+import { attachOwnerModel } from './owner-model.js';
 import { emoteFor } from '../catgirl/emote.js';
 import { getActor } from '../core/actors.js';
 import { daylightMood } from '../world/daylight.js';
@@ -19,6 +20,9 @@ import { MagicFX } from './magic-fx.js';
 import { effectiveQuality } from '../core/auto-quality.js';
 
 const MODEL_IDS = {
+  owner: 'owner_catboy',
+  catStatue: 'cat_goddess_statue',
+  pawArch: 'paw_arch_gate',
   house: 'bld_house_fantasy',
   fence: 'bld_fence_picket',
   lantern: 'bld_stone_lantern_white',
@@ -51,6 +55,9 @@ const MODEL_IDS = {
 };
 
 const MODELS = {
+  owner: 'assets/models/characters/owner_catboy.glb',
+  catStatue: 'assets/models/structures/cat_goddess_statue.glb',
+  pawArch: 'assets/models/structures/paw_arch_gate.glb',
   house: 'assets/models/structures/bld_house_fantasy.glb',
   fence: 'assets/models/structures/bld_fence_picket.glb',
   lantern: 'assets/models/structures/bld_stone_lantern_white.glb',
@@ -101,6 +108,11 @@ const WEATHERS = {
   snow: { fogNear: 50, fogFar: 800, sun: 0.55, hemi: 1, exposure: 0.9, stars: 0 },
   blizzard: { fogNear: 22, fogFar: 260, sun: 0.35, hemi: 0.8, exposure: 0.78, stars: 0 },
 };
+
+// Paw arch: 1 m model scaled to a ~5 m gate, disc sunk so it sits flush with the ground.
+const ARCH_SCALE = 5.2;
+const ARCH_SINK = 0.08;
+const _archDummy = new THREE.Object3D();
 
 let _rainTex = null;
 let _dotTex = null;
@@ -329,6 +341,7 @@ export const world3dSystem = {
     if (this.refMode) {
       try {
         await this.setupReferenceWorld(G);
+        this.placeLandmarks(G);
       } catch (err) {
         G.reportError('world3d:reference', err);
         G.log?.(G.t('log.worldFallback'));
@@ -834,6 +847,7 @@ export const world3dSystem = {
       const idle = this.models.cat.animations.find((a) => /Idle/i.test(a.name));
       if (idle) this.qpetMixer.clipAction(idle).play();
     }
+    if (this.models.owner) this.ownerRig = attachOwnerModel(this.owner, this.models.owner.scene);
     if (this.models.broom) {
       const broom = this.models.broom.scene.clone(true);
       broom.scale.setScalar(this.models.broom.scale || 1);
@@ -1262,12 +1276,12 @@ export const world3dSystem = {
   },
 
   placeLandmarks(G) {
-    // Reference world already builds its own countryside landmarks; only add Nekotabi extensions there.
+    // Reference world already builds its own countryside landmarks; there only entries marked `both` are added.
     if (this.landmarksGroup) {
       this.scene.remove(this.landmarksGroup);
       this.landmarksGroup = null;
     }
-    const items = (G.world?.landmarks || []).filter((item) => !this.refMode || !item.ref);
+    const items = (G.world?.landmarks || []).filter((item) => (this.refMode ? item.both === true : true));
     if (!items.length) return;
     this.landmarksGroup = new THREE.Group();
     this.scene.add(this.landmarksGroup);
@@ -1373,6 +1387,7 @@ export const world3dSystem = {
 
   placeNodes(G) {
     const rings = [];
+    const arches = this.buildArches(G);
     for (const node of G.teleport?.nodes || []) {
       const y = G.world.heightAt(node.x, node.z);
       const ring = new THREE.Mesh(
@@ -1386,10 +1401,51 @@ export const world3dSystem = {
         new THREE.MeshBasicMaterial({ color: node.unlocked ? 0x8ef0c9 : 0x5c6c74, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })
       );
       beam.position.set(node.x, y + 2.8, node.z);
+      // Inside a paw arch the ring shrinks onto the glowing pad between the pillars.
+      if (arches) ring.scale.setScalar(0.34);
       this.nodeGroup.add(ring, beam);
       rings.push({ ring, beam, node });
     }
     this.rings = rings;
+  },
+
+  // One instanced paw arch per teleport circle, facing home; scenery, so it stays in photo mode.
+  buildArches(G) {
+    const nodes = G.teleport?.nodes || [];
+    const src = this.models.pawArch;
+    let mesh = null;
+    src?.scene.traverse((o) => { if (!mesh && o.isMesh) mesh = o; });
+    if (!mesh || !nodes.length) return null;
+    const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, nodes.length);
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    inst.name = 'teleport-arches';
+    this.scene.add(inst);
+    this.arches = { inst, nodes, ys: new Array(nodes.length).fill(NaN) };
+    const home = G.world?.data?.home || { x: 0, z: 0 };
+    nodes.forEach((node, i) => {
+      const rot = Number.isFinite(node.rot) ? node.rot : Math.atan2(home.x - node.x, home.z - node.z);
+      this.arches.ys[i] = NaN;
+      this.setArch(i, G.world.heightAt(node.x, node.z), rot);
+      G.collision?.addModel?.(MODEL_IDS.pawArch, node.x, G.world.heightAt(node.x, node.z), node.z, ARCH_SCALE, rot);
+    });
+    return this.arches;
+  },
+
+  setArch(i, ground, rot) {
+    const a = this.arches;
+    if (!a || a.ys[i] === ground) return;
+    const node = a.nodes[i];
+    a.ys[i] = ground;
+    a.rots ??= [];
+    if (Number.isFinite(rot)) a.rots[i] = rot;
+    _archDummy.position.set(node.x, ground - ARCH_SINK * ARCH_SCALE, node.z);
+    _archDummy.rotation.set(0, a.rots[i] || 0, 0);
+    _archDummy.scale.setScalar(ARCH_SCALE);
+    _archDummy.updateMatrix();
+    a.inst.setMatrixAt(i, _archDummy.matrix);
+    a.inst.instanceMatrix.needsUpdate = true;
+    a.inst.computeBoundingSphere();
   },
 
   bindInput() {
@@ -1524,13 +1580,22 @@ export const world3dSystem = {
       this.owner.rotation.y = G.player.yaw;
       // Furniture poses: lie flat along the slot facing (head to the back), or sink into a seat.
       const pose = G.player.pose || 'stand';
+      const rig = this.ownerRig;
       this.owner.rotation.x = pose === 'lie' ? -Math.PI / 2 : 0;
       if (pose === 'lie') {
-        this.owner.position.x += Math.sin(G.player.yaw) * 0.8;
-        this.owner.position.z += Math.cos(G.player.yaw) * 0.8;
-        this.owner.position.y += 0.08;
+        const reach = rig ? rig.height / 2 : 0.8;
+        this.owner.position.x += Math.sin(G.player.yaw) * reach;
+        this.owner.position.z += Math.cos(G.player.yaw) * reach;
+        this.owner.position.y += rig ? rig.lieUp : 0.08;
       } else if (pose === 'sit') {
-        this.owner.position.y -= 0.42;
+        this.owner.position.y -= rig ? rig.sitDrop : 0.42;
+      }
+      if (rig) {
+        const last = this.ownerLast || (this.ownerLast = { x: p.x, z: p.z });
+        const moved = Math.hypot(p.x - last.x, p.z - last.z) / Math.max(dt, 0.001);
+        last.x = p.x;
+        last.z = p.z;
+        rig.update(dt, { pose, flying: !!G.player.flying, grounded: G.player.grounded !== false, speed: G.player.using ? 0 : Math.min(moved, 20), t: this.elapsed });
       }
       this.owner.visible = G.mode === 'avatar' && this.onShownFloor(G, 'owner');
       const flying = !!G.player.flying;
@@ -1616,6 +1681,8 @@ export const world3dSystem = {
         const gy = G.world.heightAt(gate.node.x, gate.node.z);
         gate.ring.position.set(gate.node.x, gy + 0.18, gate.node.z);
         gate.beam.position.set(gate.node.x, gy + 2.8, gate.node.z);
+        const ai = this.arches?.nodes.indexOf(gate.node) ?? -1;
+        if (ai >= 0) this.setArch(ai, gy);
       }
     } else {
       this.syncHomeColliders(G, G.homestead.site || { x: 0, z: 0 }, 0);

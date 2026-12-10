@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { ownerPose, OWNER_MODEL } from '../src/render/owner-model.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const manifest = JSON.parse(readFileSync(path.join(root, 'assets/manifest.json'), 'utf8'));
+const colliders = JSON.parse(readFileSync(path.join(root, 'data/physics/model-colliders.json'), 'utf8'));
+
+function glbJson(file) {
+  const buf = readFileSync(path.join(root, 'assets', file));
+  assert.equal(buf.readUInt32LE(0), 0x46546c67, `${file} is a GLB`);
+  const len = buf.readUInt32LE(12);
+  return { size: buf.length, json: JSON.parse(buf.subarray(20, 20 + len).toString('utf8')) };
+}
+
+test('owner, statue and arch GLBs stay one draw call and inside the size budget', () => {
+  for (const id of ['owner_catboy', 'cat_goddess_statue', 'paw_arch_gate']) {
+    const entry = manifest[id];
+    assert.ok(entry, `manifest has ${id}`);
+    assert.ok(entry.license && entry.author && entry.source, `${id} has license/author/source`);
+    assert.ok(entry.generator?.tool && entry.generator?.date, `${id} records its generator`);
+    assert.ok(colliders[id], `${id} has a collider rule`);
+    const { size, json } = glbJson(entry.file);
+    assert.ok(size < 1.2 * 1024 * 1024, `${id} under 1.2 MB`);
+    assert.equal(json.materials.length, 1, `${id} uses one material`);
+    assert.equal(json.meshes.length, 1, `${id} has one mesh`);
+    assert.equal(json.meshes[0].primitives.length, 1, `${id} has one primitive`);
+  }
+});
+
+test('owner GLB carries the eight posing bones', () => {
+  const { json } = glbJson(manifest.owner_catboy.file);
+  assert.equal(json.skins.length, 1);
+  const names = json.skins[0].joints.map((i) => json.nodes[i].name).sort();
+  assert.deepEqual(names, ['arm_l', 'arm_r', 'head', 'hips', 'knee_l', 'knee_r', 'leg_l', 'leg_r']);
+});
+
+test('owner pose swings legs when walking and folds them when seated', () => {
+  const still = ownerPose({ speed: 0, phase: 1 });
+  assert.equal(still.key, 'stand');
+  assert.equal(still.legL, 0);
+  const walk = ownerPose({ speed: 4, phase: Math.PI / 2 });
+  assert.ok(walk.legL > 0.3 && walk.legR < -0.3, 'legs swing opposite');
+  assert.ok(walk.armL < 0 && walk.armR > 0, 'arms swing against legs');
+  const sit = ownerPose({ pose: 'sit', speed: 5, phase: 1 });
+  assert.equal(sit.key, 'sit');
+  assert.ok(Math.abs(sit.legL + Math.PI / 2) < 1e-9 && Math.abs(sit.kneeL - Math.PI / 2) < 1e-9);
+  assert.equal(ownerPose({ flying: true }).key, 'ride');
+  assert.equal(ownerPose({ grounded: false }).key, 'air');
+  assert.ok(OWNER_MODEL.height > 1.2 && OWNER_MODEL.height < 1.5);
+});
+
+test('the cat goddess statue is placed in both world modes', () => {
+  const landmarks = JSON.parse(readFileSync(path.join(root, 'data/world/landmarks.json'), 'utf8'));
+  const statue = landmarks.find((item) => item.id === 'cat_goddess');
+  assert.ok(statue);
+  assert.equal(statue.model, 'catStatue');
+  assert.equal(statue.both, true);
+  for (const lang of ['zh-CN', 'en']) {
+    const strings = JSON.parse(readFileSync(path.join(root, `locales/${lang}.json`), 'utf8'));
+    assert.ok(strings['data.landmark.cat_goddess.name'], `${lang} names the statue`);
+  }
+});

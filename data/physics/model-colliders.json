@@ -46,5 +46,8 @@
   "furn_floor_lamp": { "shape": "box" },
   "furn_plant": { "shape": "box" },
   "furn_cat_bed": { "shape": "box" },
-  "furn_rug": { "shape": "none" }
+  "furn_rug": { "shape": "none" },
+  "owner_catboy": { "shape": "none" },
+  "cat_goddess_statue": { "shape": "box", "hw": 0.27, "hd": 0.27 },
+  "paw_arch_gate": { "shape": "posts", "hw": 0.33, "hd": 0.02, "radius": 0.09, "height": 0.85 }
 }

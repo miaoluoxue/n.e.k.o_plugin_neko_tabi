@@ -52,7 +52,7 @@
   "map.type.region": "Region",
   "map.type.landmark": "Landmark",
   "map.note.home": "A portable cabin and the catgirl’s default home.",
-  "map.note.gate": "Approach and press E to unlock or teleport.",
+  "map.note.gate": "Approach and press E to unlock; at a lit gate, press E to pick a destination on the map.",
   "map.note.shop": "Approach and press E to trade.",
   "map.note.region": "A discovered region; keep exploring to find more.",
   "map.note.landmark": "A landmark to explore.",
@@ -625,5 +625,11 @@
   "data.item.turnip_soup.name": "Turnip Soup",
   "data.item.turnip_soup.desc": "A warm dish made together from your garden harvest.",
   "data.item.pumpkin_stew.name": "Pumpkin Stew",
-  "data.item.pumpkin_stew.desc": "A warm dish made together from your garden harvest."
+  "data.item.pumpkin_stew.desc": "A warm dish made together from your garden harvest.",
+  "interact.travel": "E Choose a destination at {name}",
+  "map.travelTitle": "Choose a destination",
+  "map.travelHint": "Select a lit teleport gate, then press “Teleport here”.",
+  "map.travelGo": "Teleport here",
+  "map.travelHere": "You are standing on this gate.",
+  "log.teleportNoDest": "No other gates are lit yet. Explore to light more."
 }

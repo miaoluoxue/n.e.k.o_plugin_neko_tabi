@@ -299,3 +299,9 @@
 - 现象：在默认参考世界切到雾天，数值上 `scene.fog.density` 已经变大，画面却几乎没变化。
 - 原因：参考地形/植被/天空用自定义 shader，读的是 `G.sky.uniforms.mvFogDensity`；`scene.fog` 只影响 Three 内置材质。而且这些值在 render 阶段才写入，update 阶段改完会被覆盖。
 - 处理：`reference-world.js` 给 `scene.fog.density` 和 `mvFogDensity.value` 都加乘数访问器，由天气的 `fog/snow` 驱动；雾色朝灰白偏移，曝光用 `G.sky.exposure` 压低，风写进 `journeyWeather.state.wind`。验收时看截图而不是只读数值。
+
+## 50. 已点亮的法阵按 E 只会「传送到自己脚下」
+
+- 现象：法阵点亮后提示「按 E 传送到 XX」，按下只有音效和一条日志，人不动；从家门口出发去不了任何已点亮的法阵。
+- 原因：交互的 `use` 直接调用 `teleport.use(node.id)`，目标就是脚下这个节点；大地图也没有选目的地的入口，所以快速旅行实际上不存在。
+- 处理：已点亮节点的 `use` 改为 `teleport.openPicker` → `G.ui.openTeleportMap(fromId)`，大地图进入选目的地模式（标题变化、低缩放也显示已点亮法阵、信息栏有「传送到这里」按钮），按钮走 `teleport.travel(from, to)`，出发点和目的地都必须已点亮且不相同。`teleport.use` 命令保留给宿主直接传送。`tests/frontend.test.mjs` 覆盖「按 E 不再原地传送」和 `travel` 的校验。

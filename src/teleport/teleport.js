@@ -16,6 +16,7 @@ export const teleportSystem = {
     G.teleport = this;
     G.commands?.register('teleport.unlock', (payload = {}) => ({ ok: this.unlock(G, payload.id) }), { owner: 'teleport' });
     G.commands?.register('teleport.use', (payload = {}) => ({ ok: this.use(G, payload.id) }), { owner: 'teleport' });
+    G.commands?.register('teleport.travel', (payload = {}) => ({ ok: this.travel(G, payload.from, payload.to) }), { owner: 'teleport' });
   },
 
   moveHomeGate(G, x, z) {
@@ -53,6 +54,29 @@ export const teleportSystem = {
     return opened;
   },
 
+  // Lit gates other than the one the owner stands at.
+  destinations(fromId) {
+    return this.nodes.filter((n) => n.unlocked && n.id !== fromId);
+  },
+
+  // Standing at a lit gate opens the map to pick where to go; using the gate
+  // directly used to "teleport" onto itself, so fast travel never moved anyone.
+  openPicker(G, fromId) {
+    const from = this.nodes.find((n) => n.id === fromId);
+    if (!from?.unlocked) return false;
+    if (!this.destinations(fromId).length) {
+      G.log(G.t('log.teleportNoDest'));
+      return false;
+    }
+    return !!G.ui?.openTeleportMap?.(fromId);
+  },
+
+  travel(G, fromId, toId) {
+    const from = this.nodes.find((n) => n.id === fromId);
+    if (!from?.unlocked || fromId === toId) return false;
+    return this.use(G, toId);
+  },
+
   use(G, id) {
     const n = this.nodes.find((x) => x.id === id);
     if (!n || !n.unlocked) return false;
@@ -74,7 +98,7 @@ export const teleportSystem = {
     for (const node of this.nodes) {
       const loc = { space: 'world', floor: null, x: node.x, z: node.z };
       const params = { name: node.name };
-      const useLabel = { key: 'interact.use', params };
+      const useLabel = { key: 'interact.travel', params };
       const unlockLabel = { key: 'interact.unlock', params };
       list.push({
         id: `teleport:${node.id}`,
@@ -92,7 +116,7 @@ export const teleportSystem = {
           return node.unlocked ? useLabel : unlockLabel;
         },
         canUse: () => ok,
-        use: (g) => (node.unlocked ? this.use(g, node.id) : this.unlock(g, node.id)),
+        use: (g) => (node.unlocked ? this.openPicker(g, node.id) : this.unlock(g, node.id)),
       });
     }
     return list;

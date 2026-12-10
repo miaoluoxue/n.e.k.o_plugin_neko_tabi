@@ -1,4 +1,5 @@
 {
+  "gather.toast": "Obtained: {list}",
   "title": "Nekotabi · Cat’s Journey",
   "title.kicker": "Catgirl · Cabin · Lake breeze and petals",
   "title.cn": "Cat’s Journey",
@@ -641,6 +642,8 @@
   "interact.travel": "E Choose a destination at {name}",
   "map.travelTitle": "Choose a destination",
   "map.travelHint": "Select a lit teleport gate, then press “Teleport here”.",
+  "map.travelList": "Lit destinations",
+  "map.travelFailed": "Travel is unavailable. Return within 6 m of the source gate, on foot and outdoors, and leave other activities.",
   "map.travelGo": "Teleport here",
   "map.travelHere": "You are standing on this gate.",
   "log.teleportNoDest": "No other gates are lit yet. Explore to light more."

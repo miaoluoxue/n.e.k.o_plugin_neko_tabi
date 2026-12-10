@@ -22,6 +22,7 @@ export const hudMethods = {
   },
 
   update(G, dt) {
+    this.pickupToast?.update?.(dt);
     this.worldmap?.update?.(dt);
     const settings = G.state?.settings || {};
     this.applySeasonWash(G);

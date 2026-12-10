@@ -1,4 +1,5 @@
 {
+  "gather.toast": "获得：{list}",
   "title": "Nekotabi · 猫旅",
   "title.kicker": "猫娘 · 木屋 · 湖风与花瓣",
   "title.cn": "猫旅",
@@ -641,6 +642,8 @@
   "interact.travel": "按 E 在{name}选择传送目的地",
   "map.travelTitle": "选择传送目的地",
   "map.travelHint": "点选一个已点亮的传送法阵，再按「传送到这里」。",
+  "map.travelList": "已点亮的目的地",
+  "map.travelFailed": "暂时无法传送，请回到来源法阵 6 米内，在室外下扫帚并退出其他活动。",
   "map.travelGo": "传送到这里",
   "map.travelHere": "你现在就站在这个法阵上。",
   "log.teleportNoDest": "还没有其他点亮的传送法阵，先去探索吧。"

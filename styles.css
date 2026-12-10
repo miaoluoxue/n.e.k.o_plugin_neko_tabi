@@ -1,3 +1,5 @@
+.pickup-toast { position: fixed; left: 50%; bottom: max(110px, 18vh); transform: translateX(-50%); z-index: 35; max-width: min(560px, 88vw); padding: 12px 22px; border: 1px solid #ddccb0; border-radius: 22px; background: #fff8ecee; color: #24323d; box-shadow: 0 8px 28px #24323d26; text-align: center; pointer-events: none; }
+.pickup-toast[hidden], .photo-mode .pickup-toast { display: none; }
 :root {
   color-scheme: light;
   --cream: #fff8ec;
@@ -258,6 +260,12 @@ button[hidden] { display: none; }
 .wm-row span { color: #6e94a8; }
 .wm-go { margin-top: 10px; width: 100%; padding: 9px 12px; border: 0; border-radius: 12px; background: #1f8f7a; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 .wm-go:hover { background: #22a088; }
+.wm-destinations { margin-top: 18px; border-top: 1px solid rgba(70, 100, 120, .16); padding-top: 12px; }
+.wm-destinations h3 { margin: 0 0 8px; font-size: 13px; color: #376d7d; }
+.wm-destination { display: block; width: 100%; margin: 5px 0; padding: 9px 10px; border: 1px solid #a7c9c3; border-radius: 9px; background: #f5faf7; color: #235e54; text-align: left; cursor: pointer; }
+.wm-destination[aria-pressed="true"] { background: #d8eee7; border-color: #1f8f7a; }
+.wm-destination:focus-visible, .wm-go:focus-visible { outline: 3px solid #2472b8; outline-offset: 2px; }
+.wm-go:disabled { opacity: .6; cursor: wait; }
 #wm-info .wm-here { color: #1f8f7a; font-weight: 600; }
 .wm-legends { display: flex; }
 .wm-legend { display: flex; flex-wrap: wrap; gap: 16px; color: #5c7f92; font-size: 11px; }

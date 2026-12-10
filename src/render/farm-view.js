@@ -102,7 +102,7 @@ export function createFarmView(world3d) {
   }
 
   function signature(G, F) {
-    let s = `${F._key}|${G.time?.season}`;
+    let s = `${F._key}|${F._layoutVersion}|${G.time?.season}`;
     for (let i = 0; i < F.fits.length; i++) {
       if (!F.fits[i].ok) { s += '|x'; continue; }
       const p = F.view(G, i);
@@ -141,6 +141,7 @@ export function createFarmView(world3d) {
       const now = globalThis.performance?.now?.() ?? Date.now();
       if (!force && now - checkedAt < CHECK_MS) return;
       checkedAt = now;
+      F.layout(G);
       const next = `${signature(G, F)}|${world3d.homeGroup.position.y.toFixed(3)}`;
       if (next === sig) return;
       sig = next;

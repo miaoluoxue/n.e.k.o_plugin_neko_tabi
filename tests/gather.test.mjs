@@ -161,3 +161,53 @@ test('the picked record survives a save round trip and drops finished timers', (
   assert.deepEqual(gather.snapshot(G), { picked: { a: G.time.now + 10 } });
   assert.deepEqual(cleanPicked(null), {});
 });
+
+test('real broadphase cell candidates require exact circle/rotated-box overlap and height', async () => {
+  const { collisionSystem: col } = await import('../src/physics/collision.js');
+  const { overlapsSpot } = await import('../src/gather/gather.js');
+  const G = game({ packed: true });
+  G.world = { heightAt: () => 0 };
+  G.collision = col;
+  col.G = G;
+  col.reset();
+  const s = { id: 'precise', x: 1, z: 1, y: 0, ok: null };
+  col.addCollider({ x: 7, z: 7, r: 0.1, y0: 0, y1: 3 });
+  assert.equal(col.collidersNear(1, 1, .8, () => true), true, 'actual 8m cell reproduces old false rejection');
+  assert.equal(gather.valid(G, s), true);
+  assert.equal(overlapsSpot({ x: 1, z: 1, r: .1, y0: 2, y1: 3 }, s), false);
+  assert.equal(overlapsSpot({ x: 1, z: 1, r: .1, y0: -3, y1: 0 }, s), false);
+  const box = { box: true, x: 0, z: 0, hw: 2, hd: .1, rot: Math.PI / 4, y0: 0, y1: 2 };
+  assert.equal(overlapsSpot(box, { x: 1.2, z: -1.2, y: 0 }), true);
+  assert.equal(overlapsSpot(box, { x: 1.2, z: 1.2, y: 0 }), false);
+  const home = col.group('home:test');
+  home.setItems([{ shape: 'cylinder', x: 1, z: 1, r: 1, y0: 0, y1: 3 }]);
+  assert.equal(gather.valid(G, s), false);
+  assert.equal(s.ok, true, 'dynamic collision never poisons terrain cache');
+  home.clear();
+  assert.equal(gather.valid(G, s), true, 'packing restores availability without resetting spot');
+  home.setTransform(1, 0, 0).setItems([{ shape: 'cylinder', x: 1, z: 1, r: 1, y0: 0, y1: 3 }]);
+  assert.equal(gather.valid(G, s), false);
+  home.setTransform(20, 0, 0);
+  assert.equal(gather.valid(G, s), true, 'moving restores old spot');
+  G.homestead.packed = false;
+  G.homestead.site = { x: 1, z: 1 };
+  s.ok = null;
+  assert.equal(gather.valid(G, s), false);
+  assert.equal(s.ok, null, 'nearCabin runs before caching');
+  col.reset();
+});
+
+test('pick saves rewards and cooldown exactly once in the same reloadable snapshot', () => {
+  const G = game({ season: 'summer', packed: true });
+  const s = gather.spots.find((p) => p.kind === 'vine');
+  const snapshots = [];
+  G.saveNow = () => snapshots.push(structuredClone({ gather: gather.snapshot(G), economy: { inventory: G.inv } }));
+  const result = gather.pick(G, s.id, () => 0);
+  assert.equal(result.ok, true);
+  assert.equal(snapshots.length, 1);
+  assert.ok(snapshots[0].gather.picked[s.id] > G.time.now);
+  for (const drop of result.items) assert.equal(snapshots[0].economy.inventory[drop.item], drop.n);
+  gather.picked = migrate(snapshots[0]).gather.picked;
+  assert.equal(gather.pick(G, s.id).ok, false);
+  assert.equal(snapshots.length, 1);
+});

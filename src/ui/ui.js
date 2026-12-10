@@ -6,6 +6,7 @@ import { commerceMethods } from './commerce.js';
 import { panelMethods } from './panels.js';
 import { hudMethods } from './hud.js';
 import { minimapMethods } from './minimap-renderer.js';
+import { createPickupToast } from './pickup-toast.js';
 import { renderSettings } from './settings.js';
 
 export { bagRows } from './commerce.js';
@@ -68,12 +69,15 @@ export const uiSystem = Object.assign({
     this.radial = createRadialMenu(G);
     this.spellbar = createSpellbar(G);
     this.worldmap = createWorldMap(G);
+    this.pickupToast?.dispose?.();
+    this.pickupToast = createPickupToast(G);
     this.bind(G);
     this.refreshLocale = () => {
       if (G.settingsOpen) renderSettings(G, this.el.settingsBody, () => G.saveNow?.());
       this.renderBag();
       if (G.shopOpen) this.renderShop();
       this.spellbar?.refreshLocale?.();
+      this.pickupToast?.refreshLocale?.();
       this.worldmap?.refreshLocale?.();
       this.radial?.refreshLocale?.();
     };

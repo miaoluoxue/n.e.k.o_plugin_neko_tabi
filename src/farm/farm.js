@@ -1,6 +1,7 @@
 // Yard farm: planter plots beside the cabin, planting, watering, harvest, rain and the catgirl's watering round.
 import { getActor } from '../core/actors.js';
 import { emptyPlot, settlePlot, stageOf, pickSeed, plotFit, inSeason, RAIN } from './grow.js';
+import { farmTerrain } from './terrain.js';
 
 const OK = { ok: true };
 const IDLE = { ok: false };
@@ -27,6 +28,9 @@ export const farmSystem = {
   _steepCheck: false,
   _list: [],
   _listKey: '',
+  _terrain: null,
+  _heightAt: null,
+  _layoutVersion: 0,
 
   async init(G) {
     this.G = G;
@@ -188,13 +192,15 @@ export const farmSystem = {
     G.homestead.mutate(G, (p) => { for (const x of p.farm || []) x.at = now; }, 'farm:unpack');
   },
 
-  // How many planters would be too steep if the cabin stood at (x, z, yaw); 0 when there is no yard data.
+  // Pending reference terrain must not count as permission to unfold the cabin.
   steepAt(G, x, z, yaw = 0) {
-    if (!this.yard || !G?.world?.heightAt) return 0;
+    if (!this.yard) return 0;
+    const terrain = farmTerrain(G);
+    if (!terrain) return Infinity;
     const c = Math.cos(yaw || 0);
     const sn = Math.sin(yaw || 0);
     const toWorld = (lx, lz, o) => { o.x = x + lx * c + lz * sn; o.z = z - lx * sn + lz * c; return o; };
-    const heightAt = (wx, wz) => G.world.heightAt(wx, wz);
+    const heightAt = (wx, wz) => terrain.heightAt(wx, wz);
     const fit = {};
     let bad = 0;
     for (const plot of this.yard.plots) if (!plotFit(this.yard.box, plot, toWorld, heightAt, fit).ok) bad++;
@@ -207,15 +213,25 @@ export const farmSystem = {
     if (!this.yard || !h) return;
     const packed = !!h.packed;
     const s = h.site;
-    const base = G.interior?.baseY?.() ?? G.world?.heightAt?.(s.x, s.z) ?? 0;
-    const key = packed ? 'packed' : `${s.x.toFixed(2)},${s.z.toFixed(2)},${base.toFixed(3)}`;
-    if (key === this._key) return;
+    const terrain = farmTerrain(G);
+    const base = G.interior?.baseY?.() ?? terrain?.heightAt(s.x, s.z) ?? 0;
+    const key = packed ? 'packed' : !terrain ? 'pending' : `${s.x.toFixed(2)},${s.z.toFixed(2)},${s.yaw || 0},${base.toFixed(3)}`;
+    if (key === this._key && terrain === this._terrain && terrain?.heightAt === this._heightAt) return;
+    this._terrain = terrain;
+    this._heightAt = terrain?.heightAt;
     this._key = key;
+    this._layoutVersion++;
     this._listKey = '';
+    if (!terrain) {
+      for (const f of this.fits) f.ok = false;
+      G.collision?.group?.('home:farm')?.clear?.();
+      G.events?.emit?.('interact:refresh');
+      return;
+    }
     const toWorld = G.interior?.toWorld
       ? (lx, lz, o) => G.interior.toWorld(lx, lz, o)
       : (lx, lz, o) => { o.x = s.x + lx; o.z = s.z + lz; return o; };
-    const heightAt = (x, z) => G.world?.heightAt?.(x, z) ?? 0;
+    const heightAt = (x, z) => terrain.heightAt(x, z);
     const box = this.yard.box;
     let bad = 0;
     const items = [];

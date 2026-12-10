@@ -1003,7 +1003,8 @@ test('a lit gate opens the destination map instead of teleporting onto itself', 
   const G = {
     ...fakeGame(),
     log: (text) => logs.push(text),
-    player: { pos: { x: 0, y: 0, z: 0 }, flying: true },
+    mode: 'avatar',
+    player: { pos: { x: 312, y: 0, z: 312 }, flying: false },
     world: { heightAt: () => 3 },
     ui: { openTeleportMap: (id) => { opened.push(id); return true; } },
   };
@@ -1018,7 +1019,7 @@ test('a lit gate opens the destination map instead of teleporting onto itself', 
   teleport.unlock(G, 'lake_dock');
   assert.equal(homeHit.use(G), true);
   assert.deepEqual(opened, ['home_gate']);
-  assert.equal(G.player.pos.x, 0, 'using the gate alone must not move the owner');
+  assert.equal(G.player.pos.x, 312, 'using the gate alone must not move the owner');
   assert.deepEqual(teleport.destinations('home_gate').map((n) => n.id), ['lake_dock']);
 
   assert.equal(teleport.travel(G, 'home_gate', 'home_gate'), false);

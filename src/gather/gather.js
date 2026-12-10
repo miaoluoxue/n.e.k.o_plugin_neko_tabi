@@ -7,6 +7,19 @@ const SLOTS = 6;
 const TICK = 0.25;
 const NEAR = 6;                  // metres around the owner that feed the interact slots
 
+// Broadphase candidates still need exact XZ overlap and ground-level height filtering.
+export function overlapsSpot(c, s, r = 0.8) {
+  if (c.dead || (c.y1 ?? Infinity) <= s.y + 0.05 || (c.y0 ?? -Infinity) >= s.y + 1.2) return false;
+  const dx = s.x - c.x;
+  const dz = s.z - c.z;
+  if (!c.box) return dx * dx + dz * dz <= (r + c.r) ** 2;
+  const cs = Math.cos(c.rot || 0);
+  const sn = Math.sin(c.rot || 0);
+  const x = Math.max(0, Math.abs(dx * cs - dz * sn) - c.hw);
+  const z = Math.max(0, Math.abs(dx * sn + dz * cs) - c.hd);
+  return x * x + z * z <= r * r;
+}
+
 export const gatherSystem = {
   name: 'gather',
   G: null,
@@ -71,23 +84,19 @@ export const gatherSystem = {
     return Math.hypot(s.x - h.site.x, s.z - h.site.z) < (Number(this.cfg?.homeClear) || 24);
   },
 
-  // Slope, colliders and platforms checked once, the first time the spot is near anyone.
+  // Only terrain slope is cached; movable collisions and platforms are always live.
   valid(G, s) {
+    if (this.nearCabin(G, s)) return false;
+    if (G?.world3d && !G.world3d.ready) return false;
     if (s.ok === null) {
-      const ready = !G?.world3d || G.world3d.ready;
-      if (!ready) return false;
       const heightAt = (x, z) => G.world?.heightAt?.(x, z) ?? 0;
-      const col = G.collision;
-      let ok = flatEnough(s.x, s.z, heightAt, Number(this.cfg?.slope) || 0.9);
-      if (ok && col?.collidersNear) ok = !col.collidersNear(s.x, s.z, 0.8, () => true);
-      if (ok && col?.groundAt) {
-        const g = col.groundAt(s.x, s.z, s.y + 0.4);
-        ok = Math.abs(g - s.y) < 0.35;
-        if (ok) s.y = g;
-      }
-      s.ok = ok;
+      s.ok = flatEnough(s.x, s.z, heightAt, Number(this.cfg?.slope) || 0.9);
     }
-    return s.ok && !this.nearCabin(G, s);
+    if (!s.ok) return false;
+    const col = G.collision;
+    if (col?.collidersNear?.(s.x, s.z, 0.8, (c) => overlapsSpot(c, s))) return false;
+    if (col?.groundAt && Math.abs(col.groundAt(s.x, s.z, s.y + 0.4) - s.y) >= 0.35) return false;
+    return true;
   },
 
   available(G, s) {
@@ -115,6 +124,7 @@ export const gatherSystem = {
     this.picked[id] = this.now(G) + (Number(k?.respawnHours) || 12) * 3600;
     this.version++;
     for (const it of items) G.economy?.addItem?.(it.item, it.n);
+    G.saveNow?.();
     const sep = G.t?.('gather.sep') ?? ', ';
     const list = items.map((it) => G.t?.('gather.item', { name: G.city?.item?.(it.item)?.name || it.item, n: it.n }) ?? it.item).join(sep);
     G.log?.(list ? G.t('gather.got', { list }) : G.t('gather.nothing', { name: this.kindName(s.kind) }));

@@ -197,6 +197,13 @@ export function createWorldMap(G, { onClose } = {}) {
   const title = document.getElementById('wm-title');
   if (!root || !canvas || !info) return null;
   const ctx = canvas.getContext('2d');
+  const details = document.createElement('div');
+  const destinations = document.createElement('div');
+  destinations.className = 'wm-destinations';
+  destinations.hidden = true;
+  info.replaceChildren(details, destinations);
+  let travelPending = false;
+  let session = 0;
   let base = null;
   let fog = null;
   let markers = [];
@@ -431,6 +438,8 @@ export function createWorldMap(G, { onClose } = {}) {
     if (!force && key === lastKey) return;
     lastKey = key;
     fog = buildFog(G, base.bounds, base.size);
+    renderDestinations();
+    renderInfo();
   }
 
   function markerVisible(m) {
@@ -451,31 +460,62 @@ export function createWorldMap(G, { onClose } = {}) {
     parent.append(row);
   }
 
+  function selectMarker(marker) {
+    selected = marker;
+    renderInfo();
+    draw();
+  }
+
+  function renderDestinations() {
+    destinations.replaceChildren();
+    destinations.hidden = !travelFrom;
+    if (!travelFrom) return;
+    const head = document.createElement('h3');
+    head.textContent = G.t('map.travelList');
+    destinations.append(head);
+    for (const m of markers) {
+      if (m.type !== 'gate' || !m.on || m.id === `gate:${travelFrom}`) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'wm-destination';
+      button.dataset.gate = m.id;
+      button.textContent = m.name;
+      button.addEventListener('click', () => selectMarker(markers.find((entry) => entry.id === m.id) || null));
+      destinations.append(button);
+    }
+    syncDestinations();
+  }
+
+  function syncDestinations() {
+    for (const button of destinations.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.gate === selected?.id));
+  }
+
   function renderInfo() {
-    info.replaceChildren();
+    details.replaceChildren();
+    syncDestinations();
     const head = document.createElement('h2');
     head.textContent = selected ? selected.name : G.t('map.info');
-    info.append(head);
+    details.append(head);
     if (!selected) {
       const p = document.createElement('p');
       p.textContent = G.t(travelFrom ? 'map.travelHint' : 'map.infoHint');
-      info.append(p);
+      details.append(p);
       const explored = G.world?.discovered?.size ?? 0;
       const total = G.world?.data?.regions?.length ?? 0;
-      addLine(info, G.t('map.explored'), `${explored} / ${total}`);
+      addLine(details, G.t('map.explored'), `${explored} / ${total}`);
       return;
     }
     const type = document.createElement('p');
     type.className = 'wm-type';
     type.textContent = G.t(TYPE_KEY[selected.type] || 'map.type.region');
-    info.append(type);
-    addLine(info, G.t('map.coords'), `${Math.round(selected.x)}, ${Math.round(selected.z)}`);
-    if (selected.type === 'gate') addLine(info, G.t('map.status'), selected.on ? G.t('map.gateOpen') : G.t('map.gateLocked'));
-    if (selected.type === 'shop') addLine(info, G.t('map.status'), selected.on ? G.t('map.shopOpen') : G.t('map.shopClosed'));
-    if (selected.type === 'region') addLine(info, G.t('map.regionKind'), G.t(`region.kind.${selected.kind}`));
+    details.append(type);
+    addLine(details, G.t('map.coords'), `${Math.round(selected.x)}, ${Math.round(selected.z)}`);
+    if (selected.type === 'gate') addLine(details, G.t('map.status'), selected.on ? G.t('map.gateOpen') : G.t('map.gateLocked'));
+    if (selected.type === 'shop') addLine(details, G.t('map.status'), selected.on ? G.t('map.shopOpen') : G.t('map.shopClosed'));
+    if (selected.type === 'region') addLine(details, G.t('map.regionKind'), G.t(`region.kind.${selected.kind}`));
     const note = document.createElement('p');
     note.textContent = G.t(`map.note.${selected.type}`);
-    info.append(note);
+    details.append(note);
     if (travelFrom && selected.type === 'gate' && selected.on) renderTravel();
   }
 
@@ -485,7 +525,7 @@ export function createWorldMap(G, { onClose } = {}) {
       const here = document.createElement('p');
       here.className = 'wm-here';
       here.textContent = G.t('map.travelHere');
-      info.append(here);
+      details.append(here);
       return;
     }
     const from = travelFrom;
@@ -493,12 +533,29 @@ export function createWorldMap(G, { onClose } = {}) {
     go.type = 'button';
     go.className = 'wm-go';
     go.textContent = G.t('map.travelGo');
-    go.addEventListener('click', () => {
-      closeMap();
-      if (G.commands?.run) G.commands.run('teleport.travel', { from, to });
-      else G.teleport?.travel?.(G, from, to);
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    go.addEventListener('click', async () => {
+      if (travelPending) return;
+      travelPending = true;
+      go.disabled = true;
+      const started = session;
+      let result = false;
+      try {
+        result = G.commands?.run
+          ? await G.commands.run('teleport.travel', { from, to })
+          : G.teleport?.travel?.(G, from, to);
+      } catch (err) {
+        G.reportError?.('teleport:travel', err);
+      } finally {
+        travelPending = false;
+        go.disabled = false;
+      }
+      if (!open || session !== started) return;
+      if (result === true || result?.ok) closeMap();
+      else status.textContent = G.t('map.travelFailed');
     });
-    info.append(go);
+    details.append(go, status);
   }
 
   function pick(clientX, clientY) {
@@ -548,9 +605,7 @@ export function createWorldMap(G, { onClose } = {}) {
     const moved = drag.moved;
     drag = null;
     if (moved < 5) {
-      selected = pick(e.clientX, e.clientY);
-      renderInfo();
-      draw();
+      selectMarker(pick(e.clientX, e.clientY));
     }
   }
 
@@ -575,6 +630,7 @@ export function createWorldMap(G, { onClose } = {}) {
   function openMap(opts = {}) {
     if (open) return true;
     travelFrom = opts.travelFrom || null;
+    session++;
     if (title) title.textContent = G.t(titleKey());
     open = true;
     G.mapOpen = true;
@@ -584,6 +640,7 @@ export function createWorldMap(G, { onClose } = {}) {
     view = { zoom: 1, x: 0, y: 0 };
     resize();
     markers = markersOf(G);
+    renderDestinations();
     renderInfo();
     if (!base) {
       if (title) title.textContent = G.t('map.drawing');
@@ -609,6 +666,7 @@ export function createWorldMap(G, { onClose } = {}) {
     drag = null;
     selected = null;
     travelFrom = null;
+    renderDestinations();
     if (title) title.textContent = G.t('map.title');
     onClose?.();
   }
@@ -644,13 +702,10 @@ export function createWorldMap(G, { onClose } = {}) {
       const id = selected?.id;
       markers = markersOf(G);
       selected = markers.find((m) => m.id === id) || null;
+      renderDestinations();
       renderInfo();
       draw();
     },
-    select: (id) => {
-      selected = markers.find((m) => m.id === id) || null;
-      renderInfo();
-      draw();
-    },
+    select: (id) => selectMarker(markers.find((m) => m.id === id) || null),
   };
 }

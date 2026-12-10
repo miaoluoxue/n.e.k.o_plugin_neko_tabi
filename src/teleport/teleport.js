@@ -1,5 +1,6 @@
 // Teleport nodes, unlock and fast travel.
 import { localizeRecords } from '../core/i18n.js';
+import { getActor } from '../core/actors.js';
 const HOME_GATE_OFFSET = { dx: 12, dz: 20 };
 
 export const teleportSystem = {
@@ -59,11 +60,20 @@ export const teleportSystem = {
     return this.nodes.filter((n) => n.unlocked && n.id !== fromId);
   },
 
-  // Standing at a lit gate opens the map to pick where to go; using the gate
-  // directly used to "teleport" onto itself, so fast travel never moved anyone.
-  openPicker(G, fromId) {
+  // Player travel requires a usable outdoor source; host use remains unrestricted.
+  canTravel(G, fromId) {
     const from = this.nodes.find((n) => n.id === fromId);
-    if (!from?.unlocked) return false;
+    const pos = G?.player?.pos;
+    if (!from?.unlocked || G?.mode !== 'avatar' || !Number.isFinite(pos?.x) || !Number.isFinite(pos?.z)) return false;
+    if (G.player.flying || G.player.using || G.photoOpen || G.photo?.drives?.() || G.buildOpen) return false;
+    if (G.titleOpen || G.settingsOpen || G.shopOpen || G.bagOpen || G.journalOpen || G.radialOpen) return false;
+    const owner = getActor(G, 'owner');
+    return owner.space === 'world' && Math.hypot(owner.x - from.x, owner.z - from.z) <= 6;
+  },
+
+  // Open the destination map without changing the owner's position.
+  openPicker(G, fromId) {
+    if (!this.canTravel(G, fromId)) return false;
     if (!this.destinations(fromId).length) {
       G.log(G.t('log.teleportNoDest'));
       return false;
@@ -72,8 +82,7 @@ export const teleportSystem = {
   },
 
   travel(G, fromId, toId) {
-    const from = this.nodes.find((n) => n.id === fromId);
-    if (!from?.unlocked || fromId === toId) return false;
+    if (!this.canTravel(G, fromId) || fromId === toId) return false;
     return this.use(G, toId);
   },
 

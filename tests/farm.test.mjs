@@ -8,6 +8,8 @@ import { homesteadSystem as homestead } from '../src/homestead/homestead.js';
 import { normalizeProperty } from '../src/homestead/property.js';
 import { defaultSave, migrate } from '../src/core/save.js';
 import { createEvents } from '../src/core/events.js';
+import { worldSystem } from '../src/world/world.js';
+import { farmTerrain } from '../src/farm/terrain.js';
 
 const read = (name) => JSON.parse(fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'));
 const yard = read('data/home/yard.json');
@@ -315,4 +317,108 @@ test('the cabin will not unpack where the yard is too steep for the planters', (
   G.teleport = null;
   const ok = homestead.unpack(G, 300, 292);
   assert.equal(ok.ok, true);
+});
+
+function followSite(G) {
+  G.interior.toWorld = (lx, lz, out) => {
+    const s = G.homestead.site;
+    const c = Math.cos(s.yaw || 0), sn = Math.sin(s.yaw || 0);
+    out.x = s.x + lx * c + lz * sn;
+    out.z = s.z - lx * sn + lz * c;
+    return out;
+  };
+}
+
+test('actual reference terrain fixes both reproduced baked-height placement errors', async () => {
+  const { world: reference } = await import('../vendor/majo-world/core.js');
+  const bytes = fs.readFileSync(new URL('../data/world/terrain.bin', import.meta.url));
+  const baked = { ...worldSystem, data: read('data/world/world-slice.json'), heights: new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
+  const G = game();
+  G.world = baked;
+  followSite(G);
+  for (const [x, z, oldBad, actualBad] of [[250, 288, 0, 1], [200, 342, 2, 0]]) {
+    G.world3d = { refMode: false, ready: true };
+    assert.equal(farm.steepAt(G, x, z), oldBad, 'reproduces the previous baked result');
+    G.world3d = { refMode: true, ready: true, ref: { G: { world: reference } } };
+    assert.equal(farm.steepAt(G, x, z), actualBad, 'uses the actual current map terrain');
+    homestead.property.site = { x, z, yaw: 0 };
+    farm.layout(G);
+    assert.equal(farm.fits.filter((f) => !f.ok).length, actualBad, 'layout agrees with placement');
+    for (let i = 0; i < yard.plots.length; i++) {
+      const actual = plotFit(yard.box, yard.plots[i], G.interior.toWorld, (wx, wz) => reference.heightAt(wx, wz));
+      assert.equal(farm.fits[i].hi, actual.hi);
+      assert.equal(farm.fits[i].lo, actual.lo);
+    }
+  }
+});
+
+test('reference readiness never caches baked permission or picks roof and planter platforms', () => {
+  const G = game();
+  G.farm = farm;
+  G.world.inBounds = () => true;
+  G.world.isWater = () => false;
+  const terrain = { heightAt: () => 3 };
+  G.world3d = { refMode: true, ready: false, ref: { G: { world: terrain } } };
+  const collider = { clear() {}, setTransform() {}, setItems() {} };
+  G.collision = { group: () => collider, groundAt: () => { throw new Error('must not sample platforms'); } };
+  assert.equal(farmTerrain(G), null);
+  assert.equal(farm.steepAt(G, 300, 292), Infinity);
+  homestead.property.packed = true;
+  assert.equal(homestead.unpack(G, 300, 292).ok, false);
+  assert.equal(homestead.packed, true);
+  homestead.property.packed = false;
+  farm.layout(G);
+  assert.ok(farm.fits.every((f) => !f.ok));
+  assert.equal(homestead.packed, false, 'legacy unpacked homes remain unpacked');
+  G.world3d.ready = true;
+  farm.layout(G);
+  assert.equal(farm.steepAt(G, 300, 292), 0);
+  assert.ok(farm.fits.every((f) => f.ok && f.hi === 3));
+  const v = farm._layoutVersion;
+  terrain.heightAt = () => 4;
+  farm.layout(G);
+  assert.ok(farm._layoutVersion > v);
+  assert.ok(farm.fits.every((f) => f.hi === 4));
+  G.world3d.refMode = false;
+  farm.layout(G);
+  assert.ok(farm.fits.every((f) => f.hi === 10), 'flat fallback changes the sampler and invalidates cached fits');
+});
+
+test('farm mesh consumes the same live terrain fits and rebuilds when the sampler changes', async () => {
+  const [{ Group }, { createFarmView }] = await Promise.all([import('three'), import('../src/render/farm-view.js')]);
+  const G = game();
+  G.farm = farm;
+  const terrain = { heightAt: () => 3 };
+  G.world3d = { refMode: true, ready: true, ref: { G: { world: terrain } }, homeGroup: new Group() };
+  G.world3d.homeGroup.position.y = 10;
+  const view = createFarmView(G.world3d);
+  try {
+    view.sync(G, true);
+    view.mesh.geometry.computeBoundingBox();
+    const bottom = view.mesh.geometry.boundingBox.min.y;
+    assert.ok(Math.abs(bottom + 10 - 3) < 1e-5, 'flat planter frame starts at the live terrain');
+    terrain.heightAt = () => 6;
+    view.sync(G, true);
+    view.mesh.geometry.computeBoundingBox();
+    assert.ok(Math.abs(view.mesh.geometry.boundingBox.min.y - bottom - 3) < 1e-5, 'same-site sampler changes rebuild geometry');
+    G.world3d.ready = false;
+    view.sync(G, true);
+    assert.equal(view.mesh.visible, false);
+    assert.ok(farm.fits.every((f) => !f.ok));
+  } finally {
+    view.mesh.geometry.dispose();
+    view.mesh.material.dispose();
+  }
+});
+
+test('farm cache includes yaw without changing the existing local rotation formula', () => {
+  const G = game({ height: (x, z) => 0.1 * x + 0.01 * z });
+  followSite(G);
+  farm.layout(G);
+  const key = farm._key;
+  homestead.property.site.yaw = Math.PI / 2;
+  farm.layout(G);
+  assert.notEqual(farm._key, key);
+  assert.ok(Math.abs(farm.fits[0].x - (300 + yard.plots[0].z)) < 1e-9);
+  assert.ok(Math.abs(farm.fits[0].z - (292 - yard.plots[0].x)) < 1e-9);
 });

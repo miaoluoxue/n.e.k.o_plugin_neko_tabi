@@ -996,6 +996,39 @@ test('teleport network matches world regions and opens by discovery', () => {
   assert.equal(teleport.unlockByRegion(G, 'highpass'), false);
 });
 
+test('a lit gate opens the destination map instead of teleporting onto itself', () => {
+  teleport.nodes = teleports.map((node) => ({ ...node }));
+  const logs = [];
+  const opened = [];
+  const G = {
+    ...fakeGame(),
+    log: (text) => logs.push(text),
+    player: { pos: { x: 0, y: 0, z: 0 }, flying: true },
+    world: { heightAt: () => 3 },
+    ui: { openTeleportMap: (id) => { opened.push(id); return true; } },
+  };
+  const homeHit = teleport.interactables().find((hit) => hit.id === 'teleport:home_gate');
+  assert.equal(homeHit.label().key, 'interact.travel');
+
+  // Only home is lit: nowhere to go yet, so nothing opens and the owner hears why.
+  assert.equal(homeHit.use(G), false);
+  assert.deepEqual(opened, []);
+  assert.deepEqual(logs, ['log.teleportNoDest']);
+
+  teleport.unlock(G, 'lake_dock');
+  assert.equal(homeHit.use(G), true);
+  assert.deepEqual(opened, ['home_gate']);
+  assert.equal(G.player.pos.x, 0, 'using the gate alone must not move the owner');
+  assert.deepEqual(teleport.destinations('home_gate').map((n) => n.id), ['lake_dock']);
+
+  assert.equal(teleport.travel(G, 'home_gate', 'home_gate'), false);
+  assert.equal(teleport.travel(G, 'meadow_stone', 'lake_dock'), false, 'a dark gate is not a departure point');
+  assert.equal(teleport.travel(G, 'home_gate', 'glowwood_way'), false, 'a dark gate is not a destination');
+  assert.equal(teleport.travel(G, 'home_gate', 'lake_dock'), true);
+  const dock = teleport.nodes.find((n) => n.id === 'lake_dock');
+  assert.deepEqual([G.player.pos.x, G.player.pos.y, G.player.pos.z, G.player.flying], [dock.x, 3, dock.z, false]);
+});
+
 test('regions, teleports, shops and discoveries share one anchor layout', () => {
   const regions = new Map(worldSlice.regions.map((region) => [region.id, region]));
   const inside = (id, x, z) => {
@@ -1308,21 +1341,22 @@ function interactHarness(overrides = {}) {
   };
 }
 
-test('interact shows teleport prompt for unlocked node and uses it on E', () => {
+test('interact shows teleport prompt for unlocked node and opens the destination map on E', () => {
   const savedNodes = teleport.nodes;
   const savedShops = city.shops;
-  teleport.nodes = teleports.map((n) => ({ ...n, unlocked: n.id === 'town_gate' }));
+  teleport.nodes = teleports.map((n) => ({ ...n, unlocked: n.id === 'town_gate' || n.id === 'home_gate' }));
   city.shops = [];
   try {
-    const h = interactHarness();
+    const opened = [];
+    const h = interactHarness({ ui: { openTeleportMap: (id) => { opened.push(id); return true; } } });
     h.G.player.pos = { x: 199, y: 0, z: -118 };
     interact.update(h.G);
-    assert.equal(interact.prompt, '按 E 传送到 灯镇法阵');
+    assert.equal(interact.prompt, '按 E 在灯镇法阵选择传送目的地');
     h.pressInteract();
     interact.update(h.G);
-    assert.equal(h.G.player.pos.x, 196);
-    assert.equal(h.G.player.pos.z, -118);
-    assert.ok(h.emitted.some((e) => e.name === 'teleport:use' && e.payload.id === 'town_gate'));
+    assert.deepEqual(opened, ['town_gate']);
+    assert.equal(h.G.player.pos.x, 199, 'E alone does not move the owner');
+    assert.ok(!h.emitted.some((e) => e.name === 'teleport:use'));
     assert.ok(h.emitted.some((e) => e.name === 'interact:used' && e.payload.id === 'teleport:town_gate'));
   } finally {
     teleport.nodes = savedNodes;
@@ -1344,7 +1378,7 @@ test('interact prompts unlock for locked node and unlocks it on E', () => {
     interact.update(h.G);
     assert.equal(teleport.nodes.find((n) => n.id === 'meadow_stone').unlocked, true);
     interact.update(h.G);
-    assert.equal(interact.prompt, '按 E 传送到 花甸石');
+    assert.equal(interact.prompt, '按 E 在花甸石选择传送目的地');
   } finally {
     teleport.nodes = savedNodes;
     city.shops = savedShops;
@@ -1398,7 +1432,7 @@ test('interact clears prompt and ignores E in observation mode or when a panel i
     const h = interactHarness();
     h.G.player.pos = { x: 196, y: 0, z: -118 };
     interact.update(h.G);
-    assert.equal(interact.prompt, '按 E 传送到 灯镇法阵');
+    assert.equal(interact.prompt, '按 E 在灯镇法阵选择传送目的地');
 
     h.G.mode = 'observation';
     h.pressInteract();
@@ -1433,7 +1467,7 @@ test('interact gives teleport priority over shop when both are within radius', (
     h.G.player.pos = { x: 100, y: 0, z: 100 };
     interact.update(h.G);
     assert.equal(interact.target?.id, 'teleport:near_gate');
-    assert.equal(interact.prompt, '按 E 传送到 近法阵');
+    assert.equal(interact.prompt, '按 E 在近法阵选择传送目的地');
 
     const offA = interact.register({
       id: 'test:far', kind: 'test', radius: 10, priority: 20, modes: ['avatar'],
@@ -1500,7 +1534,7 @@ test('home_gate interactable moves when homestead unpacks elsewhere', () => {
     assert.equal(interact.query(h.G, { space: 'world', floor: null, x: 312, z: 312 }), null);
     interact.update(h.G);
     assert.equal(interact.target?.id, 'teleport:home_gate');
-    assert.equal(interact.prompt, '按 E 传送到 家门口');
+    assert.equal(interact.prompt, '按 E 在家门口选择传送目的地');
   } finally {
     teleport.nodes = savedNodes;
     city.shops = savedShops;

@@ -202,6 +202,11 @@ export function createWorldMap(G, { onClose } = {}) {
   let markers = [];
   let selected = null;
   let open = false;
+  // Gate id the owner opened the map from; set only while picking a teleport destination.
+  let travelFrom = null;
+  const titleKey = () => (travelFrom ? 'map.travelTitle' : 'map.title');
+  // Lit gates stay visible at every zoom while picking a destination.
+  const travelGate = (m) => !!travelFrom && m.type === 'gate' && m.on;
   let view = { zoom: 1, x: 0, y: 0 };
   let drag = null;
   let width = 0;
@@ -232,7 +237,7 @@ export function createWorldMap(G, { onClose } = {}) {
     const captured = G.world3d?.captureWorldMap?.(1536);
     base = captured || fallbackBase(G, boundsOf(G), 768);
     refreshMarkers(true);
-    if (title) title.textContent = G.t('map.title');
+    if (title) title.textContent = G.t(titleKey());
   }
 
   function screenOf(x, z) {
@@ -408,7 +413,7 @@ export function createWorldMap(G, { onClose } = {}) {
     for (const m of markers) {
       if (m.type === 'region') continue;
       if (!markerVisible(m)) continue;
-      if (view.zoom < 1.2 && (m.type === 'gate' || m.type === 'shop') && selected?.id !== m.id) continue;
+      if (view.zoom < 1.2 && (m.type === 'gate' || m.type === 'shop') && selected?.id !== m.id && !travelGate(m)) continue;
       drawMarker(m, selected?.id === m.id, labels);
     }
     drawDynamic();
@@ -453,7 +458,7 @@ export function createWorldMap(G, { onClose } = {}) {
     info.append(head);
     if (!selected) {
       const p = document.createElement('p');
-      p.textContent = G.t('map.infoHint');
+      p.textContent = G.t(travelFrom ? 'map.travelHint' : 'map.infoHint');
       info.append(p);
       const explored = G.world?.discovered?.size ?? 0;
       const total = G.world?.data?.regions?.length ?? 0;
@@ -471,6 +476,29 @@ export function createWorldMap(G, { onClose } = {}) {
     const note = document.createElement('p');
     note.textContent = G.t(`map.note.${selected.type}`);
     info.append(note);
+    if (travelFrom && selected.type === 'gate' && selected.on) renderTravel();
+  }
+
+  function renderTravel() {
+    const to = selected.id.slice('gate:'.length);
+    if (to === travelFrom) {
+      const here = document.createElement('p');
+      here.className = 'wm-here';
+      here.textContent = G.t('map.travelHere');
+      info.append(here);
+      return;
+    }
+    const from = travelFrom;
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'wm-go';
+    go.textContent = G.t('map.travelGo');
+    go.addEventListener('click', () => {
+      closeMap();
+      if (G.commands?.run) G.commands.run('teleport.travel', { from, to });
+      else G.teleport?.travel?.(G, from, to);
+    });
+    info.append(go);
   }
 
   function pick(clientX, clientY) {
@@ -481,7 +509,7 @@ export function createWorldMap(G, { onClose } = {}) {
     let bestD = 14;
     for (const m of markers) {
       if (m.type === 'region' || !markerVisible(m)) continue;
-      if (view.zoom < 1.2 && (m.type === 'gate' || m.type === 'shop')) continue;
+      if (view.zoom < 1.2 && (m.type === 'gate' || m.type === 'shop') && !travelGate(m)) continue;
       const at = screenOf(m.x, m.z);
       const d = Math.hypot(at.x - px, at.y - py);
       if (d < bestD) { bestD = d; best = m; }
@@ -544,8 +572,10 @@ export function createWorldMap(G, { onClose } = {}) {
     draw();
   }
 
-  function openMap() {
+  function openMap(opts = {}) {
     if (open) return true;
+    travelFrom = opts.travelFrom || null;
+    if (title) title.textContent = G.t(titleKey());
     open = true;
     G.mapOpen = true;
     G.input?.clear?.();
@@ -578,6 +608,8 @@ export function createWorldMap(G, { onClose } = {}) {
     root.hidden = true;
     drag = null;
     selected = null;
+    travelFrom = null;
+    if (title) title.textContent = G.t('map.title');
     onClose?.();
   }
 
@@ -606,6 +638,7 @@ export function createWorldMap(G, { onClose } = {}) {
     toggle: () => (open ? closeMap() : openMap()),
     update,
     isOpen: () => open,
+    travelFrom: () => travelFrom,
     refreshLocale: () => {
       if (!open) return;
       const id = selected?.id;

@@ -52,7 +52,7 @@
   "map.type.region": "区域",
   "map.type.landmark": "地标",
   "map.note.home": "可以打包或展开的小屋，也是猫娘默认回家点。",
-  "map.note.gate": "靠近后按 E 点亮或传送。",
+  "map.note.gate": "靠近后按 E 点亮；已点亮的法阵按 E 打开大地图选择目的地。",
   "map.note.shop": "靠近后按 E 打开商店，出售行囊里的材料。",
   "map.note.region": "已发现的区域，继续走走会有新发现。",
   "map.note.landmark": "可探索的地标。",
@@ -636,5 +636,11 @@
   "data.item.turnip_soup.name": "芜菁浓汤",
   "data.item.turnip_soup.desc": "一起用收获的芜菁熬成的暖汤。",
   "data.item.pumpkin_stew.name": "南瓜炖菜",
-  "data.item.pumpkin_stew.desc": "一起慢炖的南瓜，香甜又暖胃。"
+  "data.item.pumpkin_stew.desc": "一起慢炖的南瓜，香甜又暖胃。",
+  "interact.travel": "按 E 在{name}选择传送目的地",
+  "map.travelTitle": "选择传送目的地",
+  "map.travelHint": "点选一个已点亮的传送法阵，再按「传送到这里」。",
+  "map.travelGo": "传送到这里",
+  "map.travelHere": "你现在就站在这个法阵上。",
+  "log.teleportNoDest": "还没有其他点亮的传送法阵，先去探索吧。"
 }

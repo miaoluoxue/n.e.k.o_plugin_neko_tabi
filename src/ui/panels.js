@@ -26,12 +26,18 @@ export const panelMethods = {
     return this.openWorldMap();
   },
 
-  openWorldMap() {
+  openWorldMap(opts = {}) {
     const G = this.G;
     if (!this.worldmap || G.titleOpen || G.settingsOpen || G.shopOpen || G.bagOpen || G.journalOpen || G.radialOpen) return false;
     G.input?.clear?.();
     this.el.map && (this.el.map.hidden = true);
-    return this.worldmap.open();
+    return this.worldmap.open(opts);
+  },
+
+  // Opened from a lit gate: the map doubles as the destination list.
+  openTeleportMap(fromId) {
+    if (this.G.mapOpen) this.closeWorldMap();
+    return this.openWorldMap({ travelFrom: fromId });
   },
 
   closeWorldMap() {

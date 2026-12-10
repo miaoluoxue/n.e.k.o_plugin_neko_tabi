@@ -81,6 +81,8 @@
 
 ## 5. 素材清单格式
 
+小屋美化新增 `cabin_wood_grain` 自有细木纹表面贴图，按项目 Apache-2.0 许可随源码分发，登记于 `assets/manifest.json`。贴图不含第三方角色、作品标识或烘焙光照；原始素材和验收截图保留在仓库外。
+
 `assets/manifest.json`：
 
 ```json
@@ -143,6 +145,8 @@ Modified: scaled and re-exported for Nekotabi.
 
 ## 10. 导入流程
 
+外观细化复用 `assets/majo/` 中已登记的 `plant_flower_4` 与 `plant_fern_1`（Quaternius，CC0），主清单登记其现有文件路径；不复制素材或移除原许可。门边盆栽、阳台茶桌椅复用现有家具模型。花箱、柱帽和暖木灯体由项目三维源代码生成，属于项目代码许可范围，不引入新的外部图片或模型文件。
+
 1. 放到外层 `assets-src/`，不直接进仓库。
 2. 检查尺寸/格式/三角形/贴图预算。
 3. 在 `assets/manifest.json` 登记。
@@ -168,3 +172,9 @@ Modified: scaled and re-exported for Nekotabi.
 - 只使用 CC0/CC-BY 素材与 MIT 代码，或作者明确授权的项目素材。
 - 不使用角色模型、8 张立绘、角色衣装卡、原作字标与《魔女之旅》IP。
 - 需要确认的部分单独列出；不要求作者为原作 IP 背书。
+
+- 室内水槽台、冰箱、洗手台、坐便器与淋浴围合为 Nekotabi 项目原生三维构件，按 Apache-2.0 登记，正式模型位于 assets/models/furniture/interior；未下载新第三方模型或图片。
+
+## 轻巧猫爪界面素材
+
+ui/icons/tabler/ 的标准线图标来自 Tabler Icons 官方仓库，MIT，保留同目录 LICENSE；每项已登记主清单。ui/cozy/cat-ear.png 为项目原创透明装饰，Apache-2.0。家具预览由现有已登记模型运行时生成，无新增第三方家具图片或字体依赖。

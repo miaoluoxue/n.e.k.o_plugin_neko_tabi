@@ -53,6 +53,11 @@ export const hudMethods = {
     if (!this.el?.clock) return;
     this.updateCoins();
     const t = G.time;
+    if (this.el.weatherIcon && this._weatherIcon !== t.weather) {
+      this._weatherIcon = t.weather;
+      const icon = t.weather === 'sunny' ? 'sun' : (t.weather === 'rain' || t.weather === 'drizzle') ? 'cloud-rain' : t.weather === 'storm' ? 'cloud-storm' : t.weather === 'wind' ? 'wind' : (t.weather === 'snow' || t.weather === 'blizzard') ? 'snowflake' : t.weather === 'fog' ? 'mist' : 'cloud';
+      this.el.weatherIcon.src = `assets/ui/icons/tabler/${icon}.svg`;
+    }
     this.el.clock.textContent = `${G.t('hud.date', { season: G.t(`season.${t.season}`), day: t.seasonDay })} · ${G.t(`band.${t.band}`)} ${t.clock()}`;
     this.el.weather.textContent = G.t(`weather.${t.weather}`)
       + (t.nextWeather && t.nextWeather !== t.weather ? ` · ${G.t('weather.next', { name: G.t(`weather.${t.nextWeather}`) })}` : '');
@@ -60,6 +65,18 @@ export const hudMethods = {
     const a = G.catgirl?.activity;
     this.el.catActivity.textContent = a ? a.name : '--';
     const n = G.catgirl?.needs;
+    if (this.el.hud) {
+      const state = G.mode === 'observation' ? 'observation' : G.player?.flying ? 'fly' : 'walk';
+      if (this.el.hud.dataset.state !== state) this.el.hud.dataset.state = state;
+    }
+    for (let i = 0; i < (this.needViews?.length || 0); i++) {
+      const view = this.needViews[i], value = Math.round(Math.max(0, Math.min(100, Number(n?.[view.key]) || 0)));
+      if (view.fill) {
+        view.fill.style.width = `${value}%`;
+        view.fill.classList.toggle('low', value < 25);
+      }
+      if (view.value) view.value.textContent = n ? String(value) : '--';
+    }
     this.el.catNeeds.textContent = n
       ? G.t('hud.needsValue', { hunger: Math.round(n.hunger), energy: Math.round(n.energy), mood: Math.round(n.mood) })
       : '--';
@@ -114,7 +131,7 @@ export const hudMethods = {
         this.el.place.textContent = region?.name || G.t('hud.wilds');
       }
     }
-    if (this.el.modeChip) this.el.modeChip.textContent = G.t(`mode.${G.mode}`);
+    if (this.el.modeChip) this.el.modeChip.textContent = G.t(G.mode === 'observation' ? 'mode.observation' : G.player?.flying ? 'hud.flying' : 'hud.walk');
     if (this.el.speedChip) this.el.speedChip.textContent = G.t('hud.speed', { n: Math.round(G.world3d?.playerSpeed || 0) });
     if (this.el.altChip && focus) {
       const alt = focus.y - (G.world?.heightAt?.(focus.x, focus.z) ?? 0);

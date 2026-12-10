@@ -32,6 +32,7 @@ data/
     furniture.json
     parts.json
     wallpapers.json
+    garden.json
   physics/
     model-colliders.json
   text/
@@ -47,6 +48,8 @@ data/
 - `home/`：房屋模块（`parts.json` 4 条）与家具目录（`furniture.json` 16 条）。目前只有目录，没有家具实例、房间分区或摆放校验；H2–H6 落地后要补 `rooms` / `furniture instances` / `footprint` 字段。
   - `furniture.json`：家具目录。`id`、`name`、`model`（`assets/manifest.json` 的 key）、`category`、`size` [宽, 高, 深]（m）、`place`（`floor` 或 `rug`，地毯可垫在家具下）、`wall`（靠墙摆放的家具）、`use`（`type` + `slots[]`：`at` [x, y, z]、`yaw`、`pose`、`approach` [x, z]，均为家具本地坐标、正面 `+Z`；`catgirlOnly` 只给猫娘）、`light`（`at`、`color`、`intensity`、`range`）。
   - `wallpapers.json`：壁纸目录。`id`（同 `items.json` 里 `kind: "wallpaper"` 的条目）、`pattern`（`plain / stripe / dot / check / diamond / wainscot`）、`base` / `ink`（底色、花色，`#rrggbb`）、`scale`（图案一次重复的长度，m）、`cozy`（贴一间加的温馨度）。
+  - `garden.json`：非存档的庭院表现布局。`version` 为配置版本；`ground` 含平整范围与过渡范围的归一半径 `inner/outer`、最大允许地形高差 `maxRelief`、额外抬高余量 `lift`；`fence` 含椭圆半径 `rx/rz`、纵向圆心 `cz`、单段目标长度 `panelLength`、四向开口宽度 `gate` 和模型竖直比例 `heightScale`；`path` 含台阶前的 `start/end/step`；`branch` 是菜地支路的 `[x,z]` 控制点；`beds` 为花丛中心 `x/z` 与椭圆半径 `rx/rz`；`lanterns` 为庭院石灯数组，每项含 `x/z/scale`；`flowersPerBed` 是高画质目标密度。距离单位为米，坐标与小屋局部坐标一致，不改变 `yard.json` 的农作物和浇水数据。
+  - `garden.json.accents`：固定外观陈设，`pots/patio` 每项含 `model`（渲染模型别名，`flowerPlanter` 为程序方盆）、`x/y/z`、`scale`、可选 `yaw`、楼层标记 `floor` 与可选 `collide`；`windowBoxes` 每项含中心 `x/z`、底高 `y`、`width/depth/height` 与 `floor`。这些条目不写玩家家具 Property，位置都在家园局部坐标中。
 - `physics/`：每个模型的碰撞形状、尺寸与可站立面；新增模型必须同时登记 `model-colliders.json`。
 - `text/`：可轮换的内容文案；后续可以加 `loading-lines.*.json`、`catgirl-lines.*.json`。
 
@@ -128,3 +131,7 @@ data/
 4. `node build.mjs` 会递归复制整个 `data/`，不需要改构建脚本。
 5. 如果新增的是二进制素材，仍然要登记 `assets/manifest.json`；纯文本数据不需要素材清单。
 6. 格式发生变化时，同步更新本文件和相关设计文档。
+
+## 室内布局版本 2
+
+interior.json 的 version 与 Property.layoutVersion 标识默认房屋布置版本；partitions[] 每项包含 floor、rect、height，用家园局部米制坐标描述实心隔墙段，门洞由分段形成，walls、keepout 和 routeBlocks 使用相同边界。新旧家具升级依 starterLayout 执行：复用同类 uid 和 variant，优先库存，缺件补齐，多余回库存；layoutVersion 默认 0，完成后写 2，后续读取不再重排。旧默认浴缸移到二楼卫浴，保留洗澡互动。

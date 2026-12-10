@@ -44,4 +44,10 @@
   { "id": "wallpaper_night_sky", "name": "星夜壁纸", "price": 60, "sell": 30, "kind": "wallpaper", "desc": "深蓝底子上洒满小星星，适合贴在卧室。" },
   {"id": "turnip_soup", "name": "芜菁浓汤", "price": 28, "sell": 14, "kind": "food", "desc": "一起用收获的芜菁熬成的暖汤。", "needs": {"hunger": 30, "mood": 6}},
   {"id": "pumpkin_stew", "name": "南瓜炖菜", "price": 32, "sell": 16, "kind": "food", "desc": "一起慢炖的南瓜，香甜又暖胃。", "needs": {"hunger": 35, "mood": 7}}
+,
+  {"id":"kitchen_sink","name":"厨房水槽台","price":140,"sell":70,"kind":"furniture","desc":"浅木柜体配石色台面和水槽。"},
+  {"id":"fridge","name":"奶油色冰箱","price":180,"sell":90,"kind":"furniture","desc":"双门冰箱，让厨房更完整。"},
+  {"id":"vanity","name":"浴室洗手台","price":130,"sell":65,"kind":"furniture","desc":"带镜子的浅木洗手台。"},
+  {"id":"toilet","name":"坐便器","price":90,"sell":45,"kind":"furniture","desc":"圆润陶瓷坐便器。"},
+  {"id":"shower","name":"玻璃淋浴间","price":160,"sell":80,"kind":"furniture","desc":"浅色底盘配磨砂玻璃围合。"}
 ]

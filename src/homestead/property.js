@@ -14,6 +14,7 @@ export const PROPERTY_DEFAULT = {
   functional: [],
   farm: [],
   updatedAt: 0,
+  layoutVersion: 0,
 };
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -77,6 +78,7 @@ export function normalizeProperty(raw, data) {
     functional: Array.isArray(src.functional) ? src.functional.slice() : [],
     farm: cleanFarm(src.farm),
     updatedAt: Math.max(0, Math.floor(num(src.updatedAt))),
+    layoutVersion: Math.max(0, Math.floor(num(src.layoutVersion))),
   };
 }
 
@@ -90,6 +92,19 @@ export function completeProperty(p, data) {
     if (p.stock === null) p.stock = { ...(data?.starterStock || {}) };
   }
   p.stock = cleanStock(p.stock) || {};
+  if (data?.version >= 2 && p.layoutVersion < data.version) {
+    const remaining = [...p.furniture];
+    p.furniture = (data.starterLayout || []).map((s) => {
+      const i = remaining.findIndex((f) => f.id === s.id);
+      const old = i >= 0 ? remaining.splice(i, 1)[0] : null;
+      if (!old && p.stock[s.id] > 0) p.stock[s.id]--;
+      return { uid: old?.uid || nextUid(), id: s.id, floorId: s.floorId, roomId: null, x: s.x, z: s.z, yaw: s.yaw || 0, outdoor: false, variant: old?.variant || 'default' };
+    });
+    for (const f of remaining) p.stock[f.id] = (p.stock[f.id] || 0) + 1;
+    p.layoutVersion = data.version;
+    p.stock = cleanStock(p.stock) || {};
+    p.updatedAt++;
+  }
   p.wallpaper = cleanWallpaper(p.wallpaper);
   // Wallpaper only sticks to indoor rooms the cabin data knows about.
   if (data?.rooms) {

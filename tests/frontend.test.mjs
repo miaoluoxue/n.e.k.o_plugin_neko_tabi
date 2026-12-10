@@ -15,6 +15,7 @@ import { citySystem as shop } from '../src/city/city.js';
 import { interactSystem as interact } from '../src/interact/interact.js';
 import { createEvents } from '../src/core/events.js';
 import { bagRows } from '../src/ui/ui.js';
+import { filterBagRows } from '../src/ui/inventory-view.js';
 import { daylightMood, sunTimes, sunAltitudeAt } from '../src/world/daylight.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
 import { boundsOf, worldToMap, mapToWorld, fitScale, viewOffset, clampView, markersOf } from '../src/ui/worldmap.js';
@@ -28,11 +29,15 @@ import { collisionSystem as collision } from '../src/physics/collision.js';
 import { companionSystem as companion } from '../src/companion/companion.js';
 import { getActor, sameSpace, distance, trackActors, resetActorTracking } from '../src/core/actors.js';
 import { prepareCabinShell, cabinLayerOf } from '../src/render/cabin-shell.js';
+import { createCabinGarden } from '../src/render/cabin-garden.js';
+import { createCabinAccents, createCozyLantern } from '../src/render/cabin-accents.js';
+import { createHomeTerrain } from '../src/render/home-terrain.js';
 import { facingWalls, createRadiusCuller, createCutawayView } from '../src/render/cutaway-view.js';
 import { interiorSystem as interior } from '../src/interior/interior.js';
-import { roomOf } from '../src/homestead/property.js';
+import { roomOf, completeProperty, normalizeProperty } from '../src/homestead/property.js';
 import { furnitureSystem as furniture } from '../src/furniture/furniture.js';
 import { playerSystem } from '../src/player/player.js';
+import { applyOwnerPose } from '../src/render/owner-pose.js';
 const playerSystemSnapshot = (G) => playerSystem.snapshot.call(G.player, G);
 import { buildSpace, checkPlacement, snapToWall, snapYaw, collisionItems } from '../src/furniture/layout.js';
 import { MagicFX } from '../src/render/magic-fx.js';
@@ -1769,7 +1774,76 @@ test('only the companion system writes the catgirl position', () => {
 
 // --- T03 home Property + save v4 ---
 
-const homeData = JSON.parse(fs.readFileSync(new URL('../data/home/interior.json', import.meta.url), 'utf8'));
+const homeData = JSON.parse(fs.readFileSync(new URL('./fixtures/interior-v1.json', import.meta.url), 'utf8'));
+const cozyHomeData = JSON.parse(fs.readFileSync(new URL('../data/home/interior.json', import.meta.url), 'utf8'));
+
+test('owner bathing pose remains centred inside a rotated tub and resets when standing', () => {
+  const owner = new THREE.Group(), point = new THREE.Vector3();
+  const player = { pos: { x: 0, y: 0.3, z: 0 }, pose: 'lie', yaw: 0 };
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    player.yaw = yaw;
+    applyOwnerPose(owner, player, true);
+    owner.updateMatrixWorld(true);
+    for (const y of [0.2, 1.99]) {
+      point.set(0, y, 0).applyMatrix4(owner.matrixWorld);
+      assert.ok(Math.hypot(point.x, point.z) < 0.8, 'head and feet inside tub long axis');
+      assert.ok(Math.abs(point.y - 0.58) < 1e-6, 'lie flat at the water surface');
+      assert.ok(Math.abs(point.x * Math.cos(yaw) - point.z * Math.sin(yaw)) < 1e-6, 'follow the slot facing');
+    }
+  }
+  player.pose = 'stand';
+  applyOwnerPose(owner, player, false);
+  assert.deepEqual(owner.scale.toArray(), [1, 1, 1]);
+  assert.deepEqual(owner.position.toArray(), [0, 0.3, 0]);
+  assert.equal(owner.rotation.x, 0);
+});
+
+test('catgirl bath presentation stays centred with head above the rim and resets after bathing', async () => {
+  const { createCatgirlSprite } = await import('../src/render/catgirl-sprite.js');
+  const originalLoad = THREE.TextureLoader.prototype.loadAsync;
+  THREE.TextureLoader.prototype.loadAsync = async () => new THREE.Texture();
+  try {
+    const sprite = await createCatgirlSprite({ scene: new THREE.Scene() });
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(4, 6, 5);
+    const input = { x: 2, y: 0.3, z: -3, face: 0, speed: 0, dt: 0.01, camera, pose: 'bath' };
+    sprite.update(input);
+    sprite.mesh.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(sprite.mesh);
+    assert.equal(sprite.mesh.position.x, input.x);
+    assert.equal(sprite.mesh.position.z, input.z);
+    assert.equal(sprite.mesh.rotation.z, 0);
+    assert.ok(box.min.y < 0.88 && box.max.y > 0.88 && box.max.y < 1.4, 'lower body inside tub and head visible');
+    input.pose = 'stand';
+    sprite.update(input);
+    assert.deepEqual(sprite.mesh.scale.toArray(), [1, 1, 1]);
+    assert.ok(sprite.mesh.position.y > input.y);
+  } finally { THREE.TextureLoader.prototype.loadAsync = originalLoad; }
+});
+
+test('cozy layout migration retains owned pieces and variants, keeps the bathtub and runs once', () => {
+  const old = completeProperty(normalizeProperty({ packed: false, furniture: null }, homeData), homeData);
+  old.furniture[0].variant = 'sage';
+  old.furniture.push({ uid: 'f100', id: 'bookshelf', floorId: '1F', x: -4, z: 0, yaw: 0, variant: 'walnut' });
+  old.furniture.push({ uid: 'f101', id: 'chair', floorId: '1F', x: -3, z: 0, yaw: 0 });
+  const bedUid = old.furniture.find((f) => f.id === 'bed').uid;
+  const bathtubUid = old.furniture.find((f) => f.id === 'bathtub').uid;
+  const moved = completeProperty(normalizeProperty(old, cozyHomeData), cozyHomeData);
+  assert.equal(moved.layoutVersion, 2);
+  assert.equal(moved.furniture.find((f) => f.id === 'bed').uid, bedUid);
+  assert.equal(moved.furniture.find((f) => f.id === 'bed').variant, 'sage');
+  assert.equal(moved.furniture.find((f) => f.id === 'bathtub').uid, bathtubUid);
+  assert.equal(moved.furniture.find((f) => f.id === 'bathtub').roomId, 'bathroom');
+  assert.ok(moved.furniture.some((f) => f.id === 'shower'));
+  assert.equal(moved.furniture.find((f) => f.id === 'bookshelf').variant, 'walnut');
+  assert.equal(new Set(moved.furniture.map((f) => f.uid)).size, moved.furniture.length);
+  const placed = moved.furniture.find((f) => f.id === 'sofa');
+  placed.x += 0.1;
+  const roundTrip = completeProperty(normalizeProperty(JSON.parse(JSON.stringify(moved)), cozyHomeData), cozyHomeData);
+  assert.deepEqual(roundTrip, moved, 'reload does not rearrange or grant furniture twice');
+  const empty = completeProperty(normalizeProperty({ ...moved, furniture: [], stock: {} }, cozyHomeData), cozyHomeData);
+  assert.equal(empty.furniture.length, 0, 'an already-upgraded empty home stays empty');
+});
 
 test('v3 homestead migrates to a v4 Property with starter furniture and stock', () => {
   const migrated = migrate({ version: 3, homestead: { packed: false, site: { x: 140, z: 300, yaw: 0 }, shellId: 'starter' } });
@@ -1917,6 +1991,307 @@ test('cabinLayerOf classifies every mesh of cabin_shell.glb into expected cutawa
   assert.equal(shell.layers.roof.name, 'cabin:roof');
   assert.equal(shell.layers['1F'].front.name, 'cabin:1F.front');
   assert.equal(shell.layers['2F'].floor.name, 'cabin:2F.floor');
+  const threshold = shell.colliders.find((c) => c.shape === 'platform' && Math.abs(c.x) < 0.01 && Math.abs(c.z - 1.9925) < 0.01 && Math.abs(c.top - 3.3) < 0.01);
+  assert.ok(threshold, 'the low balcony threshold is a walkable platform');
+  const previousG = collision.G;
+  collision.G = { world: { heightAt: () => 0 } };
+  collision.reset();
+  try {
+    collision.group('balcony-door-test').setItems(shell.colliders);
+    for (let z = 1.45; z <= 3.5; z += 0.05) {
+      const p = { x: 0, y: 3.27, z };
+      collision.resolve(p, 0.35, 1.6);
+      assert.ok(Math.abs(p.x) < 1e-6 && Math.abs(p.z - z) < 1e-6, 'the threshold cannot trap the avatar');
+      assert.ok(collision.groundAt(0, z, 4.02) >= 3.26, 'balcony passage keeps its supporting floor');
+    }
+  } finally {
+    collision.reset();
+    collision.G = previousG;
+  }
+  const rearGlass = new THREE.Box3().setFromObject(gltf.scene.getObjectByName('SM_BackWin1_Glass'));
+  assert.ok(rearGlass.max.y - rearGlass.min.y > 1.3, 'rear glass stands upright in its frame');
+  assert.ok(rearGlass.max.z - rearGlass.min.z < 0.001, 'rear glazing has one face instead of overlapping box faces');
+  const sideGlass = new THREE.Box3().setFromObject(gltf.scene.getObjectByName('SM_Win_R1_20_Glass'));
+  assert.ok(sideGlass.max.z - sideGlass.min.z > 1.1 && sideGlass.max.x - sideGlass.min.x < 0.001, 'side glazing faces the side wall');
+});
+
+test('porch supports meet ground and solid steps keep a continuous walking route after relocation', async () => {
+  const b = fs.readFileSync(new URL('../assets/models/structures/cabin_shell.glb', import.meta.url));
+  const src = (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')).scene;
+  const shell = prepareCabinShell(src);
+  const feet = [];
+  src.updateMatrixWorld(true);
+  src.traverse((o) => {
+    if (!o.isMesh || !/^SM_(PorchFoot_Base|EntryCheek_|PorchFloor)/.test(o.name)) return;
+    const box = new THREE.Box3().setFromObject(o);
+    assert.ok(box.min.y + shell.origin.y <= 0.001, `${o.name} reaches ground`);
+    if (o.name.startsWith('SM_PorchFoot_Base')) feet.push(o);
+  });
+  assert.equal(feet.length, 4);
+  assert.ok(Math.abs(shell.origin.y - 0.35) < 1e-5 && Math.abs(shell.origin.z + 2.0075) < 1e-5, 'porch edits preserve the cabin frame');
+  const savedG = collision.G;
+  collision.G = { world: { heightAt: () => 0 } };
+  collision.reset();
+  const group = collision.group('porch-test').setItems(shell.colliders);
+  const walk = (offsetX = 0, offsetY = 0, offsetZ = 0) => {
+    for (const x of [-1.4, 0, 1.4]) {
+      let y = offsetY;
+      for (let z = 7.1; z >= 2.55; z -= 0.025) {
+        const p = { x: offsetX + x, y, z: offsetZ + z };
+        collision.resolve(p, 0.35, 1.6);
+        assert.ok(Math.hypot(p.x - offsetX - x, p.z - offsetZ - z) < 1e-5, `step route at ${x}, ${z} stays clear`);
+        const next = collision.groundAt(p.x, p.z, y + 0.2, 0);
+        assert.ok(next >= y - 0.025 && next - y <= 0.13, 'solid treads lead up without holes or a tall lip');
+        y = next;
+      }
+      assert.ok(Math.abs(y - offsetY - 0.49) < 0.01, 'the landing keeps its original surface height');
+    }
+  };
+  try {
+    walk();
+    const side = { x: 2.48, y: 0, z: 3.8 };
+    collision.resolve(side, 0.35, 1.6);
+    assert.ok(Math.hypot(side.x - 2.48, side.z - 3.8) > 0.1, 'the visible side plinth is solid');
+    group.setTransform(100, 20, 200);
+    collision.G.world.heightAt = () => 20;
+    walk(100, 20, 200);
+    group.clear();
+    assert.equal(collision.groundAt(100, 206, 21, 0), 20, 'packing removes the stair platforms');
+  } finally {
+    collision.reset();
+    collision.G = savedG;
+  }
+});
+
+test('leveling a relocated yard removes the old slope foundation collision without moving again', async () => {
+  const { world3dSystem } = await import('../src/render/three-world.js');
+  const savedG = collision.G;
+  const G = { world: { heightAt: () => 0 }, homestead: { packed: false }, collision };
+  const renderer = {
+    homeTerrain: { active: false }, homeCabinItems: [], homePropItems: [],
+    homeFoundationItem: { shape: 'box', x: 0, z: 0, hw: 6, hd: 7, y0: -1, y1: 0.08 },
+  };
+  collision.G = G;
+  collision.reset();
+  const sync = () => world3dSystem.syncHomeColliders.call(renderer, G, { x: 100, z: 200 }, 0);
+  const probe = () => {
+    const p = { x: 100, y: 0, z: 207.1 };
+    collision.resolve(p, 0.35, 1.6);
+    return Math.hypot(p.x - 100, p.z - 207.1);
+  };
+  try {
+    sync();
+    assert.ok(probe() > 0.1, 'the slope fallback is present when leveling is unavailable');
+    renderer.homeTerrain.active = true;
+    sync();
+    assert.ok(probe() < 1e-6, 'a level lawn has no invisible eight-centimetre wall');
+    const handles = collision.group('home:cabin').handles;
+    sync();
+    assert.equal(collision.group('home:cabin').handles, handles, 'stable frames do not rebuild collision groups');
+    renderer.homeTerrain.active = false;
+    sync();
+    assert.ok(probe() > 0.1);
+    G.homestead.packed = true;
+    sync();
+    assert.ok(probe() < 1e-6, 'packing clears the fallback too');
+  } finally {
+    collision.reset();
+    collision.G = savedG;
+  }
+});
+
+test('garden fences keep four walkable gates and farm stands clear, then move and pack with the home', async () => {
+  const load = async (path) => {
+    const b = fs.readFileSync(new URL(`../${path}`, import.meta.url));
+    return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')).scene;
+  };
+  const models = {};
+  for (const [key, id] of Object.entries({ fence: 'bld_fence_picket', flower: 'plant_flower_2', bush: 'plant_bush_1' })) {
+    models[key] = { scene: await load(`assets/${manifest[id].file}`) };
+  }
+  const homeGroup = new THREE.Group();
+  homeGroup.add(prepareCabinShell(await load('assets/models/structures/cabin_shell.glb')).model);
+  const yard = JSON.parse(fs.readFileSync(new URL('../data/home/yard.json', import.meta.url)));
+  const layout = JSON.parse(fs.readFileSync(new URL('../data/home/garden.json', import.meta.url)));
+  const world = { models, homeGroup, homePropItems: [] };
+  const G = { world: { heightAt: () => 0, isWater: () => false }, farm: { yard }, state: { settings: { mute: true } } };
+  const before = JSON.stringify(G.state);
+  const garden = createCabinGarden(world, G, layout);
+  garden.sync({ x: 0, z: 0 }, 0);
+  const savedG = collision.G;
+  collision.G = G;
+  collision.reset();
+  const group = collision.group('garden-test').setItems(world.homePropItems);
+  const clear = (x, z, y = 0) => {
+    const p = { x, y, z };
+    collision.resolve(p, 0.3, 1.2);
+    assert.ok(Math.hypot(p.x - x, p.z - z) < 1e-6, `walkable at ${x}, ${z}`);
+  };
+  try {
+    for (let offset = -1; offset <= 1; offset += 0.25) {
+      for (let d = -1; d <= 1; d += 0.25) {
+        clear(offset, layout.fence.cz + layout.fence.rz + d);
+        clear(offset, layout.fence.cz - layout.fence.rz + d);
+        clear(layout.fence.rx + d, layout.fence.cz + offset);
+        clear(-layout.fence.rx + d, layout.fence.cz + offset);
+      }
+    }
+    for (let z = layout.path.start; z <= layout.path.end; z += 0.2) clear(0, z);
+    for (const plot of yard.plots) {
+      clear(plot.x - yard.box.w / 2 - yard.stand, plot.z);
+      clear(plot.x + yard.box.w / 2 + yard.stand, plot.z);
+    }
+    const panel = world.homePropItems.find((item) => item.shape === 'box');
+    const hit = { x: panel.x, y: 0, z: panel.z };
+    collision.resolve(hit, 0.3, 1.2);
+    assert.ok(Math.hypot(hit.x - panel.x, hit.z - panel.z) > 0.1, 'the visible fence blocks walking');
+    const children = [...garden.root.children];
+    garden.sync({ x: 0, z: 0 }, 0);
+    assert.deepEqual(garden.root.children, children, 'stable frames do not rebuild the garden');
+    const flowers = garden.root.children.filter((o) => o.name === 'garden:flower');
+    garden.setQuality('low');
+    assert.ok(flowers.every((o) => o.count < o.userData.fullCount && !o.castShadow));
+    garden.setQuality('high');
+    assert.ok(flowers.every((o) => o.count === o.userData.fullCount));
+    group.clear();
+    clear(panel.x, panel.z);
+    G.world.heightAt = () => 4;
+    homeGroup.position.set(100, 4, 200);
+    garden.sync({ x: 100, z: 200 }, 4);
+    assert.notEqual(garden.root.children[0], children[0], 'a new site rebuilds terrain fitting');
+    group.setTransform(100, 4, 200).setItems(world.homePropItems);
+    clear(panel.x, panel.z);
+    const moved = { x: 100 + panel.x, y: 4, z: 200 + panel.z };
+    collision.resolve(moved, 0.3, 1.2);
+    assert.ok(Math.hypot(moved.x - 100 - panel.x, moved.z - 200 - panel.z) > 0.1, 'fence collisions follow the relocated garden');
+    assert.equal(JSON.stringify(G.state), before, 'garden rendering does not write the save or audio settings');
+  } finally {
+    collision.reset();
+    collision.G = savedG;
+  }
+});
+
+test('cabin accents leave doors and balcony routes clear, follow cutaways and share lantern lighting', async () => {
+  const models = {};
+  for (const [key, id] of Object.entries({ patioPlant: 'furn_plant', patioTable: 'furn_coffee_table', patioDining: 'furn_dining_table', patioChair: 'furn_chair', flower: 'plant_flower_2', flowerPatch: 'plant_flower_4' })) {
+    const b = fs.readFileSync(new URL(`../assets/${manifest[id].file}`, import.meta.url));
+    models[key] = { scene: (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')).scene };
+  }
+  const lantern = createCozyLantern();
+  models.gardenLantern = { scene: lantern.scene };
+  const front1 = new THREE.Group(), front2 = new THREE.Group();
+  const world = { models, homeGroup: new THREE.Group(), homePropItems: [], gardenLanternShade: lantern.shade, cabinOutdoor: { visible: true }, cabinShell: { layers: { '1F': { front: front1 }, '2F': { front: front2 } } } };
+  const G = { interior: { cutaway: { floor: '1F' } }, state: { settings: { mute: true } } };
+  const saved = JSON.stringify(G.state);
+  const layout = JSON.parse(fs.readFileSync(new URL('../data/home/garden.json', import.meta.url)));
+  const accents = createCabinAccents(world, G, layout.accents);
+  assert.equal(world.homePropItems.length, 9, 'five solid furnishings and four window boxes');
+  assert.equal(accents.root.children.length, 4, 'one static batch per visibility section');
+  const previousG = collision.G;
+  collision.G = G;
+  collision.reset();
+  const group = collision.group('accent-test').setItems(world.homePropItems);
+  const clear = (x, y, z) => {
+    const p = { x, y, z };
+    collision.resolve(p, 0.3, 1.2);
+    assert.ok(Math.hypot(p.x - x, p.z - z) < 1e-6, `accent passage at ${x}, ${z}`);
+  };
+  try {
+    for (let z = 1.5; z <= 7; z += 0.1) clear(0, 0.49, z);
+    for (let x = -1.5; x <= 1.5; x += 0.25) for (let z = 1.8; z <= 4.6; z += 0.2) clear(x, 3.35, z);
+    const table = world.homePropItems[2];
+    const hit = { x: table.x, y: 3.35, z: table.z };
+    collision.resolve(hit, 0.3, 1.2);
+    assert.ok(Math.hypot(hit.x - table.x, hit.z - table.z) > 0.1, 'the visible table is solid');
+    group.setTransform(100, 20, 200);
+    clear(table.x, 3.35, table.z);
+    const moved = { x: table.x + 100, y: 23.35, z: table.z + 200 };
+    collision.resolve(moved, 0.3, 1.2);
+    assert.ok(Math.hypot(moved.x - table.x - 100, moved.z - table.z - 200) > 0.1, 'furnishings follow the home transform');
+    group.clear();
+    clear(moved.x, moved.y, moved.z);
+    world.cabinOutdoor.visible = false;
+    front1.visible = false;
+    accents.syncVisibility();
+    assert.equal(accents.groups.balcony.visible, false);
+    assert.equal(accents.groups.upperWindow.visible, false);
+    assert.equal(accents.groups.lowerWindow.visible, false);
+    G.interior.cutaway.floor = '2F';
+    accents.syncVisibility();
+    assert.equal(accents.groups.balcony.visible, true);
+    assert.equal(accents.groups.upperWindow.visible, true);
+    front2.visible = false;
+    accents.syncVisibility();
+    assert.equal(accents.groups.upperWindow.visible, false);
+    world.cabinOutdoor.visible = true;
+    accents.syncVisibility();
+    assert.ok(Object.values(accents.groups).every((o) => o.visible));
+    accents.setQuality('low');
+    assert.ok(Object.values(accents.groups).every((o) => !o.children[0].castShadow));
+    accents.setQuality('high');
+    assert.ok(Object.values(accents.groups).every((o) => o.children[0].castShadow));
+    accents.updateLight(0);
+    assert.equal(lantern.shade.emissiveIntensity, 0);
+    accents.updateLight(1);
+    assert.equal(lantern.shade.emissiveIntensity, 0.8);
+    assert.equal(JSON.stringify(G.state), saved, 'rendering preserves the save and mute setting');
+  } finally {
+    collision.reset();
+    collision.G = previousG;
+  }
+});
+
+test('yard leveling shares a flat surface, preserves platforms and restores terrain when packed or moved', () => {
+  const layout = JSON.parse(fs.readFileSync(new URL('../data/home/garden.json', import.meta.url)));
+  const world = {
+    rawHeightAt(x, z) { return 20 + x * 0.015 + z * 0.02; },
+    heightAt(x, z) { const raw = this.rawHeightAt(x, z); return this.groundPatch?.sample(x, z, raw) ?? raw; },
+  };
+  const state = { homestead: { site: { x: 0, z: 0 } }, settings: { mute: true } };
+  const saved = JSON.stringify(state);
+  const terrain = createHomeTerrain({ world, state }, layout);
+  terrain.sync({ x: 0, z: 0 }, true);
+  assert.ok(terrain.active);
+  for (let x = -10; x <= 10; x += 2) {
+    for (let z = -6; z <= 10; z += 2) {
+      if (Math.hypot(x / layout.fence.rx, (z - layout.fence.cz) / layout.fence.rz) < 1) {
+        assert.ok(Math.abs(world.heightAt(x, z) - terrain.level) < 1e-8, 'the lawn and farm use the same flat height');
+      }
+    }
+  }
+  assert.equal(world.heightAt(100, 100), world.rawHeightAt(100, 100));
+  const edge = layout.fence.rx * layout.ground.outer;
+  assert.ok(Math.abs(world.heightAt(edge - 0.001, layout.fence.cz) - world.heightAt(edge + 0.001, layout.fence.cz)) < 0.001, 'the raised bank joins the natural ground continuously');
+  const ref = { heightAt: world.rawHeightAt, groundAt: () => 25 };
+  terrain.connectReference(ref, null);
+  assert.equal(ref.heightAt(0, 0), terrain.level);
+  assert.equal(ref.groundAt(0, 0, 30, 0.7), 25, 'existing higher platforms are preserved');
+  terrain.sync({ x: 0, z: 0 }, false);
+  assert.equal(world.heightAt(0, 0), world.rawHeightAt(0, 0), 'packing restores the old lawn height');
+  terrain.sync({ x: 100, z: 200 }, true);
+  assert.equal(world.heightAt(0, 0), world.rawHeightAt(0, 0), 'moving restores the former site');
+  assert.equal(world.heightAt(100, 200), terrain.level);
+  assert.equal(JSON.stringify(state), saved, 'leveling is derived without save mutations');
+  const unsafe = { rawHeightAt: () => 0, heightAt: () => 0 };
+  const water = createHomeTerrain({ world: unsafe }, layout);
+  water.sync({ x: 0, z: 0 }, true);
+  assert.equal(water.active, false, 'water is not filled in');
+  unsafe.rawHeightAt = (x) => 20 + x;
+  water.sync({ x: 1, z: 0 }, true);
+  assert.equal(water.active, false, 'steep sites are not raised into a high platform');
+  const material = new THREE.MeshStandardMaterial();
+  let compiled = 0;
+  let userCompile = () => { compiled++; };
+  let userKey = () => 'original-terrain';
+  const compile = function (shader, renderer) { userCompile.call(this, shader, renderer); };
+  const key = function () { return userKey.call(this) + ':reference'; };
+  Object.defineProperty(material, 'onBeforeCompile', { configurable: true, get: () => compile, set: (fn) => { userCompile = fn; } });
+  Object.defineProperty(material, 'customProgramCacheKey', { configurable: true, get: () => key, set: (fn) => { userKey = fn; } });
+  terrain.attachMesh(new THREE.Mesh(new THREE.PlaneGeometry(), material));
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>' };
+  material.onBeforeCompile(shader, null);
+  assert.equal(compiled, 1, 'accessor-backed reference compile hooks remain intact without recursion');
+  assert.ok(material.customProgramCacheKey().includes('original-terrain:reference'));
 });
 
 function interiorGame(site = { x: 300, z: 292, yaw: 0 }, packed = false) {
@@ -2264,6 +2639,137 @@ test('createCutawayView coordinates layer hiding, camera clamp, fog veil and 20m
 // --- T05 furniture placement + one item catalog ---
 const furnitureSpecs = JSON.parse(fs.readFileSync(new URL('../data/home/furniture.json', import.meta.url), 'utf8'));
 const specOf = (id) => furnitureSpecs.find((e) => e.id === id) || null;
+
+test('cozy living kitchen and L-shaped bathroom keep every furnished approach reachable', async () => {
+  const { buildRoutes, findRoute, clear } = await import('../src/interior/path.js');
+  const { localToCabin } = await import('../src/furniture/layout.js');
+  const space = buildSpace(cozyHomeData);
+  const pieces = cozyHomeData.starterLayout.map((f, i) => ({ ...f, uid: `cozy${i}` }));
+  const routes = buildRoutes(cozyHomeData, pieces, specOf);
+  for (const f of pieces) {
+    const res = checkPlacement(space, f, specOf(f.id), pieces, specOf);
+    assert.equal(res.ok, true, `${f.id}: ${res.reason}`);
+    for (const slot of specOf(f.id).use?.slots || []) {
+      const target = localToCabin(f, ...slot.approach);
+      const start = f.floorId === '2F' ? [3.4, -3.1] : [0, 1.2];
+      const path = findRoute(routes[f.floorId], ...start, target.x, target.z);
+      const ends = [...start, target.x, target.z];
+      let previous = start;
+      for (const point of path) {
+        assert.ok(clear(routes[f.floorId], ...previous, point.x, point.z, ends), `approach to ${f.id} has no wall or furniture crossing`);
+        previous = [point.x, point.z];
+      }
+    }
+  }
+  assert.equal(roomOf(cozyHomeData, '2F', 3.4, -3.1).id, 'lounge', 'stairs arrive outside the bathroom');
+  assert.equal(roomOf(cozyHomeData, '2F', 1.15, -2.8).id, 'bathroom');
+  assert.equal(roomOf(cozyHomeData, '2F', 4.15, -5.25).id, 'bathroom');
+});
+
+test('interior finishes retain colour variants and late reference hooks, while room lighting follows cutaway and packing', async () => {
+  const { createInteriorFinish, createRoomLighting } = await import('../src/render/interior-finish.js');
+  const grain = new THREE.Texture();
+  const finish = createInteriorFinish(grain);
+  const wood = new THREE.MeshStandardMaterial({ name: 'M_Wood_Warm' });
+  const plain = finish.material(wood);
+  const tinted = finish.material(plain, 'furniture', '#6b4a33');
+  assert.equal(tinted.map, grain);
+  assert.equal(tinted.color.getHexString(), '6b4a33');
+  assert.equal(finish.material(wood), plain, 'default instances share the refined material');
+  let hooks = 0;
+  finish.connectReference(() => { hooks++; });
+  const floor = finish.cutaway('SM_Floor_2F', wood);
+  assert.equal(hooks, 3, 'lazy cutaway materials connect after reference initialization');
+  assert.equal(finish.cutaway('SM_WinInset_1', new THREE.MeshStandardMaterial({ name: 'M_Interior_Dark' })), null);
+  const shader = { vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <map_fragment>' };
+  floor.onBeforeCompile(shader);
+  assert.ok(shader.fragmentShader.includes('roomWet') && shader.fragmentShader.includes('float seam'));
+  const renderer = { homeGroup: new THREE.Group(), cabinShell: { interiorFinish: finish } };
+  const lighting = createRoomLighting(renderer);
+  const G = { interior: { cutaway: { active: true, floor: '1F' } }, homestead: { packed: false, data: cozyHomeData }, state: { settings: { mute: true }, time: { secondsOfDay: 79200 } } };
+  const before = JSON.stringify(G.state);
+  lighting.update(G, { night: 1 });
+  const high = lighting.lights[0].intensity;
+  assert.ok(high > 0 && lighting.lights.every((l) => !l.castShadow));
+  G.interior.cutaway.floor = '2F';
+  lighting.update(G, { night: 1 });
+  assert.ok(lighting.lights.every((l) => l.position.y > 4));
+  lighting.setQuality('low');
+  lighting.update(G, { night: 1 });
+  assert.ok(lighting.lights[0].intensity < high);
+  G.homestead.packed = true;
+  lighting.update(G, { night: 1 });
+  assert.ok(lighting.lights.every((l) => l.intensity === 0));
+  G.homestead.packed = false;
+  G.interior.cutaway.active = false;
+  lighting.update(G, { day: 1 });
+  assert.ok(lighting.lights.every((l) => l.intensity === 0));
+  assert.equal(renderer.homeGroup.children.length, 2, 'floor switches reuse one fixed two-light pool');
+  assert.equal(JSON.stringify(G.state), before, 'rendering preserves clock and mute');
+});
+
+test('remodelled cabin walls keep full collision height while its cutaway uses low partitions', async () => {
+  const buf = fs.readFileSync(new URL('../assets/models/structures/cabin_shell.glb', import.meta.url));
+  const gltf = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+  const shell = prepareCabinShell(gltf.scene, null, cozyHomeData);
+  const inner = shell.walls.filter((w) => w.side === 'inner');
+  assert.equal(inner.filter((w) => w.floor === '1F').length, 0);
+  assert.equal(inner.length, cozyHomeData.partitions.length);
+  for (const p of cozyHomeData.partitions) {
+    const [x0, z0, x1, z1] = p.rect;
+    const wall = inner.find((w) => Math.abs(w.x0 - x0) < 1e-5 && Math.abs(w.z0 - z0) < 1e-5 && Math.abs(w.x1 - x1) < 1e-5 && Math.abs(w.z1 - z1) < 1e-5);
+    assert.ok(wall, 'render geometry matches the placement boundary');
+    assert.ok(Math.abs(wall.y1 - wall.y0 - p.height) < 1e-5);
+  }
+  const material = shell.layers['2F'].inner.children[0].material;
+  const shader = { vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>' };
+  material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /transformed.y=min/);
+  assert.ok(inner.some((w) => w.y1 - w.y0 > 2.3), 'visual cutaway retains full-height physical walls');
+  assert.equal(shell.colliders.length, 135);
+});
+
+test('interior openings have solid inner trim on all sides and both floors', async () => {
+  const { interiorFrames } = await import('../src/render/cabin-openings.js');
+  const buf = fs.readFileSync(new URL('../assets/models/structures/cabin_shell.glb', import.meta.url));
+  const { scene } = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+  const shell = prepareCabinShell(scene, null, cozyHomeData);
+  const frames = interiorFrames(scene);
+  assert.deepEqual([...new Set(frames.map((f) => f.key))].sort(), ['1F.back', '1F.front', '1F.left', '1F.right', '2F.back', '2F.front', '2F.left', '2F.right']);
+  for (const f of frames) {
+    f.geometry.computeBoundingBox();
+    const box = f.geometry.boundingBox;
+    assert.ok(box.max.distanceTo(box.min) > 0.03);
+    assert.equal(f.material.transparent, false);
+    assert.ok([...f.geometry.attributes.position.array].every(Number.isFinite));
+  }
+  assert.equal(shell.interiorFinish.cutaway('SM_SliderCurtain_1', new THREE.MeshStandardMaterial()), null);
+  assert.equal(shell.interiorFinish.cutaway('SM_Win_F2_L_Shutter_1', new THREE.MeshStandardMaterial()), null);
+});
+
+test('removed doorway stub leaves no visual partition or invisible collision', () => {
+  for (const list of [cozyHomeData.partitions, cozyHomeData.walls, cozyHomeData.routeBlocks]) {
+    assert.ok(!list.some((p) => p.floor === '2F' && p.rect[0] <= 0.65 && p.rect[2] >= 0.65 && p.rect[1] <= -0.2 && p.rect[3] >= -0.2));
+  }
+});
+
+test('room fixture batching preserves model bounds and transparent glass', async () => {
+  const { createInteriorFinish } = await import('../src/render/interior-finish.js');
+  for (const id of ['kitchen_sink', 'fridge', 'vanity', 'toilet', 'shower']) {
+    const buf = fs.readFileSync(new URL(`../assets/models/furniture/interior/${id}.glb`, import.meta.url));
+    const { scene } = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+    const before = new THREE.Box3().setFromObject(scene);
+    createInteriorFinish().furniture(scene);
+    const after = new THREE.Box3().setFromObject(scene);
+    assert.ok(before.min.distanceTo(after.min) < 1e-5 && before.max.distanceTo(after.max) < 1e-5, id);
+    assert.ok(scene.children.length <= 6, 'bounded draw calls per fixture');
+    if (id === 'shower') {
+      const glass = scene.children.find((m) => m.material.transparent).material;
+      assert.equal(glass.depthWrite, false);
+      assert.ok(glass.opacity < 0.3 && glass.forceSinglePass);
+    }
+  }
+});
 
 function furnitureGame() {
   const ctx = interiorGame({ x: 300, z: 292, yaw: 0 }, false);
@@ -3335,8 +3841,10 @@ test('wallpaper faces come from the cabin walls, split by room, with window and 
   assert.ok(faces.every((f) => f.t1 - f.t0 >= 0.05 && f.y1 > f.y0 && f.y0 >= f.floorY - 1e-6));
   // Back wall of the kitchen: papered beside the window, open where the window glass is.
   assert.ok(covers(faces, 'kitchen', 'z', -5.888, 0, 1.9));
-  assert.equal(covers(faces, 'kitchen', 'z', -5.888, -2.8, 1.9), false, 'window gap');
-  assert.ok(covers(faces, 'kitchen', 'z', -5.888, -2.8, 0.9), 'sill under the window');
+  assert.equal(covers(faces, 'kitchen', 'z', -5.888, -3.4, 1.9), false, 'left rear window gap follows its frame');
+  assert.equal(covers(faces, 'kitchen', 'z', -5.888, 3.3, 1.9), false, 'right rear window gap follows its frame');
+  assert.ok(covers(faces, 'kitchen', 'z', -5.888, -2.8, 1.9), 'the former misplaced opening is closed');
+  assert.ok(covers(faces, 'kitchen', 'z', -5.888, -3.4, 0.9), 'sill under the window');
   assert.equal(covers(faces, 'hall', 'z', 1.868, 0, 1.5), false, 'front door gap');
   // Partitions are papered on both sides, each side for the room it faces.
   assert.ok(covers(faces, 'bedroom', 'x', -1.092, -2, 4.2));
@@ -3854,4 +4362,83 @@ test('photo presentation cannot enter autosave and driven cameras pause all simu
   photo.close(G);
   assert.ok(cleared >= 3);
   assert.equal(G.time.now, 87600);
+});
+
+
+test('cutaway suppresses incompatible screen AO for one render and restores it even on failure', async () => {
+  const { world3dSystem } = await import('../src/render/three-world.js');
+  const scenePass = { ao: true };
+  let ended = 0;
+  const view = { ready: true, cutaway: { active: true, beginRender() {}, endRender() { ended++; } }, ref: { G: { post: { pipe: { scenePass } } }, render() { assert.equal(scenePass.ao, false); } } };
+  world3dSystem.render.call(view, {});
+  assert.equal(scenePass.ao, true);
+  view.ref.render = () => { assert.equal(scenePass.ao, false); throw Error('render failure'); };
+  assert.throws(() => world3dSystem.render.call(view, {}), /render failure/);
+  assert.equal(scenePass.ao, true);
+  assert.equal(ended, 2);
+  view.cutaway.active = false;
+  view.ref.render = () => assert.equal(scenePass.ao, true);
+  world3dSystem.render.call(view, {});
+});
+
+
+test('inventory filters preserve separate home stock and real item counts through a save round trip', () => {
+  const state = defaultSave();
+  state.settings.mute = true;
+  state.economy.inventory = { bread: 2, flower: 1, missing: 9 };
+  state.homestead.stock = { chair: 2, rug: 1, wallpaper_sakura_dot: 1, unknown: 4 };
+  const before = JSON.stringify(state);
+  const items = [
+    { id: 'bread', name: 'Bread', kind: 'food' }, { id: 'flower', name: 'Flower', kind: 'gift' },
+    { id: 'chair', name: 'Chair', kind: 'furniture' }, { id: 'rug', name: 'Rug', kind: 'furniture' },
+    { id: 'wallpaper_sakura_dot', name: 'Wallpaper', kind: 'wallpaper' },
+  ];
+  const restored = migrate(JSON.parse(before));
+  const G = { economy: restored.economy, homestead: { property: restored.homestead }, city: { items, item: (id) => items.find((r) => r.id === id) }, t: (key) => key };
+  const rows = bagRows(G);
+  assert.deepEqual(filterBagRows(rows, 'furniture').map((r) => [r.id, r.count]), [['chair', 2], ['rug', 1], ['wallpaper_sakura_dot', 1]]);
+  assert.deepEqual(filterBagRows(rows, 'items').map((r) => [r.id, r.count]), [['bread', 2], ['flower', 1]]);
+  assert.equal(filterBagRows(rows, 'all').length, 5);
+  assert.equal(JSON.stringify(state), before, 'render filtering cannot change the saved stock');
+  assert.equal(restored.settings.mute, true);
+});
+
+
+test('balcony patio clears the original shell planters, window boxes and rails using real model bounds', async () => {
+  const load = async (file) => {
+    const b = fs.readFileSync(new URL(`../assets/${file}`, import.meta.url));
+    return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')).scene;
+  };
+  const shell = await load(manifest.cabin_shell.file);
+  const prepared = prepareCabinShell(shell, null, cozyHomeData);
+  const offset = new THREE.Vector3(prepared.origin.x, prepared.origin.y, prepared.origin.z);
+  const obstacles = [];
+  let floor;
+  shell.updateMatrixWorld(true);
+  shell.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const box = new THREE.Box3().setFromObject(mesh).translate(offset);
+    if (/^SM_(Planter_[LR]|GlassPanel_)/.test(mesh.name)) obstacles.push({ name: mesh.name, box });
+    if (mesh.name === 'SM_Balcony_TileFloor') floor = box;
+  });
+  const layout = JSON.parse(fs.readFileSync(new URL('../data/home/garden.json', import.meta.url)));
+  for (const item of layout.accents.windowBoxes.filter((r) => r.floor === '2F')) {
+    obstacles.push({ name: 'window flower box', box: new THREE.Box3(new THREE.Vector3(item.x - item.width / 2, item.y, item.z - item.depth / 2), new THREE.Vector3(item.x + item.width / 2, item.y + item.height, item.z + item.depth / 2)) });
+  }
+  assert.ok(floor);
+  const boxes = [];
+  for (const item of layout.accents.patio) {
+    const scene = await load(manifest[item.model === 'patioChair' ? 'furn_chair' : 'furn_dining_table'].file);
+    const group = new THREE.Group(); group.add(scene);
+    group.position.set(item.x, item.y, item.z); group.rotation.y = item.yaw || 0; group.scale.setScalar(item.scale);
+    group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(group);
+    for (const obstacle of obstacles) assert.equal(box.intersectsBox(obstacle.box), false, `${item.model} intersects ${obstacle.name}`);
+    assert.ok(Math.abs(box.min.y - floor.max.y) < 0.02, `${item.model} feet sit on the balcony`);
+    assert.ok(box.min.x > floor.min.x + 0.1 && box.max.x < floor.max.x - 0.1 && box.min.z > floor.min.z + 0.1 && box.max.z < floor.max.z - 0.1, `${item.model} stays inside the railing`);
+    assert.ok(box.max.x < -1.8, 'central door passage remains clear including owner radius');
+    for (const other of boxes) assert.equal(box.intersectsBox(other), false, 'patio pieces do not intersect');
+    boxes.push(box);
+  }
+  assert.equal(boxes.length, 3);
 });

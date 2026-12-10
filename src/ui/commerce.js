@@ -1,4 +1,5 @@
 // Shop and bag rendering, actions and inventory rows.
+import { renderInventory } from './inventory-view.js';
 import { reportHostEvent } from '../plugin/host-events.js';
 
 const KIND_ORDER = { food: 0, gift: 1, seed: 2, material: 3, furniture: 4, wallpaper: 5 };
@@ -43,7 +44,9 @@ export const commerceMethods = {
     if (this.G.mapOpen) this.closeWorldMap();
     if (this.G.titleOpen || this.G.shopOpen) return false;
     if (this.G.journalOpen) this.closeJournal();
+    if (this.G.settingsOpen) this.closeSettings();
     this.G.bagOpen = true;
+    document.getElementById('hud')?.setAttribute('data-bag-open', 'true');
     this.G.input?.clear?.();
     this.el.bag.hidden = false;
     this.renderBag();
@@ -53,6 +56,7 @@ export const commerceMethods = {
 
   closeBag() {
     this.G.bagOpen = false;
+    document.getElementById('hud')?.removeAttribute('data-bag-open');
     this.G.input?.clear?.();
     if (this.el.bag) this.el.bag.hidden = true;
     this.G.events.emit('bag:closed');
@@ -62,79 +66,7 @@ export const commerceMethods = {
     const G = this.G;
     if (!this.el.bagList) return;
     if (this.el.bagCoins) this.el.bagCoins.textContent = String(Math.round(G.economy?.coins ?? 0));
-    this.el.bagList.textContent = '';
-    const rows = bagRows(G);
-    if (!rows.length) {
-      const li = document.createElement('li');
-      li.className = 'bag-empty';
-      li.textContent = G.t('bag.empty');
-      this.el.bagList.append(li);
-      return;
-    }
-    let lastKind = '';
-    for (const row of rows) {
-      if (row.kind !== lastKind) {
-        lastKind = row.kind;
-        const head = document.createElement('li');
-        head.className = 'bag-group';
-        head.textContent = G.t(KIND_LABEL[row.kind] || 'bag.kind.material');
-        this.el.bagList.append(head);
-      }
-      const li = document.createElement('li');
-      li.className = 'shop-item';
-      const info = document.createElement('div');
-      const name = document.createElement('b');
-      name.textContent = row.name;
-      const owned = document.createElement('span');
-      owned.textContent = G.t('shop.owned', { n: row.count });
-      info.append(name, owned);
-      if (row.desc) {
-        const desc = document.createElement('span');
-        desc.className = 'bag-desc';
-        desc.textContent = row.desc;
-        info.append(desc);
-      }
-      if (row.effect) {
-        const effect = document.createElement('span');
-        effect.className = 'bag-effect';
-        effect.textContent = row.effect;
-        info.append(effect);
-      }
-      if (row.kind === 'material' && row.sell > 0) {
-        const sell = document.createElement('span');
-        sell.className = 'bag-sell';
-        sell.textContent = G.t('bag.sellHint', { price: row.sell });
-        info.append(sell);
-      }
-      const actions = document.createElement('div');
-      actions.className = 'shop-actions';
-      if (row.kind === 'food' || row.kind === 'gift') {
-        const use = document.createElement('button');
-        use.className = 'shop-use';
-        use.dataset.item = row.id;
-        use.textContent = G.t(row.kind === 'food' ? 'shop.feed' : 'shop.gift', { n: row.count });
-        use.addEventListener('click', async () => {
-          const result = await G.commands?.run('economy.use', { id: row.id });
-          if (!result?.ok) G.log(G.t('bag.useFailed'));
-          this.renderBag();
-          this.updateCoins();
-        });
-        actions.append(use);
-      }
-      if (row.kind === 'furniture' || row.kind === 'wallpaper') {
-        const place = document.createElement('button');
-        place.className = 'shop-use';
-        place.dataset.item = row.id;
-        place.textContent = G.t(row.kind === 'wallpaper' ? 'bag.paper' : 'bag.place');
-        place.addEventListener('click', async () => {
-          const result = await G.commands?.run('furniture.build', { open: true, id: row.id });
-          if (result?.ok) this.closeBag();
-        });
-        actions.append(place);
-      }
-      li.append(info, actions);
-      this.el.bagList.append(li);
-    }
+    renderInventory(this, G, bagRows(G));
   },
 
   openShop(shopId) {
@@ -296,6 +228,8 @@ export const commerceMethods = {
   },
 
   updateCoins() {
+    const coins = Math.round(this.G.economy?.coins ?? 0);
+    if (this.G.bagOpen && this.el.bagCoins) this.el.bagCoins.textContent = String(coins);
     if (this.el.coins) {
       this.el.coins.textContent = this.G.t('hud.coins', { n: Math.round(this.G.economy?.coins ?? 0) });
     }

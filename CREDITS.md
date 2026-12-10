@@ -20,6 +20,7 @@ The complete asset list with paths, authors, licences and sources is `assets/man
 - **Nekotabi contributors** — the 16 cabin furniture models in `assets/models/furniture/` (bed, nightstand, wardrobe, desk, chair, dining table, sofa, coffee table, TV stand, bookshelf, stove, bathtub, floor lamp, rug, plant, cat bed), built from bevelled boxes in the cabin_shell palette. CC0.
 - KayKit packs by Kay Lousberg — CC0. Trees, bushes, grass, broom and barrels.
 - Quaternius packs — CC0. Willow, flowers, fantasy house, fence, bench, crate and cat.
+- Garden flower clusters and fern foliage reuse the existing Quaternius CC0 assets registered as `plant_flower_4` and `plant_fern_1`; their sources and embedded leaf texture are retained in the asset manifests.
 - Quaternius structure packs — CC0. Market stand/stalls, dock, boat, windmill, gazebo, bell tower, well, guard tower. Sources listed in `assets/manifest.json`.
 - Kenney Survival Kit — CC0. Signpost model. Source listed in `assets/manifest.json`.
 - Poly by Google — CC BY 3.0. Maple tree (`tree_maple_1`).
@@ -28,3 +29,8 @@ The complete asset list with paths, authors, licences and sources is `assets/man
 ## Excluded
 
 Character models, character portraits, character outfit cards, original title lettering and any Wandering Witch IP are not part of this project. See `docs/07-ASSETS-LICENSING.md`.
+
+- 室内水槽台、冰箱、洗手台、坐便器和淋浴围合：Nekotabi contributors，Apache-2.0，项目原生三维构件，登记于主素材清单。
+
+- **Tabler Icons** — MIT, Tabler contributors. Vendored outline UI icons in `assets/ui/icons/tabler/`; original licence retained in that directory. Source: https://github.com/tabler/tabler-icons .
+- **Nekotabi contributors** — original cream and pink cat-ear UI accent, Apache-2.0, registered in the asset manifest.

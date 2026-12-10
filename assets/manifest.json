@@ -1,4 +1,159 @@
 {
+  "furn_kitchen_sink": {
+    "file": "models/furniture/interior/kitchen_sink.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      1.39,
+      1.168,
+      0.753
+    ],
+    "tris": 1172,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Tile_Cream",
+      "M_Trim_White",
+      "M_Brass",
+      "M_Metal_Dark"
+    ],
+    "clips": []
+  },
+  "furn_fridge": {
+    "file": "models/furniture/interior/fridge.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      0.82,
+      1.82,
+      0.814
+    ],
+    "tris": 756,
+    "materials": [
+      "M_Trim_White",
+      "M_Metal_Dark",
+      "M_Brass"
+    ],
+    "clips": []
+  },
+  "furn_vanity": {
+    "file": "models/furniture/interior/vanity.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      1.06,
+      1.74,
+      0.64
+    ],
+    "tris": 1388,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Tile_Cream",
+      "M_Trim_White",
+      "M_Brass",
+      "M_Water",
+      "M_Mirror"
+    ],
+    "clips": []
+  },
+  "furn_toilet": {
+    "file": "models/furniture/interior/toilet.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      0.58,
+      0.871,
+      0.788
+    ],
+    "tris": 1080,
+    "materials": [
+      "M_Trim_White",
+      "M_Water",
+      "M_Brass"
+    ],
+    "clips": []
+  },
+  "furn_shower": {
+    "file": "models/furniture/interior/shower.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      1.25,
+      2.063,
+      1.25
+    ],
+    "tris": 1380,
+    "materials": [
+      "M_Trim_White",
+      "M_Tile_Cream",
+      "M_Metal_Dark",
+      "M_Brass",
+      "M_Glass"
+    ],
+    "clips": []
+  },
+  "plant_flower_4": {
+    "file": "majo/models/nature/plants/plant_flower_4.glb",
+    "type": "model",
+    "license": "CC0",
+    "author": "Quaternius",
+    "source": "Quaternius Ultimate Nature Pack, https://quaternius.com/packs/ultimatenature.html",
+    "scale": 1,
+    "size": [
+      0.48,
+      0.8,
+      0.6
+    ],
+    "tris": 200,
+    "materials": [
+      "stem",
+      "petal",
+      "center"
+    ],
+    "clips": [],
+    "notes": "Existing reference nature asset reused for low garden and window-box flower clusters."
+  },
+  "plant_fern_1": {
+    "file": "majo/models/nature/plants/plant_fern_1.glb",
+    "type": "model",
+    "license": "CC0",
+    "author": "Quaternius",
+    "source": "Quaternius Stylized Nature MegaKit (Standard), https://quaternius.itch.io/stylized-nature-megakit",
+    "scale": 1,
+    "size": [
+      1.4,
+      0.42,
+      1.31
+    ],
+    "tris": 288,
+    "materials": [
+      "leaves"
+    ],
+    "clips": [],
+    "notes": "Existing reference fern reused as low garden foliage; preserve embedded alpha-cut leaf texture."
+  },
+  "cabin_wood_grain": {
+    "file": "textures/cabin/wood-grain.png",
+    "type": "texture",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original cabin surface texture for Nekotabi",
+    "notes": "Shared fine horizontal timber grain; tinted for cream siding, blue shutters and warm wood trim; projected in cabin-local metres."
+  },
   "tree_pine_1": {
     "file": "models/nature/trees/tree_pine_1.glb",
     "type": "model",
@@ -2053,5 +2208,215 @@
     ],
     "clips": [],
     "notes": "furniture; origin at floor centre of footprint, front faces +Z, metres"
+  },
+  "ui_tabler_backpack": {
+    "file": "ui/icons/tabler/backpack.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/backpack.svg"
+  },
+  "ui_tabler_bolt": {
+    "file": "ui/icons/tabler/bolt.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/bolt.svg"
+  },
+  "ui_tabler_bowl": {
+    "file": "ui/icons/tabler/bowl.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/bowl.svg"
+  },
+  "ui_tabler_chevron_right": {
+    "file": "ui/icons/tabler/chevron-right.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/chevron-right.svg"
+  },
+  "ui_tabler_cloud_rain": {
+    "file": "ui/icons/tabler/cloud-rain.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/cloud-rain.svg"
+  },
+  "ui_tabler_compass": {
+    "file": "ui/icons/tabler/compass.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/compass.svg"
+  },
+  "ui_tabler_device_floppy": {
+    "file": "ui/icons/tabler/device-floppy.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/device-floppy.svg"
+  },
+  "ui_tabler_feather": {
+    "file": "ui/icons/tabler/feather.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/feather.svg"
+  },
+  "ui_tabler_gift": {
+    "file": "ui/icons/tabler/gift.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/gift.svg"
+  },
+  "ui_tabler_heart": {
+    "file": "ui/icons/tabler/heart.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/heart.svg"
+  },
+  "ui_tabler_home": {
+    "file": "ui/icons/tabler/home.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/home.svg"
+  },
+  "ui_tabler_map": {
+    "file": "ui/icons/tabler/map.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/map.svg"
+  },
+  "ui_tabler_moon": {
+    "file": "ui/icons/tabler/moon.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/moon.svg"
+  },
+  "ui_tabler_notebook": {
+    "file": "ui/icons/tabler/notebook.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/notebook.svg"
+  },
+  "ui_tabler_package": {
+    "file": "ui/icons/tabler/package.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/package.svg"
+  },
+  "ui_tabler_paw": {
+    "file": "ui/icons/tabler/paw.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/paw.svg"
+  },
+  "ui_tabler_plant": {
+    "file": "ui/icons/tabler/plant.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/plant.svg"
+  },
+  "ui_tabler_settings": {
+    "file": "ui/icons/tabler/settings.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/settings.svg"
+  },
+  "ui_tabler_star": {
+    "file": "ui/icons/tabler/star.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/star.svg"
+  },
+  "ui_tabler_tools_kitchen_2": {
+    "file": "ui/icons/tabler/tools-kitchen-2.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/tools-kitchen-2.svg"
+  },
+  "ui_tabler_walk": {
+    "file": "ui/icons/tabler/walk.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/walk.svg"
+  },
+  "ui_tabler_wallpaper": {
+    "file": "ui/icons/tabler/wallpaper.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/wallpaper.svg"
+  },
+  "ui_tabler_x": {
+    "file": "ui/icons/tabler/x.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/x.svg"
+  },
+  "ui_cozy_cat_ear": {
+    "file": "ui/cozy/cat-ear.png",
+    "type": "image",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi UI accent"
+  },
+  "ui_tabler_cloud_storm": {
+    "file": "ui/icons/tabler/cloud-storm.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/cloud-storm.svg"
+  },
+  "ui_tabler_cloud": {
+    "file": "ui/icons/tabler/cloud.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/cloud.svg"
+  },
+  "ui_tabler_mist": {
+    "file": "ui/icons/tabler/mist.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/mist.svg"
+  },
+  "ui_tabler_snowflake": {
+    "file": "ui/icons/tabler/snowflake.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/snowflake.svg"
+  },
+  "ui_tabler_sun": {
+    "file": "ui/icons/tabler/sun.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/sun.svg"
+  },
+  "ui_tabler_wind": {
+    "file": "ui/icons/tabler/wind.svg",
+    "type": "image",
+    "license": "MIT",
+    "author": "Tabler contributors",
+    "source": "https://github.com/tabler/tabler-icons/blob/main/icons/outline/wind.svg"
   }
 }

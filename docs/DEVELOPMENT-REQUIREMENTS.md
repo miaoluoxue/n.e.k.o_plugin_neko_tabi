@@ -105,7 +105,7 @@
 - 静态：`node --check`、`ruff`、素材清单、IP 关键词。
 - 所有测试用一次性存档，不碰玩家存档。
 - 当前自动化：frontend 74 + reference 6 + sprite 1，共 81 项，另有家具目录 2 项；前端 `npm run test:frontend`，参考素材/精灵 `npm run test:reference`、`npm run test:sprite`，家具 `npm run test:furniture`；后端 `python -m unittest discover -s tests -p 'test_backend_memory.py' -v`。
-- 浏览器验收目前是手工/无头 Playwright 脚本，尚未纳入 CI；每次改渲染、输入或 UI 都要至少跑一次。
+- GitHub Actions 的 Nekotabi CI 在 PR、main 推送及手动运行时检查 Node 22/24、Python 3.11/3.13、构建产物、素材与 Chromium 双地图启动；SwiftShader 不代替硬件性能、视觉或实体手柄验收。分支保护可选 CI gate。
 - 提交前至少跑：语法、单测、存档往返、素材审计、`npm run build`。
 
 ## 11. 性能

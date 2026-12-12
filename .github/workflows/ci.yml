@@ -1,0 +1,189 @@
+name: Nekotabi CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: nekotabi-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check application and test syntax
+        run: git ls-files -z -- 'src/*.js' '*.mjs' | xargs -0 -r -n1 node --check
+      - name: Run all Node suites with coverage
+        run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=results.xml tests/*.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit-node-${{ matrix.node }}
+          path: results.xml
+          retention-days: 7
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m compileall -q backend tools tests __init__.py
+      - run: python -c "import tomllib; tomllib.load(open('plugin.toml','rb'))"
+      - run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - name: Audit JSON, systems, assets and distribution
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess, gzip
+          root = pathlib.Path('dist').resolve()
+          def check(path):
+              file = (root / path).resolve()
+              if not file.is_relative_to(root) or not file.is_file() or not file.stat().st_size:
+                  raise ValueError(path)
+              return file
+          def unique(pairs):
+              result = dict(pairs)
+              if len(result) != len(pairs): raise ValueError('Duplicate JSON key')
+              return result
+          for name in subprocess.check_output(['git','ls-files','-z','*.json']).decode().split('\0'):
+              if name:
+                  print(name)
+                  json.loads(pathlib.Path(name).read_text(encoding='utf-8'), object_pairs_hook=unique)
+          for entry in json.loads(check('systems.manifest.json').read_text()): check(entry['path'])
+          for id, asset in json.loads(check('assets/manifest.json').read_text()).items():
+              if not all(asset.get(k) for k in ('file','author','license','source')): raise ValueError(id)
+              check('assets/' + asset['file'])
+          for name in ['index.html','styles.css','src/app/main.js','vendor/three/three.module.js','data/world/terrain.bin']: check(name)
+          with gzip.open(check('assets/_terrain_cache/neko.gz')) as f:
+              if not f.read(): raise ValueError('empty terrain')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  browser:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        world: [flat, reference]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: npx --no-install playwright-core install --with-deps chromium --only-shell
+      - name: Exercise built game in WebGL2
+        env:
+          WORLD: ${{ matrix.world }}
+        run: |
+          python3 -m http.server 5190 --bind localhost --directory dist >server.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl -fsS --retry 8 --retry-connrefused http://localhost:5190/ -o /dev/null
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright-core';
+          import assert from 'node:assert/strict';
+          const flat = process.env.WORLD === 'flat';
+          const browser = await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const page = await browser.newPage({viewport:{width:640,height:420}});
+            page.setDefaultTimeout(240000);
+            const errors = [];
+            page.on('pageerror', e => errors.push(e.message));
+            page.on('console', m => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push(m.text()); });
+            page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(`${r.status()} ${r.url()}`); });
+            await page.goto('http://localhost:5190/' + (flat ? '?world=flat' : ''), {waitUntil:'domcontentloaded'});
+            await page.waitForFunction(() => window.NEKOTABI?.world3d?.ready && window.NEKOTABI?.saveNow);
+            await page.locator('#title-start').press('Enter');
+            await page.waitForFunction(() => !NEKOTABI.titleOpen && NEKOTABI.world3d.renderer.info.render.calls > 0);
+            const stats = await page.evaluate(() => {
+              const w = NEKOTABI.world3d, gl = w.renderer.getContext();
+              return {ref:!!(w.refMode && w.ref), gl:gl instanceof WebGL2RenderingContext && !gl.isContextLost(), rig:!!w.ownerRig, ...w.renderer.info.render};
+            });
+            console.log(stats);
+            assert.equal(stats.ref, !flat);
+            assert.ok(stats.gl && stats.rig && stats.calls > 0 && stats.triangles > 0);
+            if (flat) {
+              await page.keyboard.press('i');
+              await page.waitForFunction(() => NEKOTABI.bagOpen);
+              await page.keyboard.press('Escape');
+              await page.waitForFunction(() => !NEKOTABI.bagOpen);
+              await page.keyboard.press('m');
+              await page.waitForFunction(() => NEKOTABI.mapOpen && NEKOTABI.world3d.mapBase?.canvas);
+              await page.keyboard.press('Escape');
+              await page.waitForFunction(() => !NEKOTABI.mapOpen);
+              await page.evaluate(() => NEKOTABI.localeChange('en'));
+              assert.equal(await page.evaluate(() => NEKOTABI.saveNow()), true);
+              await page.reload({waitUntil:'domcontentloaded'});
+              await page.waitForFunction(() => window.NEKOTABI?.world3d?.ready && NEKOTABI.locale === 'en');
+              await page.locator('#title-continue').waitFor();
+            }
+            assert.deepEqual(errors, []);
+          } finally { await browser.close(); }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: server-${{ matrix.world }}
+          path: server.log
+          retention-days: 7
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [frontend, backend, build, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all jobs to pass
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length == 4 and all(. == "success")' <<< "$RESULTS"

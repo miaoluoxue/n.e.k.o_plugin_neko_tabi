@@ -654,5 +654,16 @@
   "map.travelFailed": "暂时无法传送，请回到来源法阵 6 米内，在室外下扫帚并退出其他活动。",
   "map.travelGo": "传送到这里",
   "map.travelHere": "你现在就站在这个法阵上。",
-  "log.teleportNoDest": "还没有其他点亮的传送法阵，先去探索吧。"
+  "log.teleportNoDest": "还没有其他点亮的传送法阵，先去探索吧。",
+  "room.bathroom": "洗手间 / 淋浴间",
+  "data.item.kitchen_sink.name": "厨房水槽台",
+  "data.item.kitchen_sink.desc": "浅木柜体配石色台面和水槽。",
+  "data.item.fridge.name": "奶油色冰箱",
+  "data.item.fridge.desc": "双门冰箱，让厨房更完整。",
+  "data.item.vanity.name": "浴室洗手台",
+  "data.item.vanity.desc": "带镜子的浅木洗手台。",
+  "data.item.toilet.name": "坐便器",
+  "data.item.toilet.desc": "圆润陶瓷坐便器。",
+  "data.item.shower.name": "玻璃淋浴间",
+  "data.item.shower.desc": "浅色底盘配磨砂玻璃围合。"
 }

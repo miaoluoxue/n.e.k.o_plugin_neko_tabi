@@ -13,6 +13,7 @@ export const worldSystem = {
   _acc: 0,
 
   async init(G) {
+    this.groundPatch = null;
     const metaRes = await fetch('data/world/world-slice.json');
     if (!metaRes.ok) throw new Error(`world-slice.json: ${metaRes.status}`);
     this.data = await metaRes.json();
@@ -72,6 +73,11 @@ export const worldSystem = {
   },
 
   heightAt(x, z) {
+    const raw = this.rawHeightAt(x, z);
+    return this.groundPatch?.sample(x, z, raw) ?? raw;
+  },
+
+  rawHeightAt(x, z) {
     const d = this.data;
     if (!d || !this.heights) return 0;
     const { x0, z0 } = d.bounds;

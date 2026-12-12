@@ -11,7 +11,7 @@ const GHOST_BAD = new THREE.MeshBasicMaterial({ color: 0xf08a8a, transparent: tr
 const HOVER = new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.35, depthWrite: false });
 // A fixed pool: the scene's light count never changes, so switching lamps never recompiles shaders.
 const LAMP_POOL = 2;
-const LAMP_GAIN = 22;
+const LAMP_GAIN = 9;
 
 function glowTexture() {
   const c = document.createElement('canvas');
@@ -58,7 +58,7 @@ export function createFurnitureView(world3d) {
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: tex, color: 0xffd59a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    glow.scale.set(0.9, 0.9, 1);
+    glow.scale.set(0.3, 0.3, 1);
     glow.userData.noCull = true;
     group.add(light, glow);
     lamps.push({ light, glow });
@@ -80,7 +80,8 @@ export function createFurnitureView(world3d) {
     const file = world3d.manifest?.[key]?.file;
     if (!file || !world3d.loader) { models.set(key, null); return null; }
     const p = world3d.loader.loadAsync(`assets/${file}`).then((gltf) => {
-      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      world3d.cabinShell?.interiorFinish?.furniture(gltf.scene);
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = !o.material.transparent; } });
       models.set(key, gltf.scene);
       built.rev = -1;
       return gltf.scene;
@@ -108,7 +109,7 @@ export function createFurnitureView(world3d) {
       const obj = src.clone(true);
       // Only tall pieces cast shadows: low ones barely show one indoors and each caster is another draw.
       const caster = spec.size[1] >= 1.2;
-      obj.traverse((o) => { if (o.isMesh) o.castShadow = caster; });
+      obj.traverse((o) => { if (o.isMesh) o.castShadow = caster && !o.material.transparent; });
       applyVariant(obj, fur?.variant?.(f.variant || 'default')?.swaps);
       obj.position.set(f.x, floorY[f.floorId] ?? 0, f.z);
       obj.rotation.y = f.yaw || 0;
@@ -131,8 +132,8 @@ export function createFurnitureView(world3d) {
       const key = `${o.material.uuid}|${hex}`;
       let m = tinted.get(key);
       if (!m) {
-        m = o.material.clone();
-        m.color?.set(hex);
+        m = world3d.cabinShell?.interiorFinish?.material(o.material, 'furniture', hex) || o.material.clone();
+        if (!world3d.cabinShell?.interiorFinish) m.color?.set(hex);
         tinted.set(key, m);
       }
       o.material = m;
@@ -219,6 +220,7 @@ export function createFurnitureView(world3d) {
 
     // Windows glow warm after dark while someone is home, so the cabin reads as lived-in from outside.
     syncWindows(G, dark) {
+      if (world3d.cabinLighting) return;
       if (!windowMats) {
         windowMats = [];
         world3d.cabinShell?.model?.traverse?.((o) => {
@@ -266,7 +268,7 @@ export function createFurnitureView(world3d) {
         light.color.set(L.color || '#ffd9a0');
         light.distance = L.range || 6;
         light.intensity = (L.intensity || 1) * LAMP_GAIN * level;
-        glow.material.opacity = 0.8 * level;
+        glow.material.opacity = 0.35 * level;
       }
     },
 

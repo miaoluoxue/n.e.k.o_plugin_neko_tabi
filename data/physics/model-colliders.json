@@ -1,4 +1,19 @@
 {
+  "furn_kitchen_sink": {
+    "shape": "box"
+  },
+  "furn_fridge": {
+    "shape": "box"
+  },
+  "furn_vanity": {
+    "shape": "box"
+  },
+  "furn_toilet": {
+    "shape": "box"
+  },
+  "furn_shower": {
+    "shape": "box"
+  },
   "_default": { "shape": "box" },
   "tree_pine_1": { "shape": "cylinder", "radius": 0.42, "height": 7.2 },
   "tree_broadleaf_1": { "shape": "cylinder", "radius": 0.5, "height": 6.2 },
@@ -8,6 +23,8 @@
   "tree_giant_ancient": { "shape": "cylinder", "radius": 1.2, "height": 21 },
   "plant_bush_1": { "shape": "cylinder", "radius": 0.65, "height": 1.0 },
   "plant_flower_2": { "shape": "none" },
+  "plant_flower_4": { "shape": "none" },
+  "plant_fern_1": { "shape": "none" },
   "plant_grass_1": { "shape": "none" },
   "cabin_shell": { "shape": "compound" },
   "bld_house_fantasy": { "shape": "box" },

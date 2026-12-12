@@ -1,5 +1,5 @@
 // Carryable cabin: the single owner of the home Property (site, floors, furniture, stock).
-import { normalizeProperty, completeProperty, cloneProperty, roomOf } from './property.js';
+import { normalizeProperty, completeProperty, cloneProperty, roomOf, propertyLayout, migratePropertyLayout } from './property.js';
 
 export const homesteadSystem = {
   name: 'homestead',
@@ -12,6 +12,7 @@ export const homesteadSystem = {
   get shellId() { return this.property.shellId; },
 
   async init(G) {
+    this.G = G;
     G.homestead = this;
     try {
       const res = await fetch('data/home/interior.json');
@@ -32,8 +33,17 @@ export const homesteadSystem = {
   },
 
   // Replaces the Property from a saved (v3 or v4) homestead section.
-  load(raw, data = this.data) {
-    this.property = completeProperty(normalizeProperty(raw, data), data);
+  load(raw, data = this.data, options = {}) {
+    const current = data?.current || data;
+    let property = completeProperty(normalizeProperty(raw, current), current);
+    if (options.upgradeLayout) {
+      if (this.G?.world3d?.ready) return { ok: false, reason: 'reload' };
+      const result = migratePropertyLayout(property, current, options.specOf);
+      if (!result.ok) return result;
+      property = result.property;
+    }
+    this.data = propertyLayout(current, property);
+    this.property = completeProperty(property, this.data);
     return this.property;
   },
 

@@ -1,6 +1,10 @@
 // Merges the exported catgirl cabin shell into an outdoor mesh and a lazy layered cutaway.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createCabinFinish, cabinDetailGeometry, finishCabinGeometry } from './cabin-materials.js';
+import { repairCabinSource } from './cabin-repairs.js';
+import { createInteriorFinish } from './interior-finish.js';
+import { interiorFrames } from './cabin-openings.js';
 
 const KEEP = new Set(['position', 'normal', 'uv', 'color']);
 const FLOOR_KEYS = ['floor', 'ring', 'inner', 'front', 'back', 'left', 'right'];
@@ -16,6 +20,8 @@ function colliderKind(name) {
   if (/^SM_PorchFloor$/.test(name)) return 'platform';
   if (/^SM_Stair_\d+$/.test(name)) return 'platform';
   if (/^SM_EntryStep_\d+$/.test(name)) return 'platform';
+  if (/^SM_(PorchFoot_Base|EntryCheek|EntryCap)/.test(name)) return 'box';
+  if (name === 'SM_Wall_Front_2F_Sill') return 'platform';
   if (/^SM_Wall_/.test(name)) return 'box';
   if (/^SM_Part_/.test(name)) return 'box';
   if (/^SM_Win_.*_Glass$/.test(name)) return 'box';
@@ -48,8 +54,15 @@ export function cabinLayerOf(name, box) {
   return `${floor}.inner`;
 }
 
-function cleanGeometry(o) {
-  let g = o.geometry.clone();
+function cleanGeometry(o, cutaway = false) {
+  let g;
+  if (cutaway && /^SM_Part_/.test(o.name)) {
+    o.geometry.computeBoundingBox();
+    const box = o.geometry.boundingBox, size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+    const height = Math.min(1.05, size.y);
+    g = new THREE.BoxGeometry(size.x, height, size.z);
+    g.translate(center.x, box.min.y + height / 2, center.z);
+  } else g = cabinDetailGeometry(o);
   g.applyMatrix4(o.matrixWorld);
   if (g.index) g = g.toNonIndexed();
   for (const name of Object.keys(g.attributes)) if (!KEEP.has(name)) g.deleteAttribute(name);
@@ -57,7 +70,7 @@ function cleanGeometry(o) {
   if (!g.getAttribute('uv')) {
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
   }
-  return g;
+  return finishCabinGeometry(g, o);
 }
 
 function pushToBucket(buckets, mat, g) {
@@ -82,21 +95,21 @@ function mergeBuckets(buckets, targetGroup, castShadow = true) {
     if (!geo) {
       for (const g of list) {
         const mesh = new THREE.Mesh(g, material);
-        mesh.castShadow = castShadow;
-        mesh.receiveShadow = true;
+        mesh.castShadow = castShadow && !material.transparent;
+        mesh.receiveShadow = !material.transparent;
         targetGroup.add(mesh);
       }
       continue;
     }
     const mesh = new THREE.Mesh(geo, material);
-    mesh.castShadow = castShadow;
-    mesh.receiveShadow = true;
+    mesh.castShadow = castShadow && !material.transparent;
+    mesh.receiveShadow = !material.transparent;
     targetGroup.add(mesh);
     for (const g of list) if (g !== geo) g.dispose();
   }
 }
 
-function buildCutawayGroups(src, origin) {
+function buildCutawayGroups(src, origin, finish) {
   src.updateMatrixWorld(true);
   const cutaway = new THREE.Group();
   cutaway.name = 'cabin-cutaway';
@@ -122,30 +135,44 @@ function buildCutawayGroups(src, origin) {
   const tmpBox = new THREE.Box3();
   src.traverse((o) => {
     if (!o.isMesh || !o.geometry) return;
+    if (o.userData.interiorHeader) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
     const key = cabinLayerOf(o.name, tmpBox);
     if (!key) return;
-    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    const original = Array.isArray(o.material) ? o.material[0] : o.material;
+    const mat = finish.cutaway(o.name, original);
     if (!mat) return;
     const entry = byKey.get(key);
     if (!entry) return;
-    pushToBucket(entry.buckets, mat, cleanGeometry(o));
-    if (key.startsWith('1F.')) pushToBucket(whole.buckets, mat, cleanGeometry(o));
+    pushToBucket(entry.buckets, mat, cleanGeometry(o, true));
+    if (key.startsWith('1F.')) pushToBucket(whole.buckets, mat, cleanGeometry(o, true));
   });
+  for (const frame of interiorFrames(src)) {
+    const mat = finish.material(frame.material);
+    pushToBucket(byKey.get(frame.key).buckets, mat, frame.geometry);
+    if (frame.key.startsWith('1F.')) pushToBucket(whole.buckets, mat, frame.geometry.clone());
+  }
   for (const [key, { group, buckets }] of byKey) {
     if (buckets.size) mergeBuckets(buckets, group, key !== '1F.whole' && !key.endsWith('.inner'));
   }
   return { cutaway, layers };
 }
 
-export function prepareCabinShell(src) {
+export function prepareCabinShell(src, grain = null, layout = null) {
+  const envelope = repairCabinSource(src, layout);
+  createCabinFinish(src, grain);
   src.updateMatrixWorld(true);
   const found = [];
+  const lamps = [];
   let doorZRaw = null;
   const buckets = new Map();
   src.traverse((o) => {
     if (!o.isMesh || /ground/i.test(o.name)) return;
+    if (/^SM_PorchLight_/.test(o.name)) {
+      o.geometry.computeBoundingBox();
+      lamps.push(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).getCenter(new THREE.Vector3()));
+    }
     const kind = colliderKind(o.name);
     if (kind || o.name === 'SM_Door') {
       o.geometry.computeBoundingBox();
@@ -161,10 +188,11 @@ export function prepareCabinShell(src) {
   const inner = new THREE.Group();
   mergeBuckets(buckets, inner);
 
-  const box = new THREE.Box3().setFromObject(inner);
+  const box = envelope.isEmpty() ? new THREE.Box3().setFromObject(inner) : envelope;
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const origin = { x: -center.x, y: -box.min.y, z: -center.z };
+  const interiorFinish = createInteriorFinish(grain, origin);
   inner.position.set(origin.x, origin.y, origin.z);
   const colliders = [];
   // Wall and partition boxes in the cabin-local frame, tagged with their cutaway layer, for wallpaper faces.
@@ -196,6 +224,11 @@ export function prepareCabinShell(src) {
         top: y1,
         thick: Math.max(0.12, y1 - y0),
       });
+      if (part.name === 'SM_PorchFloor') {
+        const hw = (b.max.x - b.min.x) / 2, hd = (b.max.z - b.min.z) / 2;
+        for (const side of [-1, 1]) colliders.push({ shape: 'box', x: x + side * (hw - 0.055), z, hw: 0.055, hd, y0, y1: y1 - 0.06 });
+        colliders.push({ shape: 'box', x, z: z + hd - 0.055, hw, hd: 0.055, y0, y1: y1 - 0.06 });
+      }
     } else if (part.kind === 'cylinder') {
       colliders.push({
         shape: 'cylinder', x, z,
@@ -215,13 +248,15 @@ export function prepareCabinShell(src) {
   root.name = 'cabin-shell';
   root.add(inner);
   let builtCutaway = null;
-  const ensureCutaway = () => (builtCutaway ??= buildCutawayGroups(src, origin));
+  const ensureCutaway = () => (builtCutaway ??= buildCutawayGroups(src, origin, interiorFinish));
   return {
     model: root,
     size,
     origin,
+    interiorFinish,
     colliders,
     walls,
+    lightAnchors: lamps.map((p) => ({ x: p.x + origin.x, y: p.y + origin.y, z: p.z + origin.z })),
     doorDist: doorZRaw === null ? size.z / 2 + 0.9 : doorZRaw + origin.z,
     parts: buckets.size,
     get cutaway() { return ensureCutaway().cutaway; },

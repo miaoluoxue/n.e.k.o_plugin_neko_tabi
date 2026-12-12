@@ -1,4 +1,159 @@
 {
+  "furn_kitchen_sink": {
+    "file": "models/furniture/interior/kitchen_sink.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      1.39,
+      1.168,
+      0.753
+    ],
+    "tris": 1172,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Tile_Cream",
+      "M_Trim_White",
+      "M_Brass",
+      "M_Metal_Dark"
+    ],
+    "clips": []
+  },
+  "furn_fridge": {
+    "file": "models/furniture/interior/fridge.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      0.82,
+      1.82,
+      0.814
+    ],
+    "tris": 756,
+    "materials": [
+      "M_Trim_White",
+      "M_Metal_Dark",
+      "M_Brass"
+    ],
+    "clips": []
+  },
+  "furn_vanity": {
+    "file": "models/furniture/interior/vanity.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      1.06,
+      1.74,
+      0.64
+    ],
+    "tris": 1388,
+    "materials": [
+      "M_Wood_Warm",
+      "M_Tile_Cream",
+      "M_Trim_White",
+      "M_Brass",
+      "M_Water",
+      "M_Mirror"
+    ],
+    "clips": []
+  },
+  "furn_toilet": {
+    "file": "models/furniture/interior/toilet.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      0.58,
+      0.871,
+      0.788
+    ],
+    "tris": 1080,
+    "materials": [
+      "M_Trim_White",
+      "M_Water",
+      "M_Brass"
+    ],
+    "clips": []
+  },
+  "furn_shower": {
+    "file": "models/furniture/interior/shower.glb",
+    "type": "model",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original Nekotabi interior fixture geometry",
+    "scale": 1,
+    "size": [
+      1.25,
+      2.063,
+      1.25
+    ],
+    "tris": 1380,
+    "materials": [
+      "M_Trim_White",
+      "M_Tile_Cream",
+      "M_Metal_Dark",
+      "M_Brass",
+      "M_Glass"
+    ],
+    "clips": []
+  },
+  "plant_flower_4": {
+    "file": "majo/models/nature/plants/plant_flower_4.glb",
+    "type": "model",
+    "license": "CC0",
+    "author": "Quaternius",
+    "source": "Quaternius Ultimate Nature Pack, https://quaternius.com/packs/ultimatenature.html",
+    "scale": 1,
+    "size": [
+      0.48,
+      0.8,
+      0.6
+    ],
+    "tris": 200,
+    "materials": [
+      "stem",
+      "petal",
+      "center"
+    ],
+    "clips": [],
+    "notes": "Existing reference nature asset reused for low garden and window-box flower clusters."
+  },
+  "plant_fern_1": {
+    "file": "majo/models/nature/plants/plant_fern_1.glb",
+    "type": "model",
+    "license": "CC0",
+    "author": "Quaternius",
+    "source": "Quaternius Stylized Nature MegaKit (Standard), https://quaternius.itch.io/stylized-nature-megakit",
+    "scale": 1,
+    "size": [
+      1.4,
+      0.42,
+      1.31
+    ],
+    "tris": 288,
+    "materials": [
+      "leaves"
+    ],
+    "clips": [],
+    "notes": "Existing reference fern reused as low garden foliage; preserve embedded alpha-cut leaf texture."
+  },
+  "cabin_wood_grain": {
+    "file": "textures/cabin/wood-grain.png",
+    "type": "texture",
+    "license": "Apache-2.0",
+    "author": "Nekotabi contributors",
+    "source": "Original cabin surface texture for Nekotabi",
+    "notes": "Shared fine horizontal timber grain; tinted for cream siding, blue shutters and warm wood trim; projected in cabin-local metres."
+  },
   "tree_pine_1": {
     "file": "models/nature/trees/tree_pine_1.glb",
     "type": "model",

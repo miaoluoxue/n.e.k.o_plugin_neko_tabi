@@ -151,6 +151,7 @@ export const companionSystem = {
     // Drop waypoints already reached (the last one is the goal itself).
     while (this._route.length > 1 && Math.hypot(this._route[0].x - me.x, this._route[0].z - me.z) < 0.15) this._route.shift();
     const w = this._route[0];
+    if (!w) return this.pos;
     I.toWorld(w.x, w.z, this._way);
     return this._way;
   },

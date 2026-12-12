@@ -6,6 +6,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { BroomFX } from './broom-fx.js';
 import { BroomAirTrail } from './broom-air-trail.js';
 import { prepareCabinShell } from './cabin-shell.js';
+import { loadCabinGrain } from './cabin-materials.js';
+import { createCabinLighting } from './cabin-lighting.js';
+import { createCabinGarden } from './cabin-garden.js';
+import { createHomeTerrain } from './home-terrain.js';
+import { createCabinAccents, createCozyLantern } from './cabin-accents.js';
+import { createRoomLighting } from './interior-finish.js';
+import { applyOwnerPose } from './owner-pose.js';
 import { createCutawayView } from './cutaway-view.js';
 import { createFurnitureView } from './furniture-view.js';
 import { createWallpaperView } from './wallpaper-view.js';
@@ -48,6 +55,12 @@ const MODEL_IDS = {
   bush: 'plant_bush_1',
   flower: 'plant_flower_2',
   grass: 'plant_grass_1',
+  flowerPatch: 'plant_flower_4',
+  fern: 'plant_fern_1',
+  patioPlant: 'furn_plant',
+  patioTable: 'furn_coffee_table',
+  patioDining: 'furn_dining_table',
+  patioChair: 'furn_chair',
 };
 
 const MODELS = {
@@ -80,6 +93,12 @@ const MODELS = {
   bush: 'assets/models/nature/plants/plant_bush_1.glb',
   flower: 'assets/models/nature/plants/plant_flower_2.glb',
   grass: 'assets/models/nature/plants/plant_grass_1.glb',
+  flowerPatch: 'assets/majo/models/nature/plants/plant_flower_4.glb',
+  fern: 'assets/majo/models/nature/plants/plant_fern_1.glb',
+  patioPlant: 'assets/models/furniture/furn_plant.glb',
+  patioTable: 'assets/models/furniture/furn_coffee_table.glb',
+  patioDining: 'assets/models/furniture/furn_dining_table.glb',
+  patioChair: 'assets/models/furniture/furn_chair.glb',
 };
 
 const SEASONS = {
@@ -242,6 +261,7 @@ export const world3dSystem = {
   },
 
   async setup(G) {
+    this.homeTerrain = null;
     this.canvas = document.getElementById('view');
     if (!this.canvas) throw new Error('missing canvas');
     const worldMode = new URLSearchParams(location.search).get('world');
@@ -317,6 +337,9 @@ export const world3dSystem = {
     await this.loadModels(G);
     await this.loadCabinHome(G);
     await this.loadCatgirlSprite(G);
+    this.homeTerrain = createHomeTerrain(G, this.gardenLayout);
+    this.homeTerrain?.sync(G.homestead?.site || G.world.data.home, !G.homestead?.packed);
+    this.homeTerrain?.attachMesh(this.terrain);
     this.placeHome(G);
     this.placeMarket(G);
     if (!this.refMode) {
@@ -377,6 +400,10 @@ export const world3dSystem = {
         ? { pixelRatio: 1.25, shadowSize: 2048, bloom: true, viewDist: 1600 }
         : { pixelRatio: 1.5, shadowSize: 2048, bloom: true, viewDist: 2400 };
     this.broomFx?.setQuality(quality);
+    this.cabinLighting?.setQuality?.(quality);
+    this.roomLighting?.setQuality?.(quality);
+    this.cabinGarden?.setQuality?.(quality);
+    this.cabinAccents?.setQuality?.(quality);
     this.userExposure = Math.min(1.2, Math.max(0.8, Number(s.exposure) || 1));
     const explicit = s.pixelRatio && s.pixelRatio !== 'auto' ? Number(s.pixelRatio) : 0;
     const manualRatio = explicit > 0
@@ -432,6 +459,11 @@ export const world3dSystem = {
       reserved: this.referenceReserved(G),
     });
     const refG = this.ref.G;
+    this.cabinLighting?.connectReference?.(refG.sky?.hookMaterial);
+    this.cabinShell?.interiorFinish?.connectReference?.(refG.sky?.hookMaterial);
+    this.cabinGarden?.connectReference?.(refG.sky?.hookMaterial);
+    this.cabinAccents?.connectReference?.(refG.sky?.hookMaterial);
+    this.homeTerrain?.connectReference(refG.world, refG.terrain?.mesh);
     refG.audio = {
       sfx: (name, opts = {}) => {
         const id = { hit_wood: 'hit_wood', wood_break: 'wood_break', rock_fall: 'wood_break' }[name];
@@ -670,6 +702,7 @@ export const world3dSystem = {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.terrain = new THREE.Mesh(geo, mat);
     this.terrain.receiveShadow = true;
+    this.homeTerrain?.attachMesh(this.terrain);
     this.scene.add(this.terrain);
   },
 
@@ -875,7 +908,8 @@ export const world3dSystem = {
   syncHomeColliders(G, site, y) {
     if (!G.collision) return;
     const packed = !!G.homestead?.packed;
-    const key = `${site.x.toFixed(2)},${site.z.toFixed(2)},${y.toFixed(2)},${packed ? 1 : 0}`;
+    const flat = !!this.homeTerrain?.active;
+    const key = `${site.x.toFixed(2)},${site.z.toFixed(2)},${y.toFixed(2)},${packed ? 1 : 0},${flat ? 1 : 0}`;
     if (key === this.homeColliderKey) return;
     this.homeColliderKey = key;
     for (const [id, items] of [['home:cabin', this.homeCabinItems], ['home:props', this.homePropItems]]) {
@@ -883,19 +917,29 @@ export const world3dSystem = {
       if (packed) group.clear();
       else {
         group.setTransform(site.x, y, site.z, 0);
-        group.setItems(items || []);
+        group.setItems(id === 'home:cabin' && !flat && this.homeFoundationItem ? [...(items || []), this.homeFoundationItem] : items || []);
       }
     }
   },
 
   async loadCabinHome(G) {
     this.cabinShell = null;
+    this.gardenLayout = null;
+    try {
+      const response = await fetch('data/home/garden.json');
+      if (response.ok) this.gardenLayout = await response.json();
+    } catch (err) { G.reportError?.('world3d:garden-data', err); }
     try {
       const gltf = await this.loader.loadAsync('assets/models/structures/cabin_shell.glb');
-      this.cabinShell = prepareCabinShell(gltf.scene);
+      let grain = null;
+      try { grain = await loadCabinGrain(); } catch (err) { G.reportError?.('world3d:cabin-grain', err); }
+      this.cabinShell = prepareCabinShell(gltf.scene, grain, G.homestead?.data);
     } catch (err) {
       G.reportError?.('world3d:cabin', err);
     }
+    const lantern = createCozyLantern();
+    this.models.gardenLantern = { scene: lantern.scene, scale: 1 };
+    this.gardenLanternShade = lantern.shade;
   },
 
   homeGround(G, site, hw, hd) {
@@ -910,6 +954,7 @@ export const world3dSystem = {
   },
 
   addHomeFoundation(gap, hw, hd) {
+    this.homeFoundation = null;
     if (gap < 0.12) return;
     const h = gap + 0.4;
     const mat = new THREE.MeshStandardMaterial({ color: 0x9a8f7d, roughness: 0.95, metalness: 0 });
@@ -918,6 +963,7 @@ export const world3dSystem = {
     base.castShadow = true;
     base.receiveShadow = true;
     this.homeGroup.add(base);
+    this.homeFoundation = base;
   },
 
   clearGroundAt(G, x, z, r, key) {
@@ -939,6 +985,16 @@ export const world3dSystem = {
   clearHomeGround(G) {
     const s = G.homestead?.site;
     if (!s || !this.ref) return;
+    if (G.homestead.packed) {
+      const prev = this.homeClear;
+      if (prev) {
+        this.ref.G?.flora?.grass?.restore?.(prev.x, prev.z, prev.r, 1.5);
+        this.ref.G?.flora?.regrowIn?.(prev.x, prev.z, prev.r, 1.5);
+        this.homeClear = null;
+        this.homeClearKey = null;
+      }
+      return;
+    }
     const key = `${s.x.toFixed(1)},${s.z.toFixed(1)}`;
     if (key === this.homeClearKey) return;
     const flora = this.ref.G?.flora;
@@ -948,23 +1004,26 @@ export const world3dSystem = {
       flora?.regrowIn?.(prev.x, prev.z, prev.r, 1.5);
     }
     const cabin = this.cabinShell?.size;
-    const r = (cabin ? Math.max(cabin.x, cabin.z) / 2 : 5.5) + 5.3;
+    const r = Math.max((cabin ? Math.max(cabin.x, cabin.z) / 2 : 5.5) + 5.3, this.cabinGarden?.radius || 0);
     this.clearGroundAt(G, s.x, s.z, r, null);
     this.homeClear = { x: s.x, z: s.z, r };
     this.homeClearKey = key;
   },
 
   homeProp(key, x, y, z, scale, rot, collide = true) {
-    this.addClone(this.homeGroup, key, x, y, z, scale, rot, { collide: false });
-    if (!collide || !this.G?.collision) return;
-    const id = MODEL_IDS[key];
-    this.homePropItems.push(...this.G.collision.itemsFor(id, x, y, z, scale, rot));
+    const obj = this.addClone(this.homeGroup, key, x, y, z, scale, rot, { collide: false });
+    const items = collide && key === 'gardenLantern'
+      ? [{ shape: 'cylinder', x, z, r: 0.27 * scale, y0: y, y1: y + 3.13 * scale }]
+      : collide ? this.G?.collision?.itemsFor?.(MODEL_IDS[key], x, y, z, scale, rot) || [] : [];
+    this.homePropItems.push(...items);
+    if (obj && key !== 'house') obj.userData.homeTerrain = { key, x, z, items };
+    return obj;
   },
 
   placeHome(G) {
     const h = G.world.data.home;
-    const y = G.world.heightAt(h.x, h.z);
     const site = G.homestead?.site || h;
+    const y = G.world.heightAt(site.x, site.z);
     const size = this.cabinShell?.size || { x: 7.2, z: 5.6 };
     const hw = Math.min(7.5, size.x / 2);
     const hd = Math.min(7.0, size.z / 2);
@@ -985,37 +1044,39 @@ export const world3dSystem = {
       this.cabinOutdoor = this.homeProp('house', 0, 0, 0, houseScale, Math.PI);
     }
     const gap = ground.hi - ground.lo;
+    this.homeFoundationItem = null;
     if (gap > 0.12) {
-      this.homeCabinItems.push({
+      this.homeFoundationItem = {
         shape: 'box', x: 0, z: 0,
         hw: hw + 0.3, hd: hd + 0.3,
         y0: -(gap + 0.4), y1: 0.08,
-      });
-    }
-    const ring = Math.max(hw, hd) + 7;
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const fx = Math.cos(a) * ring;
-      const fz = Math.sin(a) * ring;
-      const fy = G.world.heightAt(site.x + fx, site.z + fz) - ground.hi;
-      const fence = this.addClone(this.homeGroup, 'fence', fx, fy, fz, this.models.fence?.scale || 1, -a + Math.PI / 2, { collide: false });
-      if (fence && i === 2) fence.visible = false;
-      else if (fence) {
-        const id = MODEL_IDS.fence;
-        this.homePropItems.push(...G.collision?.itemsFor?.(id, fx, fy, fz, this.models.fence?.scale || 1, -a + Math.PI / 2) || []);
-      }
+      };
     }
     const front = hd + 0.8;
+    const lanterns = this.gardenLayout?.lanterns || [{ x: -(hw - 1.2), z: front, scale: 0.75 }];
     this.homeProp('bench', hw - 1.2, G.world.heightAt(site.x + hw - 1.2, site.z + front) - ground.hi, front, 0.6, 0.5);
-    this.homeProp('lantern', -(hw - 1.2), G.world.heightAt(site.x - hw + 1.2, site.z + front) - ground.hi, front, 0.75, 0);
+    for (let i = 0; i < lanterns.length; i++) {
+      const lamp = lanterns[i];
+      const obj = this.homeProp('gardenLantern', lamp.x, G.world.heightAt(site.x + lamp.x, site.z + lamp.z) - ground.hi, lamp.z, lamp.scale, 0);
+      if (obj?.userData.homeTerrain) {
+        obj.userData.homeTerrain.lampIndex = i;
+        obj.userData.homeTerrain.lampHeight = lamp.scale * 2.34;
+      }
+    }
     this.homeProp('barrel', hw + 1.8, G.world.heightAt(site.x + hw + 1.8, site.z - 2) - ground.hi, -2, 0.7, 0.3);
     this.homeProp('crate', hw + 1.2, G.world.heightAt(site.x + hw + 1.2, site.z - 4) - ground.hi, -4, 1, 0.8);
     this.homeProp('barrel', hw + 2.3, G.world.heightAt(site.x + hw + 2.3, site.z - 4) - ground.hi, -4, 0.6, 1.2);
+    this.cabinAccents = createCabinAccents(this, G, this.gardenLayout?.accents);
+    this.cabinGarden = createCabinGarden(this, G, this.gardenLayout);
+    this.cabinGarden?.sync(site, ground.hi);
     this.buildHomeDetail(G, site, ground, hw, hd, front);
+    this.cabinLighting = createCabinLighting(this);
+
     this.syncHomeColliders(G, site, ground.hi);
     G.interior?.setBase?.(ground.hi);
     this.cutaway = createCutawayView(this);
     if (!this.furnitureView) this.furnitureView = createFurnitureView(this);
+    this.roomLighting = createRoomLighting(this);
     if (!this.wallpaperView) this.wallpaperView = createWallpaperView(this);
     if (!this.farmView) this.farmView = createFarmView(this);
     this.homeGroup.visible = !G.homestead?.packed;
@@ -1041,46 +1102,15 @@ export const world3dSystem = {
   buildHomeDetail(G, site, ground, hw, hd, front) {
     this.homeLamps = [];
     this.homeGlows = [];
-    const stones = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.34, 0.4, 0.07, 7),
-      new THREE.MeshLambertMaterial({ color: 0x9d978a }),
-      9,
-    );
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < 9; i++) {
-      const t = i / 8;
-      const z = front + 4.2 - (front + 2.6) * t;
-      const x = Math.sin(t * Math.PI * 1.4) * 0.7;
-      const y = G.world.heightAt(site.x + x, site.z + z) - ground.hi + 0.04;
-      dummy.position.set(x, y, z);
-      dummy.rotation.set(0, i * 0.7, 0);
-      dummy.scale.set(1, 1, 0.9);
-      dummy.updateMatrix();
-      stones.setMatrixAt(i, dummy.matrix);
-    }
-    stones.instanceMatrix.needsUpdate = true;
-    stones.receiveShadow = true;
-    this.homeGroup.add(stones);
 
-    const flowerScale = (this.models.flower?.scale || 1) * 0.9;
-    const bushScale = (this.models.bush?.scale || 1) * 0.65;
-    const flowers = [
-      [-hw + 2.2, front - 1.1], [-hw + 3.0, front - 0.4], [hw - 2.4, front - 0.8],
-      [hw - 1.6, front - 0.2], [-hw + 1.4, -1.8], [hw - 1.5, -2.6], [0.8, hd - 0.6],
-    ];
-    for (let i = 0; i < flowers.length; i++) {
-      const [x, z] = flowers[i];
-      const y = G.world.heightAt(site.x + x, site.z + z) - ground.hi;
-      this.addClone(this.homeGroup, 'flower', x, y, z, flowerScale * (0.85 + (i % 3) * 0.12), i * 1.3, { collide: false });
+    const lanterns = this.gardenLayout?.lanterns || [{ x: -(hw - 1.2), z: front, scale: 0.75 }];
+    for (const lamp of lanterns.slice(0, 2)) {
+      const y = G.world.heightAt(site.x + lamp.x, site.z + lamp.z) - ground.hi + lamp.scale * 2.34;
+      const light = this.addWarmLamp(this.homeGroup, lamp.x, y, lamp.z, this.homeLamps, this.homeGlows);
+      light.distance = 8;
     }
-    for (const [x, z] of [[-hw + 0.9, front - 2.0], [hw - 0.8, -3.6], [-hw + 1.2, -4.2], [hw - 2.8, front - 2.6]]) {
-      const y = G.world.heightAt(site.x + x, site.z + z) - ground.hi;
-      this.addClone(this.homeGroup, 'bush', x, y, z, bushScale, x * 0.4, { collide: false });
-    }
-
-    const lanternY = G.world.heightAt(site.x - hw + 1.2, site.z + front) - ground.hi;
-    this.addWarmLamp(this.homeGroup, -(hw - 1.2), lanternY + 1.55, front, this.homeLamps, this.homeGlows);
-    this.addWarmLamp(this.homeGroup, 0, 2.5, front - 1.2, this.homeLamps, this.homeGlows);
+    if (!this.cabinShell) this.addWarmLamp(this.homeGroup, 0, 2.5, front - 1.2, this.homeLamps, this.homeGlows);
+    for (const glow of this.homeGlows) glow.scale.set(0.8, 0.8, 1);
 
     const count = 56;
     const pos = new Float32Array(count * 3);
@@ -1166,10 +1196,15 @@ export const world3dSystem = {
     const mood = this.daylightMood;
     if (!mood) return;
     const level = Math.min(1, Math.max(mood.night, mood.dusk * 0.55));
+    this.cabinAccents?.updateLight?.(level);
     const amount = presentationTime(G)?.weatherAmount?.() || {};
+    this.cabinLighting?.update?.(G, mood, amount.cloud || 0);
+    this.roomLighting?.update?.(G, mood, amount.cloud || 0);
     const wet = 1 - (Number(amount.rain) || 0) * 0.75;
-    for (const lamp of this.homeLamps || []) lamp.intensity = 32 * level;
-    for (const glow of this.homeGlows || []) glow.material.opacity = 0.78 * level;
+    const quality = effectiveQuality(G);
+    const low = quality === 'low' || quality === 'mobile';
+    for (let i = 0; i < (this.homeLamps?.length || 0); i++) this.homeLamps[i].intensity = low && i > 1 ? 0 : 12 * level * (low ? 0.7 : 1);
+    for (const glow of this.homeGlows || []) glow.material.opacity = 0.24 * level;
     for (const lamp of this.lakeLamps || []) lamp.intensity = 24 * level;
     for (const glow of this.lakeGlows || []) glow.material.opacity = 0.7 * level;
     for (const lamp of this.scenicLamps || []) lamp.intensity = 26 * level;
@@ -1466,11 +1501,15 @@ export const world3dSystem = {
   render(G) {
     if (!this.ready) return;
     const culling = !!this.cutaway?.active;
-    if (culling) this.cutaway.beginRender(G);
+    const scenePass = this.ref?.G?.post?.pipe?.scenePass;
+    const ao = scenePass?.ao;
+    if (culling && scenePass) scenePass.ao = false;
     try {
+      if (culling) this.cutaway.beginRender(G);
       if (this.ref) this.ref.render();
       else this.renderer.render(this.scene, this.camera);
     } finally {
+      if (culling && scenePass) scenePass.ao = ao;
       if (culling) this.cutaway.endRender();
     }
   },
@@ -1520,18 +1559,7 @@ export const world3dSystem = {
   updateAvatars(G, dt) {
     const p = G.player?.pos;
     if (p) {
-      this.owner.position.set(p.x, p.y, p.z);
-      this.owner.rotation.y = G.player.yaw;
-      // Furniture poses: lie flat along the slot facing (head to the back), or sink into a seat.
-      const pose = G.player.pose || 'stand';
-      this.owner.rotation.x = pose === 'lie' ? -Math.PI / 2 : 0;
-      if (pose === 'lie') {
-        this.owner.position.x += Math.sin(G.player.yaw) * 0.8;
-        this.owner.position.z += Math.cos(G.player.yaw) * 0.8;
-        this.owner.position.y += 0.08;
-      } else if (pose === 'sit') {
-        this.owner.position.y -= 0.42;
-      }
+      applyOwnerPose(this.owner, G.player, G.furniture?.claims?.owner?.type === 'bath');
       this.owner.visible = G.mode === 'avatar' && this.onShownFloor(G, 'owner');
       const flying = !!G.player.flying;
       this.owner.userData.broom.visible = flying;
@@ -1559,7 +1587,7 @@ export const world3dSystem = {
           this.catgirlSprite.update({
             x: c.x, y: cgY, z: c.z, face,
             speed: catSpeed, dt, camera: this.camera,
-            pose: G.companion?.pose || 'stand',
+            pose: G.furniture?.claims?.catgirl?.type === 'bath' && G.companion?.pose === 'lie' ? 'bath' : G.companion?.pose || 'stand',
           });
         } else {
           this.catgirlSprite.hide();
@@ -1602,13 +1630,16 @@ export const world3dSystem = {
 
   updateHome(G) {
     if (!G.homestead) return;
+    this.homeTerrain?.sync(G.homestead.site, !G.homestead.packed);
+    if (this.homeFoundation) this.homeFoundation.visible = !this.homeTerrain?.active;
     this.homeGroup.visible = !G.homestead.packed;
     this.clearHomeGround(G);
     this.clearMarketGround(G);
     if (!G.homestead.packed) {
       const s = G.homestead.site;
-      const y = G.world.heightAt(s.x, s.z) + (this.homeBaseOffset || 0);
+      const y = this.homeTerrain?.active ? this.homeTerrain.level : G.world.heightAt(s.x, s.z) + (this.homeBaseOffset || 0);
       this.homeGroup.position.set(s.x, y, s.z);
+      this.cabinGarden?.sync(s, y);
       this.syncHomeColliders(G, s, y);
       G.interior?.setBase?.(y);
       const gate = this.rings?.find((r) => r.node?.id === 'home_gate');
@@ -1621,6 +1652,7 @@ export const world3dSystem = {
       this.syncHomeColliders(G, G.homestead.site || { x: 0, z: 0 }, 0);
     }
     this.cutaway?.syncHome(G);
+    this.cabinAccents?.syncVisibility?.();
     this.furnitureView?.sync(G);
     this.wallpaperView?.sync(G);
     this.farmView?.sync(G);

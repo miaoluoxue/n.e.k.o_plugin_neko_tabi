@@ -654,5 +654,16 @@
   "map.travelFailed": "Travel is unavailable. Return within 6 m of the source gate, on foot and outdoors, and leave other activities.",
   "map.travelGo": "Teleport here",
   "map.travelHere": "You are standing on this gate.",
-  "log.teleportNoDest": "No other gates are lit yet. Explore to light more."
+  "log.teleportNoDest": "No other gates are lit yet. Explore to light more.",
+  "room.bathroom": "Bathroom / shower",
+  "data.item.kitchen_sink.name": "Kitchen sink cabinet",
+  "data.item.kitchen_sink.desc": "Pale timber cabinet with a stone worktop and sink.",
+  "data.item.fridge.name": "Cream fridge",
+  "data.item.fridge.desc": "A two-door fridge for a complete kitchen.",
+  "data.item.vanity.name": "Bathroom vanity",
+  "data.item.vanity.desc": "A pale timber vanity with a mirror.",
+  "data.item.toilet.name": "Toilet",
+  "data.item.toilet.desc": "A rounded ceramic toilet.",
+  "data.item.shower.name": "Glass shower",
+  "data.item.shower.desc": "A pale shower tray with frosted glass panels."
 }

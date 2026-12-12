@@ -39,8 +39,8 @@ export function buildRoutes(data, furniture = null, specOf = null) {
       nodes.push({ x: d.outside[0], z: d.outside[1], outside: true });
     }
     // Corners around the ends of inner partitions (outer walls need none: rooms are convex boxes).
-    for (const w of data.walls || []) {
-      if (w.floor !== f.id || w.kind !== 'wall' || !fp) continue;
+    for (const w of [...(data.walls || []), ...(data.routeBlocks || [])]) {
+      if (w.floor !== f.id || (w.kind && w.kind !== 'wall') || !fp) continue;
       const [x0, z0, x1, z1] = w.rect;
       const outer = x0 <= fp[0] + 0.2 || x1 >= fp[2] - 0.2 || z0 <= fp[1] + 0.2 || z1 >= fp[3] - 0.2;
       if (outer) continue;
@@ -113,7 +113,7 @@ export function findRoute(route, ax, az, bx, bz, out = []) {
       if (d < dist[v]) { dist[v] = d; prev[v] = u; }
     }
   }
-  if (dist[goal] === Infinity) { out.push({ x: bx, z: bz }); return out; }
+  if (dist[goal] === Infinity) return out;
   const rev = [];
   for (let v = goal; v > 0; v = prev[v]) rev.push(pts[v]);
   for (let i = rev.length - 1; i >= 0; i--) out.push({ x: rev[i].x, z: rev[i].z });

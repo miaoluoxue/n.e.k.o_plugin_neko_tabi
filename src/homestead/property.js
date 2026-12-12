@@ -1,4 +1,5 @@
 // Property shape for the cabin: normalising saves, room lookup and the starter furniture set.
+import { buildSpace, checkPlacement } from '../furniture/layout.js';
 import { cleanFarm, cleanPlanters } from '../farm/grow.js';
 
 export const PROPERTY_DEFAULT = {
@@ -15,6 +16,7 @@ export const PROPERTY_DEFAULT = {
   farm: [],
   planters: [],
   updatedAt: 0,
+  layoutVersion: 0,
 };
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -79,6 +81,7 @@ export function normalizeProperty(raw, data) {
     farm: cleanFarm(src.farm),
     planters: cleanPlanters(src.planters),
     updatedAt: Math.max(0, Math.floor(num(src.updatedAt))),
+    layoutVersion: Math.max(0, Math.floor(num(src.layoutVersion))),
   };
 }
 
@@ -90,7 +93,9 @@ export function completeProperty(p, data) {
   if (p.furniture === null) {
     p.furniture = (data?.starterLayout || []).map((s) => ({ uid: null, id: s.id, floorId: s.floorId, roomId: null, x: s.x, z: s.z, yaw: s.yaw || 0, outdoor: false, variant: 'default' }));
     if (p.stock === null) p.stock = { ...(data?.starterStock || {}) };
+    p.layoutVersion = data?.layoutVersion || data?.version || 1;
   }
+  if (!p.layoutVersion) p.layoutVersion = 1;
   p.stock = cleanStock(p.stock) || {};
   p.wallpaper = cleanWallpaper(p.wallpaper);
   // Wallpaper only sticks to indoor rooms the cabin data knows about.
@@ -110,4 +115,36 @@ export function completeProperty(p, data) {
 
 export function cloneProperty(p) {
   return JSON.parse(JSON.stringify(p));
+}
+
+// Explicit, atomic upgrade: reposition owned instances, never erase identity or mint missing pieces.
+export function migratePropertyLayout(raw, data, specOf) {
+  if (typeof specOf !== 'function') return { ok: false, reason: 'catalog' };
+  const p = completeProperty(normalizeProperty(raw, data), data);
+  const remaining = [...p.furniture], next = [];
+  let n = 0;
+  for (const f of p.furniture) n = Math.max(n, Number(String(f.uid).replace(/\D/g, '')) || 0);
+  for (const s of data?.starterLayout || []) {
+    const i = remaining.findIndex((f) => f.id === s.id);
+    const old = i >= 0 ? remaining.splice(i, 1)[0] : null;
+    if (!old && !(p.stock[s.id] > 0)) continue;
+    if (!old) p.stock[s.id]--;
+    next.push({ ...(old || { uid: `f${++n}`, id: s.id, variant: 'default' }), floorId: s.floorId, x: s.x, z: s.z, yaw: s.yaw || 0 });
+  }
+  next.push(...remaining);
+  const space = buildSpace(data);
+  for (const f of next) {
+    const result = checkPlacement(space, f, specOf(f.id), next, specOf);
+    if (!result.ok) return { ok: false, reason: result.reason, uid: f.uid };
+  }
+  p.furniture = next;
+  p.layoutVersion = data?.layoutVersion || data?.version || 1;
+  p.updatedAt++;
+  return { ok: true, property: completeProperty(p, data) };
+}
+
+// Keep legacy rooms, partitions and starter positions until an explicit successful upgrade.
+export function propertyLayout(data, p) {
+  if (!data?.legacy || p.layoutVersion >= (data.layoutVersion || 2)) return data;
+  return { ...data, ...data.legacy, legacy: data.legacy, current: data };
 }

@@ -80,7 +80,10 @@ export async function createCatgirlSprite({ scene, maxAnisotropy = 4 }) {
       mesh.rotation.set(0, facing, 0);
       mesh.scale.setScalar(1);
       // The sheet only has standing frames: lying tips the card on its side, sitting sinks it into the seat.
-      if (pose === 'lie' || pose === 'curl') {
+      if (pose === 'bath') {
+        mesh.scale.setScalar(0.8);
+        mesh.position.y -= 0.12;
+      } else if (pose === 'lie' || pose === 'curl') {
         const s = pose === 'curl' ? 0.6 : 1;
         mesh.scale.setScalar(s);
         mesh.rotation.z = Math.PI / 2;

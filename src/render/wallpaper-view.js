@@ -81,7 +81,7 @@ export function buildWallpaperGeometry(faces, floor, paperOf, specOf) {
   for (const f of faces) {
     if (f.floor !== floor) continue;
     const spec = specOf(paperOf(f.room));
-    if (spec) list.push({ f, spec });
+    if (spec && (f.side !== 'inner' || f.y0 < f.floorY + 1.05)) list.push({ f: f.side === 'inner' ? { ...f, y1: Math.min(f.y1, f.floorY + 1.05) } : f, spec });
   }
   if (!list.length) return null;
   const n = list.length * 6;

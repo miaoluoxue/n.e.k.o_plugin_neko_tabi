@@ -33,4 +33,10 @@
   { "id": "plant", "materials": ["M_Clay", "M_Wood_Warm", "M_Leaf"], "cozy": 4, "model": "furn_plant", "category": "decor", "size": [0.56, 1.09, 0.56], "place": "floor", "wall": false },
   { "id": "cat_bed", "materials": ["M_Fabric_Pink", "M_Fabric_Cream", "M_Fabric_Blue"], "cozy": 4, "model": "furn_cat_bed", "category": "bedroom", "size": [0.7, 0.24, 0.6], "place": "floor", "wall": false,
     "use": { "type": "nap", "catgirlOnly": true, "slots": [ { "at": [0, 0.1, 0], "yaw": 0, "pose": "curl", "approach": [0, 0.65] } ] } }
+,
+  {"id":"kitchen_sink","materials":["M_Wood_Warm","M_Tile_Cream","M_Trim_White","M_Brass","M_Metal_Dark"],"cozy":2,"model":"furn_kitchen_sink","category":"kitchen","size":[1.39,1.168,0.753],"place":"floor","wall":true},
+  {"id":"fridge","materials":["M_Trim_White","M_Metal_Dark","M_Brass"],"cozy":2,"model":"furn_fridge","category":"kitchen","size":[0.82,1.82,0.814],"place":"floor","wall":true},
+  {"id":"vanity","materials":["M_Wood_Warm","M_Tile_Cream","M_Trim_White","M_Brass","M_Water","M_Mirror"],"cozy":2,"model":"furn_vanity","category":"bath","size":[1.06,1.74,0.64],"place":"floor","wall":true},
+  {"id":"toilet","materials":["M_Trim_White","M_Water","M_Brass"],"cozy":2,"model":"furn_toilet","category":"bath","size":[0.58,0.871,0.788],"place":"floor","wall":true,"use":{"type":"sit","slots":[{"at":[0,0.46,0.06],"yaw":0,"pose":"sit","approach":[0,0.85]}]}},
+  {"id":"shower","materials":["M_Trim_White","M_Tile_Cream","M_Metal_Dark","M_Brass","M_Glass"],"cozy":3,"model":"furn_shower","category":"bath","size":[1.25,2.063,1.25],"place":"floor","wall":true,"use":{"type":"bath","slots":[{"at":[0,0.1,0],"yaw":0,"pose":"stand","approach":[0,1.05]}]}}
 ]

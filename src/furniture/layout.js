@@ -76,8 +76,9 @@ export function checkPlacement(space, item, spec, placed, specOf) {
   for (const w of space.walls[item.floorId] || []) {
     if (boxesOverlap(box, w)) return { ok: false, reason: 'wall' };
   }
-  if (spec.place !== 'rug') {
+  {
     for (const k of space.keepout[item.floorId] || []) {
+      if (spec.place === 'rug' && k.why === 'door') continue;
       if (boxesOverlap(box, k)) return { ok: false, reason: k.why === 'stairs' ? 'stairs' : 'door' };
     }
   }

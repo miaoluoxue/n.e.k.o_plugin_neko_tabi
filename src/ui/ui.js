@@ -21,7 +21,9 @@ export const uiSystem = Object.assign({
     G.ui = this;
     this.el = {
       clock: document.getElementById('clock'),
+      hud: document.getElementById('hud'),
       weather: document.getElementById('weather'),
+      weatherIcon: document.getElementById('weather-icon'),
       modeLabel: document.getElementById('mode-label'),
       catActivity: document.getElementById('cat-activity'),
       catNeeds: document.getElementById('cat-needs'),
@@ -62,6 +64,7 @@ export const uiSystem = Object.assign({
       settingsClose: document.getElementById('settings-close'),
       fps: document.getElementById('fps'),
     };
+    this.needViews = ['hunger', 'energy', 'mood'].map((key) => ({ key, fill: document.getElementById(`need-${key}`), value: document.getElementById(`need-${key}-value`) }));
     for (const el of document.querySelectorAll('[data-i18n]')) {
       el.textContent = G.t(el.dataset.i18n);
     }
@@ -86,6 +89,9 @@ export const uiSystem = Object.assign({
   },
 
   bind(G) {
+    for (const button of document.querySelectorAll('[data-ui-panel]')) {
+      button.addEventListener('click', () => this.runPanel({ panel: button.dataset.uiPanel }));
+    }
     this.el.obs?.addEventListener('click', () => G.modes?.set('observation'));
     this.el.ava?.addEventListener('click', () => G.modes?.set('avatar'));
     document.getElementById('request-eat')?.addEventListener('click', () => {
@@ -132,7 +138,17 @@ export const uiSystem = Object.assign({
     window.addEventListener('pointermove', wake, { passive: true });
     window.addEventListener('keydown', wake);
     window.addEventListener('keydown', (e) => {
-      if (G.photoOpen) return;
+      if (G.photoOpen || G.photo?.active) return;
+      if (e.code === 'Tab' && (G.bagOpen || G.shopOpen || G.settingsOpen || G.journalOpen)) {
+        const dialog = document.querySelector('#bag:not([hidden]) [role="dialog"], #shop:not([hidden]) [role="dialog"], #settings:not([hidden]) [role="dialog"], #journal:not([hidden]) [role="dialog"]');
+        const controls = dialog ? [...dialog.querySelectorAll('button:not(:disabled),select,input,[tabindex="0"]')].filter((node) => !node.disabled && node.tabIndex >= 0 && !node.closest('[hidden], [inert], [aria-hidden="true"]') && node.getClientRects().length) : [];
+        if (controls.length) {
+          const index = controls.indexOf(document.activeElement);
+          const next = index < 0 ? (e.shiftKey ? controls.length - 1 : 0) : (index + (e.shiftKey ? -1 : 1) + controls.length) % controls.length;
+          e.preventDefault(); controls[next].focus();
+        }
+        return;
+      }
       if (e.code === 'Escape' && !e.repeat) {
         if (G.buildOpen) { G.furniture?.closeBuild?.(G); return; }
         if (G.mapOpen) { this.closeWorldMap(); return; }

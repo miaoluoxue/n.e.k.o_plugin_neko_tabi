@@ -665,5 +665,18 @@
   "data.item.toilet.name": "坐便器",
   "data.item.toilet.desc": "圆润陶瓷坐便器。",
   "data.item.shower.name": "玻璃淋浴间",
-  "data.item.shower.desc": "浅色底盘配磨砂玻璃围合。"
+  "data.item.shower.desc": "浅色底盘配磨砂玻璃围合。",
+  "hud.companion": "陪伴",
+  "hud.need.hunger": "饱腹",
+  "hud.need.energy": "精力",
+  "hud.need.mood": "心情",
+  "ui.bag.all": "全部",
+  "ui.bag.furniture": "家具",
+  "ui.bag.items": "物品",
+  "ui.bag.stored": "旅途中收集的小物，妥善收好啦。",
+  "ui.bag.placeFailed": "请先回到家附近，再摆放家具。",
+  "ui.bag.emptyFilter": "这一栏还空着，去旅途中发现小惊喜吧。",
+  "ui.bag.count": "×{n}",
+  "ui.bag.title": "随身行囊",
+  "hud.walk": "步行"
 }

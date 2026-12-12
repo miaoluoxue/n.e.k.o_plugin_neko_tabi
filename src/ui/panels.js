@@ -1,6 +1,10 @@
 // Panel commands, world map, settings and journal lifecycle.
 import { renderSettings } from './settings.js';
 
+export function panelBlocked(G) {
+  return !!(G.titleOpen || G.buildOpen || G.furniture?.build?.active || G.radialOpen || G.ui?.radial?.isOpen === true || G.photoOpen || G.photo?.active);
+}
+
 function saveSettings(G) {
   G.saveNow?.();
 }
@@ -8,7 +12,11 @@ function saveSettings(G) {
 export const panelMethods = {
   runPanel(payload = {}) {
     const open = payload.open !== false;
-    if (payload.panel === 'map') return { ok: true, open: this.toggleMap() };
+    if (payload.panel === 'map') {
+      const closing = !open || this.G.mapOpen;
+      const result = open ? this.toggleMap() : this.closeWorldMap();
+      return { ok: closing || !!result, open: !!result };
+    }
     if (payload.panel === 'shop') {
       if (!open) { this.closeShop(); return { ok: true }; }
       return { ok: this.openShop(payload.id) };
@@ -28,7 +36,11 @@ export const panelMethods = {
 
   openWorldMap(opts = {}) {
     const G = this.G;
-    if (!this.worldmap || G.titleOpen || G.settingsOpen || G.shopOpen || G.bagOpen || G.journalOpen || G.radialOpen) return false;
+    if (!this.worldmap || panelBlocked(G)) return false;
+    if (G.settingsOpen) this.closeSettings();
+    if (G.shopOpen) this.closeShop();
+    if (G.bagOpen) this.closeBag();
+    if (G.journalOpen) this.closeJournal();
     G.input?.clear?.();
     this.el.map && (this.el.map.hidden = true);
     return this.worldmap.open(opts);
@@ -36,6 +48,7 @@ export const panelMethods = {
 
   // Opened from a lit gate: the map doubles as the destination list.
   openTeleportMap(fromId) {
+    if (panelBlocked(this.G)) return false;
     if (this.G.mapOpen) this.closeWorldMap();
     return this.openWorldMap({ travelFrom: fromId });
   },
@@ -53,6 +66,7 @@ export const panelMethods = {
 
   openSettings() {
     const G = this.G;
+    if (panelBlocked(G)) return false;
     if (G.mapOpen) this.closeWorldMap();
     if (!this.el.settings || !this.el.settingsBody || G.settingsOpen || G.titleOpen) return false;
     if (G.shopOpen) this.closeShop();
@@ -63,6 +77,7 @@ export const panelMethods = {
     this.el.settings.hidden = false;
     document.getElementById('hud')?.classList.remove('rest');
     renderSettings(G, this.el.settingsBody, () => saveSettings(G));
+    this.el.settingsClose?.focus?.();
     G.events.emit('settings:opened');
     return true;
   },
@@ -78,13 +93,16 @@ export const panelMethods = {
 
   openJournal() {
     const G = this.G;
+    if (panelBlocked(G)) return false;
     if (G.mapOpen) this.closeWorldMap();
-    if (!this.el.journal || G.titleOpen || G.shopOpen) return false;
+    if (!this.el.journal) return false;
+    if (G.shopOpen) this.closeShop();
     if (G.bagOpen) this.closeBag();
     if (G.settingsOpen) this.closeSettings();
     G.journalOpen = true;
     G.input?.clear?.();
     this.el.journal.hidden = false;
+    this.el.journalClose?.focus?.();
     G.events.emit('journal:opened');
     return true;
   },

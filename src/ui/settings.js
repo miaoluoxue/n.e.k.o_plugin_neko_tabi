@@ -37,7 +37,21 @@ export function qualityPreset(name) {
 
 export function renderSettings(G, root, onChange) {
   const s = settingsOf(G);
+  const active = root.dataset.section || 'display';
   root.textContent = '';
+  const tabs = document.createElement('div');
+  tabs.className = 'settings-tabs'; tabs.setAttribute('role', 'tablist');
+  root.append(tabs);
+  const sections = [];
+  const choose = (key) => {
+    root.dataset.section = key;
+    for (const item of sections) {
+      const selected = item.key === key;
+      item.box.hidden = !selected;
+      item.tab.setAttribute('aria-selected', String(selected));
+      item.tab.tabIndex = 0;
+    }
+  };
 
   const change = (key, value) => {
     s[key] = value;
@@ -57,7 +71,20 @@ export function renderSettings(G, root, onChange) {
     const head = document.createElement('h3');
     head.textContent = G.t(titleKey);
     box.append(head);
-    root.append(box);
+    const key = titleKey.split('.').pop();
+    box.id = `settings-section-${key}`; box.setAttribute('role', 'tabpanel');
+    const tab = document.createElement('button'); tab.type = 'button';
+    tab.id = `settings-tab-${key}`; tab.textContent = G.t(titleKey);
+    tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', box.id);
+    box.setAttribute('aria-labelledby', tab.id);
+    tab.addEventListener('click', () => choose(key));
+    tab.addEventListener('keydown', (e) => {
+      const index = sections.findIndex((item) => item.key === key);
+      const next = e.key === 'ArrowRight' ? (index + 1) % sections.length : e.key === 'ArrowLeft' ? (index + sections.length - 1) % sections.length : e.key === 'Home' ? 0 : e.key === 'End' ? sections.length - 1 : -1;
+      if (next < 0) return;
+      e.preventDefault(); choose(sections[next].key); sections[next].tab.focus();
+    });
+    sections.push({ key, box, tab }); tabs.append(tab); root.append(box);
     return box;
   };
 
@@ -164,6 +191,7 @@ export function renderSettings(G, root, onChange) {
     { value: 'en', label: 'settings.language.en' },
   ]));
 
+  choose(sections.some((item) => item.key === active) ? active : 'display');
   const reset = document.createElement('button');
   reset.className = 'settings-reset';
   reset.textContent = G.t('settings.reset');

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "note": "Cabin-local frame (same as interior.json and yard.json). Lawn spots for her yard pastimes: where she lies down to sunbathe, the loop she runs chasing butterflies, and where the butterflies flutter (around the flower beds in garden.json).",
+  "sunbathe": { "x": 6.2, "z": 4.4 },
+  "butterfly": {
+    "route": [[2.6, 9.0], [4.8, 9.4], [6.6, 10.2], [7.0, 8.4], [5.0, 7.8], [3.0, 7.6]],
+    "pause": 1.6
+  },
+  "butterflies": {
+    "count": 7,
+    "follow": 3,
+    "centers": [[-4.3, 11.2], [4.3, 11.2], [-8.3, 7.3], [8.3, 7.3], [8.8, 0.6], [-4.3, 11.2], [4.3, 11.2]],
+    "colors": ["#fff6d8", "#ffd36b", "#f6a6c8", "#9fd0ff", "#fff6d8", "#ffb35c", "#c8b4ff"],
+    "dayFrom": 23400,
+    "dayTo": 66600,
+    "seasons": ["spring", "summer", "autumn"],
+    "weather": ["sunny", "cloudy", "overcast", "wind"]
+  }
+}

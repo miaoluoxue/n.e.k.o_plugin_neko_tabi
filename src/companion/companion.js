@@ -267,7 +267,7 @@ export const companionSystem = {
 
   // Sent on an errand by the owner (radial “家里”): she leaves their side until it is done.
   onErrand(G) {
-    if (G.catgirl?.asked && G.catgirl.activity?.farm && !G.homestead?.packed) return true;
+    if (G.catgirl?.asked && (G.catgirl.activity?.farm || G.catgirl.activity?.yard) && !G.homestead?.packed) return true;
     const c = G.furniture?.claims?.catgirl;
     return !!(c && c.reason === 'activity' && G.catgirl?.asked);
   },
@@ -295,6 +295,17 @@ export const companionSystem = {
       }
       this.pose = 'stand';
       this.using = null;
+      // Farming together: she walks over to the planter she is helping with.
+      const help = this.command === 'follow' && this.form === 'normal' ? G.farm?.helpSpot?.(G) : null;
+      if (help) {
+        const d = Math.hypot(help.x - this.pos.x, help.z - this.pos.z);
+        const step = Math.min(d, Math.max(2.5 * dt, d * (1 - Math.exp(-EASE * dt))), MAX_SPEED * dt);
+        if (G.collision?.resolve) this.stepAround(G, help.x, help.z, step, dt, 'ahead');
+        else if (d > 1e-4) { this.pos.x += ((help.x - this.pos.x) / d) * step; this.pos.z += ((help.z - this.pos.z) / d) * step; }
+        this.pos.y = this.groundAt(G, this.pos.x, this.pos.z, this.pos.y);
+        trackActors(G);
+        return;
+      }
       if (this.command === 'follow' && G.player) {
         const owner = getActor(G, 'owner');
         const cat = getActor(G, 'catgirl');
@@ -371,7 +382,11 @@ export const companionSystem = {
         this.pos.y = this.walkHeight(G, t);
       }
       if (t.slot) this.settle(t.slot, G.catgirl?.intent?.().use, Math.hypot(t.x - this.pos.x, t.z - this.pos.z));
-      else { this.pose = 'stand'; this.using = null; }
+      else {
+        // Yard pastimes may lay her on the grass (sunbathing) once she is there.
+        this.pose = G.yardLife?.pose?.(G, this.pos) || 'stand';
+        this.using = null;
+      }
     }
     trackActors(G);
   },

@@ -158,7 +158,7 @@ export function createRadialMenu(G) {
       // Ask her to do something at home; only offered while the cabin is standing.
       ...(packed ? [] : [{
         id: 'ask', label: G.t('radial.ask'), icon: 'house', color: 0xf59e8b,
-        children: ['tv', 'cook', 'bath', 'read', 'nap', 'sleep', 'garden'].map((a) => ({ id: `ask:${a}`, label: G.t(`radial.ask.${a}`) })),
+        children: ['tv', 'cook', 'bath', 'read', 'nap', 'sleep', 'garden', 'sunbathe', 'butterfly'].map((a) => ({ id: `ask:${a}`, label: G.t(`radial.ask.${a}`) })),
       }]),
       { id: 'journal', label: G.t('radial.journal'), icon: 'scroll', color: 0xe0a72e },
       { id: 'bag', label: G.t('radial.bag'), icon: 'bag', color: 0x4ade80 },

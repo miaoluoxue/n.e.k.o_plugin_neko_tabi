@@ -3,11 +3,15 @@
 import { getActor } from '../core/actors.js';
 import { emptyPlot, settlePlot, stageOf, pickSeed, plotFit, inSeason, cleanPlanters, RAIN } from './grow.js';
 import { farmTerrain } from './terrain.js';
+import { reportHostEvent } from '../plugin/host-events.js';
 
 const OK = { ok: true };
 const IDLE = { ok: false };
 const WATER_TIME = 2.5;          // real seconds she stands at a planter before it counts as watered
 const TICK = 0.25;
+// Farming together (avatar mode): the owner works a planter, she comes over and does the next one.
+const HELP = { time: 2, wait: 12, reach: 10, max: 4, cheer: 3, gapHours: 3 };
+const HELP_KINDS = new Set(['plant', 'water', 'harvest']);
 
 export const farmSystem = {
   name: 'farm',
@@ -33,6 +37,10 @@ export const farmSystem = {
   _heightAt: null,
   _layoutVersion: 0,
   _cost: [],
+  _help: null,
+  _helpSpot: { x: 0, z: 0, floor: null },
+  _togetherAt: -Infinity,
+  _togetherLine: -1,
 
   async init(G) {
     this.G = G;
@@ -235,7 +243,7 @@ export const farmSystem = {
     return G?.city?.item?.(id)?.name || id;
   },
 
-  plant(G, slot) {
+  plant(G, slot, by = 'owner') {
     if (!this.usable(G, slot)) return { ok: false, reason: 'blocked' };
     if (this.view(G, slot).crop) return { ok: false, reason: 'busy' };
     const pick = pickSeed(this.crops, (id) => G.economy?.count?.(id) || 0, G.time?.season, this._seed);
@@ -247,8 +255,8 @@ export const farmSystem = {
       Object.assign(r, emptyPlot(slot), { crop: crop.id, at: now, plantedAt: now });
     }, 'farm:plant');
     if (!planted) { G.economy?.addItem?.(crop.seed, 1); return { ok: false }; }
-    G.log?.(G.t('farm.planted', { name: this.itemName(G, crop.produce) }));
-    G.events?.emit?.('farm:planted', { slot, crop: crop.id });
+    G.log?.(G.t(by === 'catgirl' ? 'farm.help.planted' : 'farm.planted', { name: this.itemName(G, crop.produce) }));
+    G.events?.emit?.('farm:planted', { slot, crop: crop.id, by });
     return { ok: true, crop: crop.id };
   },
 
@@ -259,12 +267,13 @@ export const farmSystem = {
     this.write(G, slot, (p, r, now) => { r.wetUntil = now + wet; }, 'farm:water');
     const name = this.itemName(G, this.crop(v.crop)?.produce);
     if (by === 'owner') G.log?.(G.t('farm.watered', { name }));
+    else if (by === 'helper') G.log?.(G.t('farm.help.watered', { name }));
     else if (by === 'catgirl') G.log?.(G.t('farm.catWatered', { name }));
-    G.events?.emit?.('farm:watered', { slot, crop: v.crop, by });
+    G.events?.emit?.('farm:watered', { slot, crop: v.crop, by: by === 'helper' ? 'catgirl' : by, help: by === 'helper' });
     return { ok: true };
   },
 
-  harvest(G, slot) {
+  harvest(G, slot, by = 'owner') {
     const v = this.view(G, slot);
     const crop = this.crop(v.crop);
     if (!crop || stageOf(v, crop) < 4) return { ok: false };
@@ -277,8 +286,8 @@ export const farmSystem = {
       Object.assign(r, emptyPlot(slot), { at: r.at });
     }, 'farm:harvest');
     if (!harvested) return { ok: false };
-    G.log?.(G.t('farm.harvested', { name: this.itemName(G, crop.produce), n }));
-    G.events?.emit?.('farm:harvested', { slot, crop: crop.id, item: crop.produce, n });
+    G.log?.(G.t(by === 'catgirl' ? 'farm.help.harvested' : 'farm.harvested', { name: this.itemName(G, crop.produce), n }));
+    G.events?.emit?.('farm:harvested', { slot, crop: crop.id, item: crop.produce, n, by });
     return { ok: true, item: crop.produce, n };
   },
 
@@ -379,8 +388,9 @@ export const farmSystem = {
     this._acc = 0;
     if (!this.yard || !G.homestead) return;
     this.layout(G);
-    if (G.homestead.packed) { this._target = -1; return; }
+    if (G.homestead.packed) { this._target = -1; this._help = null; return; }
     this.tickCatgirl(G, step);
+    this.tickHelp(G, step);
     this._slow += step;
     if (this._slow < 1) return;
     this._slow = 0;
@@ -456,11 +466,7 @@ export const farmSystem = {
     let lx;
     let lz;
     if (this._target >= 0) {
-      // In the aisle between the two columns, beside the planter (open yard, clear of the cabin wall).
-      const plot = this.yard.plots[this._target];
-      const side = plot.x >= this.midX() ? -1 : 1;
-      lx = plot.x + side * (box.w / 2 + (Number(this.yard.stand) || 0.45));
-      lz = plot.z;
+      return this.standAt(G, this._target, this._spot);
     } else {
       let any = false;
       for (const r of G.homestead.property.farm || []) if (r.crop && this.usable(G, r.slot)) any = true;
@@ -475,6 +481,144 @@ export const farmSystem = {
     this._spot.x = w.x;
     this._spot.z = w.z;
     return this._spot;
+  },
+
+  // In the aisle between the two columns, beside the planter (open yard, clear of the cabin wall).
+  // `front` puts her just in front of the planter instead (cheering on the owner who works the aisle side).
+  standAt(G, slot, out, front = false) {
+    const box = this.yard.box;
+    const plot = this.yard.plots[slot];
+    const side = plot.x >= this.midX() ? -1 : 1;
+    const lx = front ? plot.x : plot.x + side * (box.w / 2 + (Number(this.yard.stand) || 0.45));
+    const lz = front ? plot.z + box.d / 2 + 0.4 : plot.z;
+    const w = G.interior?.toWorld ? G.interior.toWorld(lx, lz, this._p) : { x: G.homestead.site.x + lx, z: G.homestead.site.z + lz };
+    out.x = w.x;
+    out.z = w.z;
+    out.floor = null;
+    return out;
+  },
+
+  helpCfg() {
+    return { ...HELP, ...(this.yard?.help && typeof this.yard.help === 'object' ? this.yard.help : {}) };
+  },
+
+  // She may come and help: avatar mode, following, in normal form, close by and not busy with something asked.
+  canHelp(G) {
+    const cat = G?.catgirl;
+    const comp = G?.companion;
+    if (G?.mode !== 'avatar' || !cat || !comp || G.homestead?.packed) return false;
+    if (comp.command !== 'follow' || comp.form === 'qpet' || cat.trip || cat.tripAt || cat.asked) return false;
+    if (G.furniture?.claims?.catgirl) return false;
+    const a = getActor(G, 'catgirl');
+    const o = getActor(G, 'owner');
+    if (!a || !o || a.floor === '2F') return false;
+    return Math.hypot(a.x - o.x, a.z - o.z) <= this.helpCfg().reach;
+  },
+
+  // Another planter that needs the same work (nearest to the one the owner just worked), or -1.
+  helpTarget(G, kind, from) {
+    const near = this.fits[from] || this.fits[0];
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < this.fits.length; i++) {
+      if (i === from || !this.usable(G, i) || !this.wants(G, kind, i)) continue;
+      const d = near ? Math.hypot(this.fits[i].x - near.x, this.fits[i].z - near.z) : i;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  },
+
+  wants(G, kind, slot) {
+    const v = this.view(G, slot);
+    const crop = this.crop(v.crop);
+    if (kind === 'water') return this.needsWater(G, slot);
+    if (kind === 'harvest') return !!crop && stageOf(v, crop) >= 4;
+    if (kind === 'plant') return !crop && !!pickSeed(this.crops, (id) => G.economy?.count?.(id) || 0, G.time?.season, this._seed).crop;
+    return false;
+  },
+
+  // Called after the owner worked a planter: she takes the next one, or stands by and cheers.
+  startHelp(G, kind, slot) {
+    if (!this.canHelp(G)) return null;
+    const cfg = this.helpCfg();
+    const target = HELP_KINDS.has(kind) ? this.helpTarget(G, kind, slot) : -1;
+    if (this._help && this._help.kind === kind && !this._help.cheer && target >= 0) return this._help;
+    this._help = target >= 0
+      ? { kind, slot: target, from: slot, t: 0, left: cfg.wait, done: 0, cheer: false }
+      : { kind, slot, from: slot, t: 0, left: cfg.wait, done: 0, cheer: true };
+    G.events?.emit?.('farm:help', { kind, slot: this._help.slot, cheer: this._help.cheer });
+    return this._help;
+  },
+
+  helping(G = this.G) {
+    return !!this._help && G?.mode === 'avatar';
+  },
+
+  // World point she walks to while helping, or null.
+  helpSpot(G = this.G) {
+    const h = this._help;
+    if (!h || !this.yard || G?.mode !== 'avatar' || G.homestead?.packed || !this.fits[h.slot]) return null;
+    return this.standAt(G, h.slot, this._helpSpot, h.cheer);
+  },
+
+  tickHelp(G, step) {
+    const h = this._help;
+    if (!h) return;
+    if (G.mode !== 'avatar' || G.companion?.command !== 'follow' || G.catgirl?.asked || G.companion?.form === 'qpet') { this._help = null; return; }
+    const cfg = this.helpCfg();
+    const spot = this.helpSpot(G);
+    if (!spot) { this._help = null; return; }
+    const a = getActor(G, 'catgirl');
+    if (Math.hypot(a.x - spot.x, a.z - spot.z) > 0.7) {
+      h.left -= step;
+      if (h.left <= 0) this._help = null;
+      return;
+    }
+    h.t += step;
+    if (h.cheer) {
+      if (h.t < cfg.cheer) return;
+      this._help = null;
+      this.together(G, h.kind);
+      return;
+    }
+    if (h.t < cfg.time) return;
+    let ok = false;
+    if (this.wants(G, h.kind, h.slot)) {
+      if (h.kind === 'water') ok = this.water(G, h.slot, 'helper').ok;
+      else if (h.kind === 'harvest') ok = this.harvest(G, h.slot, 'catgirl').ok;
+      else if (h.kind === 'plant') ok = this.plant(G, h.slot, 'catgirl').ok;
+    }
+    if (ok) {
+      h.done++;
+      this.together(G, h.kind);
+    }
+    const next = h.done < cfg.max ? this.helpTarget(G, h.kind, h.slot) : -1;
+    if (next < 0) { this._help = null; return; }
+    h.slot = next;
+    h.t = 0;
+    h.left = cfg.wait;
+  },
+
+  // Working the yard side by side: a small lift for her and a line in the journal, at most every few game hours.
+  together(G, kind) {
+    const now = this.now(G);
+    const gap = (Number(this.helpCfg().gapHours) || 0) * 3600;
+    if (now - this._togetherAt < gap) return false;
+    this._togetherAt = now;
+    const cat = G.catgirl;
+    if (cat?.needs) {
+      const clamp = (v) => (cat.clamp ? cat.clamp(v) : Math.max(0, Math.min(100, v)));
+      cat.needs.mood = clamp(cat.needs.mood + 4);
+      cat.needs.social = clamp(cat.needs.social + 4);
+      if (cat.relationship) cat.relationship.intimacy = clamp(cat.relationship.intimacy + 1);
+      cat.checkStage?.(G);
+    }
+    this._togetherLine = (this._togetherLine + 1) % 3;
+    const line = G.t(`farm.together.${this._togetherLine + 1}`);
+    G.log?.(line);
+    reportHostEvent('together', line, ['home', 'farm']);
+    G.events?.emit?.('farm:together', { kind });
+    return true;
   },
 
   tickCatgirl(G, step) {
@@ -595,10 +739,16 @@ export const farmSystem = {
   actOn(G, slot) {
     const v = this.view(G, slot);
     const crop = this.crop(v.crop);
-    if (!crop) return this.plant(G, slot).ok;
-    if (stageOf(v, crop) >= 4) return this.harvest(G, slot).ok;
-    if (!this.needsWater(G, slot) && this.canMulch(G, slot)) return this.mulch(G, slot).ok;
-    return this.water(G, slot, 'owner').ok;
+    let kind = 'water';
+    if (!crop) kind = 'plant';
+    else if (stageOf(v, crop) >= 4) kind = 'harvest';
+    else if (!this.needsWater(G, slot) && this.canMulch(G, slot)) kind = 'mulch';
+    const ok = kind === 'plant' ? this.plant(G, slot).ok
+      : kind === 'harvest' ? this.harvest(G, slot).ok
+        : kind === 'mulch' ? this.mulch(G, slot).ok
+          : this.water(G, slot, 'owner').ok;
+    if (ok) this.startHelp(G, kind, slot);
+    return ok;
   },
 
   // A packet of seeds she may bring back from a walk: one that can be sown this season.

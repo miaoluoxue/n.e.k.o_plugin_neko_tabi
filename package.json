@@ -13,6 +13,7 @@
     "release": "node build.mjs --release",
     "test:furniture": "node --test tests/furniture-catalog.test.mjs",
     "test:farm": "node --test tests/farm.test.mjs",
+    "test:yard": "node --test tests/yard-life.test.mjs",
     "test:gather": "node --test tests/gather.test.mjs",
     "test:owner": "node --test tests/owner-model.test.mjs"
   },

@@ -231,3 +231,5 @@ Nekotabi/                  ← 当前 git 仓库；只放源码、文档、正�
   为 <a href="https://github.com/Project-N-E-K-O/N.E.K.O">N.E.K.O</a> 制作的猫娘大世界生活插件<br>
   Apache-2.0 · made by <a href="https://github.com/miaoluoxue">miaoluoxue</a>
 </p>
+
+在营业中的商店可给猫娘 10 星屑零花钱。观察模式下她会按需要选店，每个游戏日最多买一次食物，带回家后放进行囊。详见 [城市与经济](docs/05-CITY-ECONOMY.md)。

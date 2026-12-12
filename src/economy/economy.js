@@ -1,4 +1,7 @@
 // Coins, inventory and buy/sell; furniture and wallpaper are held as the home's unplaced stock instead of the bag.
+import { getActor } from '../core/actors.js';
+
+export const ALLOWANCE_GIFT = 10;
 const HOME_KINDS = new Set(['furniture', 'wallpaper']);
 export const isHomeGood = (item) => HOME_KINDS.has(item?.kind);
 export const economySystem = {
@@ -9,13 +12,56 @@ export const economySystem = {
   init(G) {
     const e = G.state?.economy || {};
     this.coins = e.coins ?? 30;
+    this.allowance = e.allowance ?? 0;
+    this.shoppingDay = e.shoppingDay ?? null;
+    this.parcel = e.parcel ?? null;
     this.cookedAt = Number.isFinite(e.cookedAt) ? e.cookedAt : null;
     this.inventory = { ...(e.inventory || {}) };
     G.economy = this;
     this.G = G;
+    G.commands?.register('economy.giveAllowance', () => this.giveAllowance(G), { owner: 'economy' });
     G.commands?.register('economy.buy', (payload = {}) => this.buyItem(G, payload.id, payload.shopId), { owner: 'economy' });
     G.commands?.register('economy.sell', (payload = {}) => this.sellItem(G, payload.id, payload.shopId), { owner: 'economy' });
     G.commands?.register('economy.use', (payload = {}) => this.useItem(G, payload.id), { owner: 'economy' });
+  },
+
+  giveAllowance(G) {
+    const amount = ALLOWANCE_GIFT;
+    if (!(this.coins >= amount) || !Number.isSafeInteger(this.allowance + amount)) return { ok: false };
+    this.coins -= amount;
+    this.allowance += amount;
+    G.saveNow?.();
+    G.log(G.t('shop.given', { amount, balance: this.allowance }));
+    return { ok: true };
+  },
+
+  payAtShop(G, shop, id) {
+    const day = G.time?.day;
+    if (G.mode !== 'observation' || !day || this.shoppingDay >= day || this.parcel) return false;
+    if (!G.city?.shops?.includes(shop) || !G.city.isOpen(shop, G) || !shop.stock.includes(id)) return false;
+    const cat = getActor(G, 'catgirl');
+    if (!G.companion?.pos || cat.space !== 'world' || Math.hypot(cat.x - shop.x, cat.z - shop.z) > 5) return false;
+    const item = G.city.item(id);
+    if (item?.kind !== 'food' || !Number.isSafeInteger(item.price) || item.price <= 0 || !(this.allowance >= item.price)) return false;
+    G.city.update(G);
+    if (!G.city.take(shop, id)) return false;
+    this.allowance -= item.price;
+    this.shoppingDay = day;
+    this.parcel = id;
+    G.saveNow?.();
+    G.log(G.t('shop.catPaid', { shop: shop.name, name: item.name, price: item.price }));
+    return true;
+  },
+
+  deliverParcel(G, home = false) {
+    const item = G.city?.item?.(this.parcel);
+    if (item?.kind !== 'food') return false;
+    this.parcel = null;
+    this.addItem(item.id);
+    G.saveNow?.();
+    G.log(G.t(home ? 'shop.catHome' : 'shop.catStored', { name: item.name }));
+    if (G.bagOpen) G.ui?.renderBag?.();
+    return true;
   },
 
   // Furniture and wallpaper live in homestead.property.stock (one count, one writer).
@@ -61,10 +107,17 @@ export const economySystem = {
     return { ok: true, mode: result.mode, item };
   },
 
+  closed(G, shop) {
+    if (!shop || G.city?.isOpen?.(shop, G) !== false) return false;
+    G.log(G.t('log.shopClosed', { name: shop.name, open: shop.hours?.[0] ?? 0 }));
+    return true;
+  },
+
   buyItem(G, itemId, shopId) {
     const item = G.city?.item?.(itemId);
     if (!item) return { ok: false };
     const shop = shopId ? G.city?.shops?.find((s) => s.id === shopId) : null;
+    if (this.closed(G, shop)) return { ok: false, reason: 'closed' };
     if (shop && G.city?.remaining?.(shop, itemId) <= 0) {
       G.log(G.t('shop.soldOut', { name: item.name }));
       return { ok: false, reason: 'soldOut' };
@@ -74,7 +127,7 @@ export const economySystem = {
       return { ok: false };
     }
     if (isHomeGood(item)) {
-      if (!G.homestead?.addStock?.(G, itemId, 1)) return { ok: false, reason: 'unavailable' };
+      if (!G.homestead?.addStock?.(G, itemId, 1, { deferSave: true })) return { ok: false, reason: 'unavailable' };
       this.coins -= item.price;
     } else {
       this.coins -= item.price;
@@ -91,6 +144,7 @@ export const economySystem = {
       G.world.flags.tipWallpaperBought = true;
       G.log(G.t('tip.wallpaperBought'));
     }
+    if (isHomeGood(item)) G.saveNow?.();
     G.events.emit('economy:buy', { id: itemId });
     return { ok: true };
   },
@@ -119,6 +173,8 @@ export const economySystem = {
   },
 
   sellItem(G, itemId, shopId) {
+    const shop = shopId ? G.city?.shops?.find((s) => s.id === shopId) : null;
+    if (this.closed(G, shop)) return { ok: false, reason: 'closed' };
     const item = G.city?.item?.(itemId);
     if (!item) return { ok: false, reason: 'missing' };
     if (!this.count(itemId)) return { ok: false, reason: 'empty' };
@@ -126,12 +182,13 @@ export const economySystem = {
     const price = this.sellValue(item);
     if (price <= 0) return { ok: false, reason: 'worthless' };
     if (isHomeGood(item)) {
-      if (!G.homestead?.takeStock?.(G, itemId, 1)) return { ok: false, reason: 'empty' };
+      if (!G.homestead?.takeStock?.(G, itemId, 1, { deferSave: true })) return { ok: false, reason: 'empty' };
     } else {
       this.inventory[itemId] -= 1;
       if (!this.inventory[itemId]) delete this.inventory[itemId];
     }
     this.coins += price;
+    if (isHomeGood(item)) G.saveNow?.();
     G.log(G.t('shop.soldItem', { name: item.name, price }));
     G.events.emit('economy:sell', { id: itemId, price, shopId: shopId || null });
     return { ok: true, price };
@@ -146,6 +203,9 @@ export const economySystem = {
   },
 
   snapshot() {
-    return { coins: this.coins, inventory: this.inventory, cookedAt: this.cookedAt ?? null };
+    return {
+      coins: this.coins, inventory: this.inventory, cookedAt: this.cookedAt ?? null,
+      allowance: this.allowance ?? 0, shoppingDay: this.shoppingDay ?? null, parcel: this.parcel ?? null,
+    };
   },
 };

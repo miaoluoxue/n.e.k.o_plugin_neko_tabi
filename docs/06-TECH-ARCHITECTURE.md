@@ -313,3 +313,7 @@ ui/hud-theme.css 为现有界面的统一视觉层，HUD 状态只读取观察�
 - `layoutVersion` 是已选布局契约而不是家具目录版本。首次存档可领当前 starter；已有空布局不能重新领。旧存档使用 interior 数据内 legacy 契约，`homestead.load(raw, data, { upgradeLayout: true, specOf })` 是渲染初始化前显式升级入口；已启动渲染时拒绝切换。已有物件按 id 匹配新模板但不返库，无法合法保留的自定义物件令升级原子失败。stock 仅在确有余量时消耗，不凭空创建。
 - 新增局部光源不投影：复用既有两盏家具 PointLight 作为室内 bounce 池，门廊最多两盏 SpotLight；复用两盏庭院 PointLight，取消额外白天 fill。强度零仍有 shader 成本，预算按场景灯对象数而非点亮数量统计。
 - HUD 开入口统一互斥建造/圆盘/摄影，保留卖价与键鼠/手柄焦点。缩略图失败可重试，成功缓存有界并在离屏渲染结束释放 GPU 资源。
+
+## 渲染职责拆分
+
+`world-map-capture.js` 负责正交底图与坡面着色，`world-market.js` 负责摊位和店主展示；两者复用 world3dSystem 接口。店主只在营业时驻摊，不单独寻路。`furniture-batches.js` 负责静态家具合批，拿起时恢复相关批次的原始网格。

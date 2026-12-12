@@ -56,6 +56,35 @@ export const citySystem = {
     return hour >= shop.hours[0] && hour < shop.hours[1];
   },
 
+  shoppingPlan(G, needs) {
+    const wallet = G.economy;
+    const weather = G.time?.weather;
+    if (G.mode !== 'observation' || !wallet?.allowance || wallet.parcel || wallet.shoppingDay >= G.time?.day) return null;
+    if (!G.homestead?.site || G.homestead.packed || ['rain', 'storm', 'snow', 'blizzard'].includes(weather)) return null;
+    if (needs.hunger >= 80 && needs.mood >= 80 && needs.energy >= 70) return null;
+    const home = G.homestead.site;
+    const cost = weather === 'drizzle' || weather === 'fog' ? 0.06 : 0.006;
+    let best = null;
+    let score = -Infinity;
+    for (const shop of this.shops) {
+      if (!this.isOpen(shop, G)) continue;
+      const distance = Math.hypot(home.x - shop.x, home.z - shop.z);
+      for (const id of shop.stock) {
+        const item = this.item(id);
+        if (item?.kind !== 'food' || !(item.price > 0 && item.price <= wallet.allowance) || !this.remaining(shop, id)) continue;
+        const n = item.needs || {};
+        const benefit = (n.hunger || 0) * (100 - needs.hunger) + (n.mood || 0) * (100 - needs.mood) * 2
+          + (n.energy || 0) * (100 - needs.energy);
+        const value = benefit / 100 - distance * cost;
+        if (value > score) {
+          best = { shop, id };
+          score = value;
+        }
+      }
+    }
+    return best;
+  },
+
   interactables() {
     const ok = { ok: true };
     const list = [];

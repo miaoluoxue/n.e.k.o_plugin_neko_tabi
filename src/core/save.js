@@ -45,7 +45,7 @@ export function defaultSave() {
       id: 'cabin', kind: 'cabin', packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter',
       floors: [], furniture: null, stock: null, wallpaper: {}, functional: [], farm: [], planters: [], updatedAt: 0, layoutVersion: 0,
     },
-    economy: { coins: 30, inventory: {}, cookedAt: null },
+    economy: { coins: 30, inventory: {}, cookedAt: null, allowance: 0, shoppingDay: null, parcel: null },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
     gather: { picked: {} },
@@ -77,6 +77,10 @@ export function migrate(raw) {
   }, null);
   out.economy = section(base.economy, raw.economy);
   out.economy.inventory = section({}, raw.economy?.inventory);
+  const e = out.economy;
+  if (!Number.isSafeInteger(e.allowance) || e.allowance < 0) e.allowance = 0;
+  if (!Number.isSafeInteger(e.shoppingDay) || e.shoppingDay < 1) e.shoppingDay = null;
+  if (!e.shoppingDay || typeof e.parcel !== 'string') e.parcel = null;
   const coins = Number(out.economy.coins);
   out.economy.coins = Number.isFinite(coins) ? coins : base.economy.coins;
   out.city = section(base.city, raw.city);

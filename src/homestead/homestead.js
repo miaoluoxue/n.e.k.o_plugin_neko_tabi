@@ -48,13 +48,13 @@ export const homesteadSystem = {
   },
 
   // The only write path: fn edits a draft; returning false discards it.
-  mutate(G, fn, reason = 'change') {
+  mutate(G, fn, reason = 'change', { deferSave = false } = {}) {
     const draft = cloneProperty(this.property);
     if (fn(draft) === false) return false;
     draft.updatedAt = (this.property.updatedAt || 0) + 1;
     this.property = completeProperty(draft, this.data);
     this.lastReason = reason;
-    G?.saveNow?.();
+    if (!deferSave) G?.saveNow?.();
     return true;
   },
 
@@ -63,16 +63,16 @@ export const homesteadSystem = {
     return this.property.stock?.[id] || 0;
   },
 
-  addStock(G, id, n = 1) {
+  addStock(G, id, n = 1, options) {
     const k = Math.max(0, Math.floor(Number(n) || 0));
     if (!id || !k) return false;
-    return this.mutate(G, (p) => { p.stock[id] = (p.stock[id] || 0) + k; }, 'stock');
+    return this.mutate(G, (p) => { p.stock[id] = (p.stock[id] || 0) + k; }, 'stock', options);
   },
 
-  takeStock(G, id, n = 1) {
+  takeStock(G, id, n = 1, options) {
     const k = Math.max(0, Math.floor(Number(n) || 0));
     if (!id || !k || this.stockCount(id) < k) return false;
-    return this.mutate(G, (p) => { p.stock[id] -= k; }, 'stock');
+    return this.mutate(G, (p) => { p.stock[id] -= k; }, 'stock', options);
   },
 
   roomAt(floorId, x, z) {

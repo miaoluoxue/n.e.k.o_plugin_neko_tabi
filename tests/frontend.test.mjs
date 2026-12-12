@@ -4537,3 +4537,24 @@ test('panel entry points refuse build, radial and photo before mutating other pa
     }
   }
 });
+
+for (const id of ['desk', 'wallpaper_sakura_dot']) {
+  test(`home trade saves stock, balance and shop quota together: ${id}`, () => {
+    const { G, restore } = furnitureGame();
+    try {
+      const store = { id: 'general', stock: [id], limits: { [id]: 1 } };
+      G.city = { ...city, shops: [store], items: itemCatalog, sold: {} };
+      const wallet = G.economy = { ...economy, G, coins: 1000 };
+      const item = G.city.item(id);
+      const stock = wallet.count(id);
+      const saves = [];
+      G.saveNow = () => saves.push([wallet.count(id), wallet.coins, G.city.remaining(store, id)]);
+      assert.ok(wallet.buyItem(G, id, store.id).ok);
+      assert.deepEqual(saves, [[stock + 1, 1000 - item.price, 0]]);
+      assert.equal(wallet.buyItem(G, id, store.id).ok, false);
+      assert.ok(wallet.sellItem(G, id, store.id).ok);
+      assert.equal(saves.length, 2);
+      assert.deepEqual(saves[1], [stock, 1000 - item.price + wallet.sellValue(item), 0]);
+    } finally { restore(); }
+  });
+}

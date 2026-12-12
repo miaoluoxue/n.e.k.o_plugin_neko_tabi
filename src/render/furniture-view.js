@@ -2,6 +2,7 @@
 import { presentationTime } from '../photo/photo.js';
 import * as THREE from 'three';
 import { getActor } from '../core/actors.js';
+import { createFurnitureBatches } from './furniture-batches.js';
 
 const getActorFor = (G, id) => getActor(G, id)?.space;
 const RESIDENTS = ['owner', 'catgirl'];
@@ -39,6 +40,7 @@ export function createFurnitureView(world3d) {
   world3d.homeGroup.add(group);
   const models = new Map();      // model key -> THREE.Object3D | null (failed) | Promise
   const instances = new Map();   // uid -> Object3D
+  const batches = createFurnitureBatches(group);
   // What the instances were last built from; compared field by field each frame.
   const built = { rev: -1, n: -1, data: null };
   let ghost = null;
@@ -85,7 +87,7 @@ export function createFurnitureView(world3d) {
       models.set(key, gltf.scene);
       built.rev = -1;
       return gltf.scene;
-    }).catch(() => { models.set(key, null); return null; });
+    }).catch(() => { models.set(key, null); built.rev = -1; return null; });
     models.set(key, p);
     return p;
   }
@@ -99,13 +101,17 @@ export function createFurnitureView(world3d) {
     const fur = G.furniture;
     const list = G.homestead?.property?.furniture || [];
     const floorY = fur?.space?.(G)?.floorY || {};
+    let loading = false;
     for (const obj of instances.values()) group.remove(obj);
     instances.clear();
     for (const f of list) {
       const spec = fur?.entry?.(f.id);
       if (!spec) continue;
       const src = ready(spec.model);
-      if (!src) { load(spec.model); continue; }
+      if (!src) {
+        if (load(spec.model) instanceof Promise) loading = true;
+        continue;
+      }
       const obj = src.clone(true);
       // Only tall pieces cast shadows: low ones barely show one indoors and each caster is another draw.
       const caster = spec.size[1] >= 1.2;
@@ -119,6 +125,8 @@ export function createFurnitureView(world3d) {
       group.add(obj);
       instances.set(f.uid, obj);
     }
+    if (!loading && world3d.cabinShell?.interiorFinish) batches.rebuild(instances);
+    else batches.clear();
   }
 
   // Recoloured copies of shared materials, one per (material, colour), reused by every piece in that style.
@@ -197,6 +205,7 @@ export function createFurnitureView(world3d) {
         const onShown = cut?.active ? obj.userData.floorId === cut.floor : obj.userData.outdoor;
         obj.visible = onShown && obj.userData.uid !== heldUid;
       }
+      batches.sync(heldUid);
       const pv = build?.preview;
       if (build?.active && build.held && pv?.valid) {
         const spec = G.furniture.entry(build.held.id);

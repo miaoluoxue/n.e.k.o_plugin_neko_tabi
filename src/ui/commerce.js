@@ -1,4 +1,5 @@
 // Shop and bag rendering, actions and inventory rows.
+import { ALLOWANCE_GIFT } from '../economy/economy.js';
 import { panelBlocked } from './panels.js';
 import { renderInventory } from './inventory-view.js';
 import { reportHostEvent } from '../plugin/host-events.js';
@@ -92,6 +93,7 @@ export const commerceMethods = {
     if (this.el.shop) this.el.shop.hidden = false;
     this.renderShop();
     this.el.shopClose?.focus?.();
+    if (shop.keeper) G.log(G.t(`shop.hello.${shop.keeper}`, { keeper: G.t(`keeper.${shop.keeper}`) }));
     G.events.emit('shop:opened', { id: shopId });
     return true;
   },
@@ -110,6 +112,30 @@ export const commerceMethods = {
     const shop = G.city?.shops?.find((s) => s.id === this.shopId);
     if (!shop) return;
     if (this.el.shopTitle) this.el.shopTitle.textContent = shop.name;
+    const staff = this.el.shop?.querySelector?.('.shop-kicker');
+    if (staff && shop.keeper) staff.textContent = G.t('shop.staff', {
+      shop: G.t('shop.kicker'), keeper: G.t(`keeper.${shop.keeper}`), open: shop.hours[0], close: shop.hours[1],
+    });
+    const hint = this.el.shop?.querySelector?.('.shop-hint');
+    if (hint && shop.keeper) hint.textContent = G.t(`shop.hello.${shop.keeper}`, { keeper: G.t(`keeper.${shop.keeper}`) });
+    const purse = this.el.shopCoins?.parentElement;
+    if (purse) {
+      let give = purse.querySelector('button');
+      if (!give) {
+        give = document.createElement('button');
+        give.type = 'button';
+        give.className = 'shop-use';
+        give.addEventListener('click', async () => {
+          if (!G.shopOpen) return;
+          await G.commands?.run('economy.giveAllowance');
+          this.updateCoins();
+          this.renderShop();
+        });
+        purse.append(give);
+      }
+      give.disabled = !(G.economy?.coins >= ALLOWANCE_GIFT);
+      give.textContent = G.t('shop.allowance', { amount: ALLOWANCE_GIFT, balance: G.economy?.allowance ?? 0 });
+    }
     if (this.el.shopCoins) this.el.shopCoins.textContent = String(Math.round(G.economy?.coins ?? 0));
     if (!this.el.shopList) return;
     const sellMode = this.shopMode === 'sell';
@@ -167,6 +193,7 @@ export const commerceMethods = {
       buy.disabled = left <= 0 || (G.economy?.coins ?? 0) < item.price;
       buy.addEventListener('click', async () => {
         const result = await G.commands?.run('economy.buy', { id, shopId: shop.id });
+        if (result?.reason === 'closed') return this.closeShop();
         if (result?.ok) reportHostEvent('purchase', `买到了${item.name}`, ['shop']);
         this.renderShop();
         this.updateCoins();
@@ -224,6 +251,7 @@ export const commerceMethods = {
       sell.disabled = (G.economy?.count?.(row.id) ?? 0) <= 0;
       sell.addEventListener('click', async () => {
         const result = await G.commands?.run('economy.sell', { id: row.id, shopId: this.shopId });
+        if (result?.reason === 'closed') return this.closeShop();
         if (result?.ok) reportHostEvent('sale', `卖出了${row.name}`, ['shop']);
         this.renderShop();
         this.updateCoins();

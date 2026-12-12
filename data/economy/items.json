@@ -36,7 +36,7 @@
   { "id": "floor_lamp", "name": "落地灯", "price": 38, "sell": 19, "kind": "furniture", "desc": "暖黄色的落地灯，夜里很温柔。" },
   { "id": "rug", "name": "地毯", "price": 40, "sell": 20, "kind": "furniture", "desc": "厚实的地毯，光脚踩上去很舒服。" },
   { "id": "plant", "name": "盆栽", "price": 18, "sell": 9, "kind": "furniture", "desc": "一盆好养的绿植，让屋子有生气。" },
-  { "id": "cat_bed", "name": "猫窝", "price": 42, "sell": 21, "kind": "furniture", "desc": "圆圆的猫窝，猫娘午睡专用。" },
+  { "id": "cat_bed", "name": "猫窝", "price": 28, "sell": 14, "kind": "furniture", "desc": "圆圆的猫窝，猫娘午睡专用。" },
   { "id": "wallpaper_cream_stripe", "name": "奶油条纹壁纸", "price": 48, "sell": 24, "kind": "wallpaper", "desc": "奶油色的细竖条纹，屋里一下子亮堂起来。" },
   { "id": "wallpaper_sakura_dot", "name": "樱花圆点壁纸", "price": 52, "sell": 26, "kind": "wallpaper", "desc": "粉粉的小圆点，她说像落了一墙樱花。" },
   { "id": "wallpaper_sage_check", "name": "鼠尾草格纹壁纸", "price": 52, "sell": 26, "kind": "wallpaper", "desc": "淡绿色的格子，看着就让人安静下来。" },

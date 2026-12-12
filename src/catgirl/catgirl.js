@@ -201,6 +201,7 @@ export const catgirlSystem = {
     }
     const { shop, id } = plan;
     if (!G.city?.isOpen?.(shop, G) || !G.city.remaining(shop, id)) {
+      if (plan.wish && G.city?.isOpen?.(shop, G)) wallet.noteShortage(G, id);
       this.stop();
       return;
     }
@@ -320,7 +321,7 @@ export const catgirlSystem = {
     let fallbackScore = -Infinity;
     for (const a of this.activities) {
       if (a.id === 'shop' && !plan) continue;
-      const s = this.score(a, G) + (a.id === 'shop' ? 10 + (100 - this.needs.hunger) * 0.28 : 0);
+      const s = this.score(a, G) + (a.id === 'shop' ? (plan.wish ? 45 : 10) + (100 - this.needs.hunger) * 0.28 : 0);
       if (s > fallbackScore) { fallbackScore = s; fallback = a; }
       if (a.id === lastId && this.activities.length > 1) continue;
       if (s > bestScore) { bestScore = s; best = a; }
@@ -440,9 +441,9 @@ export const catgirlSystem = {
   pickWish(G, now) {
     const h = G?.homestead;
     if (!h || h.packed || !G.furniture?.has || now - this._wishedAt < 86400) return null;
-    if (Math.random() > 0.35) return null;
     for (const [id, use] of WISHES) {
       if (this.wishes.includes(id) || G.furniture.has(G, use) || h.stockCount?.(id) > 0) continue;
+      if ((id !== 'cat_bed' || Number.isFinite(this._wishedAt)) && Math.random() > 0.35) return null;
       this._wishedAt = now;
       return { wish: id, text: `idea.wish.${id}`, params: { name: G.city?.item?.(id)?.name || id } };
     }
@@ -472,6 +473,7 @@ export const catgirlSystem = {
       this.relationship.trust = this.clamp(this.relationship.trust + 1);
       G.log(G.t('log.wishPromised', { name: idea.params?.name || idea.wish }));
       G.events.emit('catgirl:ideaAccepted', { id: idea.wish });
+      G.saveNow?.();
       return { ok: true, wish: idea.wish };
     }
     const target = this.activities.find((a) => a.id === idea.activityId);

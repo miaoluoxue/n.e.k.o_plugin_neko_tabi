@@ -21,7 +21,23 @@ export const hudMethods = {
     el.style.opacity = season === 'winter' ? '.14' : '.1';
   },
 
+  showBedHome() {
+    this.bedHomeLeft = 9;
+  },
+
   update(G, dt) {
+    if (this.bedHomeLeft > 0) {
+      const el = document.getElementById('bed-home');
+      const paused = G.photoOpen || G.titleOpen || G.shopOpen || G.bagOpen || G.journalOpen || G.settingsOpen || G.mapOpen;
+      if (!paused) this.bedHomeLeft -= dt;
+      if (el) {
+        el.hidden = paused || this.bedHomeLeft <= 0;
+        if (!el.hidden && el.lang !== G.locale) {
+          el.textContent = G.t('log.catgirlReply', { reply: G.t('life.bedHome') });
+          el.lang = G.locale;
+        }
+      }
+    }
     this.pickupToast?.update?.(dt);
     this.worldmap?.update?.(dt);
     const settings = G.state?.settings || {};

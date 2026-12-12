@@ -557,13 +557,6 @@
       "yaw": 0
     },
     {
-      "id": "cat_bed",
-      "floorId": "2F",
-      "x": -1.2,
-      "z": -3,
-      "yaw": 0
-    },
-    {
       "id": "rug",
       "floorId": "2F",
       "x": -2.4,
@@ -698,8 +691,7 @@
     "desk": 1,
     "nightstand": 1,
     "rug": 1,
-    "plant": 1,
-    "cat_bed": 1
+    "plant": 1
   },
   "partitions": [
     {

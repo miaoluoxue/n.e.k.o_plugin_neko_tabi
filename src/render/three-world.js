@@ -1329,7 +1329,11 @@ export const world3dSystem = {
 
     this.updateCamera(G, dt);
     this.updateAvatars(G, dt);
-    if (this.keepers) for (const k of this.keepers) k.figure.visible = G.city.isOpen(k.shop, G);
+    if (this.keepers) for (const k of this.keepers) {
+      const phase = G.city.keeperPhase(k.shop, G);
+      k.figure.visible = phase !== 'rest';
+      k.figure.rotation.y = phase === 'setup' ? 1.1 : phase === 'closing' ? -1.1 : 0;
+    }
     this.updateNodes(G, dt);
     this.updateHome(G);
     if (!this.gatherView) this.gatherView = createGatherView(this);

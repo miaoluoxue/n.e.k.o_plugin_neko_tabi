@@ -56,11 +56,43 @@ export const citySystem = {
     return hour >= shop.hours[0] && hour < shop.hours[1];
   },
 
+  keeperPhase(shop, G) {
+    if (this.isOpen(shop, G)) return 'open';
+    const hour = G.time.secondsOfDay / 3600;
+    const [start, end] = shop.hours;
+    if (hour >= start - 0.5 && hour < start) return 'setup';
+    if (hour >= end && hour < end + 0.5) return 'closing';
+    return 'rest';
+  },
+
+  savingsGoal(G) {
+    const property = G.homestead?.property;
+    for (const id of G.catgirl?.wishes || []) {
+      const item = this.item(id);
+      if (item?.kind !== 'furniture' || !this.shops.some(s => s.stock.includes(id))) continue;
+      if (property?.stock?.[id] > 0 || property?.furniture?.some(f => f.id === id)) continue;
+      return item;
+    }
+    return null;
+  },
+
   shoppingPlan(G, needs) {
     const wallet = G.economy;
     const weather = G.time?.weather;
     if (G.mode !== 'observation' || !wallet?.allowance || wallet.parcel || wallet.shoppingDay >= G.time?.day) return null;
     if (!G.homestead?.site || G.homestead.packed || ['rain', 'storm', 'snow', 'blizzard'].includes(weather)) return null;
+    const goal = this.savingsGoal(G);
+    if (goal) {
+      if (wallet.allowance < goal.price || !G.homestead.addStock) return null;
+      const shop = this.shops.find(s => s.stock.includes(goal.id) && this.isOpen(s, G));
+      if (!shop) return null;
+      this.update(G);
+      if (!this.remaining(shop, goal.id)) {
+        wallet.noteShortage?.(G, goal.id);
+        return null;
+      }
+      return { shop, id: goal.id, wish: true };
+    }
     if (needs.hunger >= 80 && needs.mood >= 80 && needs.energy >= 70) return null;
     const home = G.homestead.site;
     const cost = weather === 'drizzle' || weather === 'fog' ? 0.06 : 0.006;

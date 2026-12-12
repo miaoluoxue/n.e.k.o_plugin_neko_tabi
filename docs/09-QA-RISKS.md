@@ -191,3 +191,5 @@
 - 使用实际 vendor 地形与 terrain.bin 复现 `(250,288)` 烘焙允许而实时拒绝、`(200,342)` 烘焙拒绝而实时允许；验证布局及实际花箱网格高度一致、pending→ready、yaw 缓存更新。既有 yaw 布局债未扩大修正，旧展开存档不强制收回。
 - 后端 `unittest` 10 项通过，`node build.mjs` 与 `git diff --check` 通过。
 - 已尝试 Playwright 浏览器启动；当前系统缺少 libatk、atk-bridge、libatspi、libxdamage，无法进入 flat E2E。DOM/手柄替身测试不代替真实浏览器视觉与性能验收。
+
+存档恢复：主档保存时尽力保留上一份有效快照。主档损坏时优先恢复该快照，再尝试旧版。备份与主档共用浏览器空间，不是跨设备备份。重置同时清理恢复副本。

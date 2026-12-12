@@ -1,4 +1,6 @@
 // City life: real shop data, companion movement and isolated save round trips.
+import { homesteadSystem } from '../src/homestead/homestead.js';
+import { furnitureSystem } from '../src/furniture/furniture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -201,4 +203,118 @@ test('an open panel cannot trade past closing time', async () => {
   assert.equal(G.economy.count('bread'), 1);
   assert.equal(G.economy.coins, 30);
   assert.deepEqual(G.city.sold, {});
+});
+
+test('saving skips snacks, retries after restock and delivers furniture exactly once', async () => {
+  const G = await game();
+  const { city, economy, catgirl } = G;
+  const shop = city.shops[0];
+  const id = 'cat_bed';
+  const price = city.item(id).price;
+  const stock = {};
+  G.homestead.property = { stock, furniture: [] };
+  G.homestead.addStock = (_, key, n) => { stock[key] = (stock[key] || 0) + n; return true; };
+  catgirl.wishes = [id];
+  economy.allowance = price - 1;
+  const plan = () => city.shoppingPlan(G, catgirl.needs);
+  assert.equal(plan(), null);
+  economy.allowance++;
+  city.take(shop, id);
+  assert.equal(plan(), null);
+  assert.equal(plan(), null);
+  assert.equal(economy.history.length, 1);
+  G.time.day++;
+  assert.equal(plan().id, id);
+  Object.assign(G.companion.pos, {x: shop.x, z: shop.z});
+  const coins = economy.coins;
+  assert.ok(economy.payAtShop(G, shop, id));
+  assert.equal(economy.coins, coins);
+  assert.equal(economy.allowance, 0);
+  const restored = await game(G.saves.at(-1));
+  restored.homestead = G.homestead;
+  assert.ok(restored.economy.deliverParcel(restored));
+  assert.equal(restored.economy.deliverParcel(restored), false);
+  assert.equal(stock[id], 1);
+  assert.deepEqual(restored.economy.history.map(r => r.kind), ['soldOut', 'paid', 'stock']);
+  assert.equal(city.savingsGoal(G), null);
+});
+
+test('keeper setup and closing do not extend trading hours', async () => {
+  const G = await game();
+  for (const shop of G.city.shops) {
+    const [start, end] = shop.hours;
+    for (const [hour, phase] of [[start - 0.5, 'setup'], [start, 'open'], [end, 'closing'], [end + 0.5, 'rest']]) {
+      G.time.secondsOfDay = hour * 3600;
+      assert.equal(G.city.keeperPhase(shop, G), phase);
+      assert.equal(G.city.isOpen(shop, G), phase === 'open');
+    }
+  }
+});
+
+test('corrupt primary restores previous shopping state and reset removes the backup', async () => {
+  const { loadSave, writeSave, clearSave, hasSave } = await import('../src/core/save.js');
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const db = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: k => db.get(k), setItem: (k, v) => db.set(k, v), removeItem: k => db.delete(k),
+  } });
+  try {
+    const state = defaultSave();
+    state.economy.allowance = 31;
+    assert.ok(writeSave(state));
+    state.economy.allowance = 11;
+    assert.ok(writeSave(state));
+    assert.equal(loadSave().economy.allowance, 11);
+    db.set('nekotabi.save.v3', '{');
+    assert.equal(loadSave().economy.allowance, 31);
+    clearSave();
+    assert.equal(hasSave(), false);
+  } finally {
+    if (old) Object.defineProperty(globalThis, 'localStorage', old);
+    else delete globalThis.localStorage;
+  }
+});
+
+async function cabinGame(state) {
+  const G = await game(state);
+  G.homestead = Object.create(homesteadSystem);
+  G.homestead.load(G.state.homestead, read('data/home/interior.json'));
+  G.furniture = Object.create(furnitureSystem);
+  G.furniture.setCatalog(read('data/home/furniture.json'));
+  return G;
+}
+
+test('first wish from a fresh cabin: save up, pay at the shop, tell the owner only on return', async () => {
+  const G = await cabinGame();
+  const cat = G.catgirl;
+  cat.tickIdea(G, 45);
+  assert.equal(cat.idea?.wish, 'cat_bed');
+  cat.acceptIdea(G);
+  assert.deepEqual(G.saves.at(-1).catgirl.wishes, ['cat_bed']);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(G.city.shoppingPlan(G, cat.needs), null);
+    await G.commands.run('economy.giveAllowance');
+  }
+  let announcements = 0;
+  G.ui = { showBedHome: () => announcements++ };
+  cat.choose(G);
+  assert.equal(cat.intent().spot.id, 'general');
+  arrive(G);
+  const paid = G.saves.at(-1);
+  assert.equal(paid.economy.parcel, 'cat_bed');
+  assert.equal(paid.economy.allowance, 2);
+  assert.equal(announcements, 0);
+  arrive(G);
+  arrive(G);
+  assert.equal(announcements, 1);
+  assert.equal(G.logs.filter(line => line.includes(G.t('life.bedHome'))).length, 1);
+  assert.equal(G.homestead.stockCount('cat_bed'), 1);
+  assert.deepEqual(cat.wishes, ['cat_bed']);
+  const resumed = await cabinGame(paid);
+  resumed.ui = G.ui;
+  resumed.catgirl.update(resumed, 1);
+  resumed.catgirl.update(resumed, 1);
+  assert.equal(resumed.homestead.stockCount('cat_bed'), 1);
+  assert.equal(announcements, 1);
+  assert.ok(!resumed.logs.some(line => line.includes(G.t('life.bedHome'))));
 });

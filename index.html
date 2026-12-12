@@ -17,6 +17,7 @@
   </script>
 </head>
 <body>
+  <div id="bed-home" class="pickup-toast" role="status" hidden></div>
   <canvas id="view" aria-label="world"></canvas>
   <canvas id="radial" aria-hidden="true"></canvas>
   <div id="season-wash" aria-hidden="true"></div>
@@ -214,6 +215,10 @@
         </div>
         <button id="journal-close" class="shop-close" data-i18n="shop.close">关闭</button>
       </header>
+      <details id="shopping-journal">
+        <summary data-i18n="life.title"></summary>
+        <div id="shopping-notes" style="max-height:24vh;overflow:auto"></div>
+      </details>
       <ol id="log-list"></ol>
       <p class="shop-hint" data-i18n="journal.hint">最近的旅途都会记在这里。</p>
     </div>

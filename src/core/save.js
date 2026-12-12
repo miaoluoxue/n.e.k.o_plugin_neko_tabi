@@ -4,7 +4,8 @@ import { normalizeProperty } from '../homestead/property.js';
 import { cleanPicked } from '../gather/spots.js';
 
 const SAVE_KEY = 'nekotabi.save.v3';
-const LEGACY_KEYS = ['nekotabi.save.v2'];
+const PREVIOUS = `${SAVE_KEY}.previous`;
+const LEGACY_KEYS = [PREVIOUS, 'nekotabi.save.v2'];
 const BACKUP_PREFIX = 'nekotabi.save.corrupt.';
 const VERSION = 4;
 const providers = new Map();
@@ -45,7 +46,7 @@ export function defaultSave() {
       id: 'cabin', kind: 'cabin', packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter',
       floors: [], furniture: null, stock: null, wallpaper: {}, functional: [], farm: [], planters: [], updatedAt: 0, layoutVersion: 0,
     },
-    economy: { coins: 30, inventory: {}, cookedAt: null, allowance: 0, shoppingDay: null, parcel: null },
+    economy: { coins: 30, inventory: {}, cookedAt: null, allowance: 0, shoppingDay: null, parcel: null, history: [] },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
     gather: { picked: {} },
@@ -78,6 +79,8 @@ export function migrate(raw) {
   out.economy = section(base.economy, raw.economy);
   out.economy.inventory = section({}, raw.economy?.inventory);
   const e = out.economy;
+  e.history = Array.isArray(e.history) ? e.history.slice(-12).filter(r => r && Number.isSafeInteger(r.day) && r.day > 0
+    && typeof r.id === 'string' && ['paid', 'soldOut', 'stock', 'bag'].includes(r.kind) && Number.isSafeInteger(r.price) && r.price >= 0) : [];
   if (!Number.isSafeInteger(e.allowance) || e.allowance < 0) e.allowance = 0;
   if (!Number.isSafeInteger(e.shoppingDay) || e.shoppingDay < 1) e.shoppingDay = null;
   if (!e.shoppingDay || typeof e.parcel !== 'string') e.parcel = null;
@@ -138,8 +141,10 @@ export function loadSave() {
   } catch {
     backupCorrupt(raw);
     corruptOnLoad = true;
-    const legacy = readLegacy();
-    if (legacy && legacy !== raw) {
+    for (const key of LEGACY_KEYS) {
+      let legacy;
+      try { legacy = localStorage.getItem(key); } catch { continue; }
+      if (!legacy || legacy === raw) continue;
       try {
         const parsed = JSON.parse(legacy);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return migrate(parsed);
@@ -179,7 +184,17 @@ export function hasSave() {
 
 export function writeSave(state) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    const next = JSON.stringify(state);
+    let previous;
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      const saved = raw && JSON.parse(raw);
+      if (saved?.time && saved?.economy && !Array.isArray(saved)) previous = raw;
+    } catch { /* Keep the last readable backup. */ }
+    localStorage.setItem(SAVE_KEY, next);
+    if (previous && previous !== next) {
+      try { localStorage.setItem(PREVIOUS, previous); } catch { /* Main save has priority. */ }
+    }
     return true;
   } catch {
     return false;

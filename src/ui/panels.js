@@ -91,6 +91,26 @@ export const panelMethods = {
     G.events.emit('settings:closed');
   },
 
+  refreshShoppingNotes() {
+    const G = this.G;
+    const root = this.el.journal?.querySelector?.('#shopping-notes');
+    if (!root) return;
+    const item = G.city?.savingsGoal?.(G);
+    const wallet = G.economy;
+    const lines = [G.t(item && wallet.parcel !== item.id ? 'life.goal' : 'life.balance', {
+      name: item?.name, amount: wallet.allowance, price: item?.price,
+    })];
+    for (const r of [...wallet.history].reverse()) {
+      const name = G.city.item(r.id)?.name;
+      if (name) lines.push(G.t(`life.${r.kind}`, { ...r, name }));
+    }
+    root.replaceChildren(...lines.map(text => {
+      const p = document.createElement('p');
+      p.textContent = text;
+      return p;
+    }));
+  },
+
   openJournal() {
     const G = this.G;
     if (panelBlocked(G)) return false;
@@ -99,6 +119,7 @@ export const panelMethods = {
     if (G.shopOpen) this.closeShop();
     if (G.bagOpen) this.closeBag();
     if (G.settingsOpen) this.closeSettings();
+    this.refreshShoppingNotes();
     G.journalOpen = true;
     G.input?.clear?.();
     this.el.journal.hidden = false;

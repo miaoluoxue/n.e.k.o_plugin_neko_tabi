@@ -46,7 +46,7 @@ export function defaultSave() {
       id: 'cabin', kind: 'cabin', packed: false, site: { x: 300, z: 292, yaw: 0 }, shellId: 'starter',
       floors: [], furniture: null, stock: null, wallpaper: {}, functional: [], farm: [], planters: [], updatedAt: 0, layoutVersion: 0,
     },
-    economy: { coins: 30, inventory: {}, cookedAt: null, allowance: 0, shoppingDay: null, parcel: null, history: [] },
+    economy: { coins: 30, inventory: {}, cookedAt: null, allowance: 0, shoppingDay: null, cafeDay: null, parcel: null, history: [] },
     city: { sold: {}, day: 0 },
     world: { discovered: [], flags: {} },
     gather: { picked: {} },
@@ -80,8 +80,9 @@ export function migrate(raw) {
   out.economy.inventory = section({}, raw.economy?.inventory);
   const e = out.economy;
   e.history = Array.isArray(e.history) ? e.history.slice(-12).filter(r => r && Number.isSafeInteger(r.day) && r.day > 0
-    && typeof r.id === 'string' && ['paid', 'soldOut', 'stock', 'bag'].includes(r.kind) && Number.isSafeInteger(r.price) && r.price >= 0) : [];
+    && typeof r.id === 'string' && ['paid', 'soldOut', 'stock', 'bag', 'wage', 'tip'].includes(r.kind) && Number.isSafeInteger(r.price) && r.price >= 0) : [];
   if (!Number.isSafeInteger(e.allowance) || e.allowance < 0) e.allowance = 0;
+  if (!Number.isSafeInteger(e.cafeDay) || e.cafeDay < 1) e.cafeDay = null;
   if (!Number.isSafeInteger(e.shoppingDay) || e.shoppingDay < 1) e.shoppingDay = null;
   if (!e.shoppingDay || typeof e.parcel !== 'string') e.parcel = null;
   const coins = Number(out.economy.coins);

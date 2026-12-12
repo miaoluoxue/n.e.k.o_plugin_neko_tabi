@@ -280,6 +280,7 @@ async function cabinGame(state) {
   G.homestead = Object.create(homesteadSystem);
   G.homestead.load(G.state.homestead, read('data/home/interior.json'));
   G.furniture = Object.create(furnitureSystem);
+  G.furniture.recipes = read('data/home/recipes.json');
   G.furniture.setCatalog(read('data/home/furniture.json'));
   return G;
 }
@@ -317,4 +318,72 @@ test('first wish from a fresh cabin: save up, pay at the shop, tell the owner on
   assert.equal(resumed.homestead.stockCount('cat_bed'), 1);
   assert.equal(announcements, 1);
   assert.ok(!resumed.logs.some(line => line.includes(G.t('life.bedHome'))));
+});
+
+async function beginShift() {
+  const G = await cabinGame();
+  G.catgirl.tickIdea(G, 45);
+  G.catgirl.acceptIdea(G);
+  G.catgirl.choose(G);
+  assert.equal(G.catgirl.cafeShift.phase, 'walk');
+  arrive(G);
+  assert.equal(G.catgirl.cafeShift.phase, 'cook');
+  return G;
+}
+
+function serve(G) {
+  G.time.now += 24;
+  G.catgirl.update(G, 1);
+  assert.equal(G.catgirl.cafeShift.phase, 'carry');
+  for (let i = 0; i < 120; i++) G.companion.update(G, 1 / 60);
+  G.catgirl.update(G, 1);
+  assert.equal(G.catgirl.cafeShift.phase, 'serve');
+  assert.equal(G.economy.settleCafe(G, G.catgirl.cafeShift), false);
+  G.time.now += 12;
+  G.catgirl.update(G, 1);
+}
+
+test('two shifts fund the bed without owner transfers, household food or duplicate tips', async () => {
+  const G = await beginShift();
+  const visit = G.city.interactables().find(i => i.id === 'cafe:visit');
+  G.mode = 'avatar';
+  G.companion.setMode(G, G.mode);
+  G.events.emit('mode:changed', { mode: G.mode });
+  G.player = { pos: { x: 0, z: 0 } };
+  assert.equal(visit.use(G), false);
+  Object.assign(G.player.pos, visit.where());
+  assert.ok(visit.use(G));
+  assert.ok(visit.use(G));
+  serve(G);
+  assert.equal(G.economy.allowance, 16);
+  assert.deepEqual(G.economy.inventory, {});
+  const next = await cabinGame(G.saves.at(-1));
+  assert.equal(next.catgirl.cafeShift, null);
+  assert.equal(next.city.cafePlan(next, next.catgirl.needs), false);
+  next.time.day++;
+  next.catgirl.choose(next);
+  for (let i = 0; i < 30 && next.catgirl.cafeShift?.phase === 'walk'; i++) arrive(next);
+  assert.equal(next.catgirl.cafeShift?.phase, 'cook');
+  serve(next);
+  assert.equal(next.economy.allowance, 30);
+  next.catgirl.choose(next);
+  for (let i = 0; i < 80 && !next.homestead.stockCount('cat_bed'); i++) arrive(next);
+  assert.equal(next.economy.coins, 30);
+  assert.equal(next.economy.allowance, 2);
+  assert.equal(next.homestead.stockCount('cat_bed'), 1);
+  assert.deepEqual(next.economy.history.map(r => r.kind), ['wage', 'tip', 'wage', 'paid', 'stock']);
+});
+
+test('a shift interrupted by weather, closing, time jump or reload never pays', async () => {
+  for (const reason of ['weather', 'closing', 'jump', 'reload']) {
+    let G = await beginShift();
+    if (reason === 'weather') G.time.weather = 'rain';
+    if (reason === 'closing') G.time.secondsOfDay = 18 * 3600;
+    if (reason === 'jump') G.catgirl.catchUp(G, 300);
+    if (reason === 'reload') G = await cabinGame(captureState(G));
+    G.catgirl.update(G, 1);
+    assert.equal(G.catgirl.cafeShift, null, reason);
+    assert.equal(G.economy.allowance, 0);
+    assert.equal(G.economy.cafeDay, null);
+  }
 });

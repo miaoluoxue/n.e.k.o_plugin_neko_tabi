@@ -15,6 +15,7 @@ export const economySystem = {
     this.allowance = e.allowance ?? 0;
     this.shoppingDay = e.shoppingDay ?? null;
     this.parcel = e.parcel ?? null;
+    this.cafeDay = e.cafeDay ?? null;
     this.history = (e.history || []).slice(-12);
     this.cookedAt = Number.isFinite(e.cookedAt) ? e.cookedAt : null;
     this.inventory = { ...(e.inventory || {}) };
@@ -39,6 +40,24 @@ export const economySystem = {
   remember(G, kind, id, price = 0) {
     this.history.push({ day: G.time.day, kind, id, price });
     if (this.history.length > 12) this.history.shift();
+  },
+
+  settleCafe(G, shift) {
+    const day = G.time.day;
+    const tip = shift?.visited ? 2 : 0;
+    if (!shift || shift !== G.catgirl?.cafeShift || shift.phase !== 'serve' || shift.day !== day
+      || this.cafeDay >= day || !G.city?.cafeOpen?.(G) || !Number.isSafeInteger(this.allowance + 14 + tip)) return false;
+    const cat = getActor(G, 'catgirl');
+    const table = G.city.cafe.table;
+    if (G.catgirl.activity?.id !== 'cafe' || G.time.now < shift.until || cat.space !== 'world'
+      || Math.hypot(cat.x - table.x, cat.z - table.z) > 0.8) return false;
+    this.cafeDay = day;
+    this.allowance += 14 + tip;
+    this.remember(G, 'wage', 'berry_pudding', 14);
+    if (tip) this.remember(G, 'tip', 'berry_pudding', tip);
+    G.saveNow?.();
+    G.log(G.t('cafe.paid', { amount: 14 + tip }));
+    return true;
   },
 
   noteShortage(G, id) {
@@ -228,7 +247,7 @@ export const economySystem = {
   snapshot() {
     return {
       coins: this.coins, inventory: this.inventory, cookedAt: this.cookedAt ?? null,
-      history: this.history?.slice() || [],
+      history: this.history?.slice() || [], cafeDay: this.cafeDay ?? null,
       allowance: this.allowance ?? 0, shoppingDay: this.shoppingDay ?? null, parcel: this.parcel ?? null,
     };
   },

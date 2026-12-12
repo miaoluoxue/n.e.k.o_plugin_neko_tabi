@@ -79,7 +79,8 @@ export const hudMethods = {
       + (t.nextWeather && t.nextWeather !== t.weather ? ` · ${G.t('weather.next', { name: G.t(`weather.${t.nextWeather}`) })}` : '');
     this.el.modeLabel.textContent = G.t(`mode.${G.mode}`);
     const a = G.catgirl?.activity;
-    this.el.catActivity.textContent = a ? a.name : '--';
+    const shift = G.catgirl?.cafeShift;
+    this.el.catActivity.textContent = shift ? G.t(shift.phase === 'walk' ? 'cafe.leaving' : `cafe.${shift.phase}`) : a ? a.name : '--';
     const n = G.catgirl?.needs;
     if (this.el.hud) {
       const state = G.mode === 'observation' ? 'observation' : G.player?.flying ? 'fly' : 'walk';

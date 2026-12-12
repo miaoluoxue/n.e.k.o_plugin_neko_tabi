@@ -853,6 +853,7 @@ export const world3dSystem = {
   clearMarketGround(G) {
     if (!this.ref || this.marketCleared) return;
     this.marketCleared = true;
+    if (G.city?.cafe) this.clearGroundAt(G, G.city.cafe.x + 2, G.city.cafe.z, 4, 'cafe:stand');
     for (const shop of G.city?.shops || []) this.clearGroundAt(G, shop.x, shop.z, 5, `shop:${shop.id}`);
   },
 
@@ -1440,6 +1441,7 @@ export const world3dSystem = {
     }
     const c = G.companion?.pos;
     if (c) {
+      this.updateCafe(G, c);
       const q = G.companion?.form === 'qpet';
       const qReady = !!this.qpet;
       const cdx = c.x - this.lastCat.x;

@@ -267,6 +267,7 @@ export const companionSystem = {
 
   // Sent on an errand by the owner (radial “家里”): she leaves their side until it is done.
   onErrand(G) {
+    if (G.catgirl?.cafeShift) return true;
     if (G.catgirl?.asked && G.catgirl.activity?.farm && !G.homestead?.packed) return true;
     const c = G.furniture?.claims?.catgirl;
     return !!(c && c.reason === 'activity' && G.catgirl?.asked);

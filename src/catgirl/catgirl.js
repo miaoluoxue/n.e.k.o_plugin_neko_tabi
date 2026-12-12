@@ -1,6 +1,7 @@
 // Catgirl needs, mood, ideas and autonomous activity choice.
 import { localizeRecords } from '../core/i18n.js';
 import { anchorOf } from '../world/locations.js';
+import { prepareRecipe } from '../furniture/use.js';
 import { getActor } from '../core/actors.js';
 import { reportHostEvent } from '../plugin/host-events.js';
 
@@ -56,7 +57,8 @@ export const catgirlSystem = {
     }
     if (this.activity?.id) this.activity = this.activities.find((a) => a.id === this.activity.id) || null;
     this.shopping = null;
-    if (this.activity?.id === 'shop') this.stop();
+    this.cafeShift = null;
+    if (['shop', 'cafe'].includes(this.activity?.id)) this.stop();
     this._stage = this.relationshipStage();
     const site = G.state?.homestead?.site;
     this.homeSite = Number.isFinite(site?.x) && Number.isFinite(site?.z)
@@ -126,7 +128,7 @@ export const catgirlSystem = {
       if (!best || d < best.d) best = { id: entry.id, name: entry.name, x: spot.x, z: spot.z, d };
     }
     if (!best) return { ok: false, reply: G.t('reply.guideNone') };
-    if (this.shopping) this.stop();
+    if (this.shopping || this.cafeShift) this.stop();
     this.trip = { id: best.id, name: best.name, x: best.x, z: best.z };
     this.tripAt = { x: here.x, z: here.z };
     this.tripPhase = 'out';
@@ -179,6 +181,40 @@ export const catgirlSystem = {
     G.events.emit('catgirl:guideArrived', { id: g.id, name: g.name, x: g.x, z: g.z });
   },
 
+  stepCafe(G) {
+    const shift = this.cafeShift;
+    if (!shift || G.titleOpen || G.time.muted || globalThis.document?.hidden) return;
+    if (shift.day !== G.time.day || G.time.now >= this.activityUntil || !G.city.cafeOpen(G)) {
+      G.log(G.t('cafe.interrupted'));
+      this.stop();
+      return;
+    }
+    const cafe = G.city.cafe;
+    const cat = getActor(G, 'catgirl');
+    const target = shift.phase === 'walk' || shift.phase === 'cook' ? cafe.kitchen : cafe.table;
+    if (cat.space !== 'world' || Math.hypot(cat.x - target.x, cat.z - target.z) > 0.8) return;
+    const now = G.time.now;
+    if (shift.phase === 'walk') {
+      shift.phase = 'cook';
+      shift.until = now + 24;
+      G.log(G.t('cafe.cook'));
+    } else if (shift.phase === 'carry') {
+      shift.phase = 'serve';
+      shift.until = now + 12;
+      G.log(G.t('cafe.serve'));
+    } else if (now >= shift.until && shift.phase === 'cook') {
+      const recipe = G.furniture?.recipes?.find(r => r.station === 'cafe' && r.output === 'berry_pudding');
+      if (!prepareRecipe(recipe, { berry: 2, milk: 1 })) { this.stop(); return; }
+      shift.phase = 'carry';
+      G.log(G.t('cafe.carry'));
+    } else if (now >= shift.until && shift.phase === 'serve') {
+      this.needs.energy = this.clamp(this.needs.energy - 8);
+      this.needs.hunger = this.clamp(this.needs.hunger - 5);
+      G.economy.settleCafe(G, shift);
+      this.stop();
+    }
+  },
+
   stepShopping(G) {
     const plan = this.shopping;
     const wallet = G.economy;
@@ -218,6 +254,7 @@ export const catgirlSystem = {
     this._acc = 0;
     this.decay(step, this.homeComfort(G));
     this.checkWeather(G);
+    this.stepCafe(G);
     this.stepShopping(G);
     const now = G.time?.now ?? 0;
     if (this.activity && now >= this.activityUntil) this.finish(G);
@@ -248,7 +285,7 @@ export const catgirlSystem = {
 
   catchUp(G, seconds) {
     if (!Number.isFinite(seconds) || seconds <= 0) return;
-    if (this.shopping) this.stop();
+    if (this.shopping || this.cafeShift) this.stop();
     this.decay(seconds, this.homeComfort(G));
     if (this.activity && (G.time?.now ?? 0) >= this.activityUntil) this.finish(G, true);
     if (!this.trip && !this.activity) this.choose(G, true);
@@ -314,13 +351,17 @@ export const catgirlSystem = {
   choose(G, silent = false) {
     if (!this.activities.length) return;
     const plan = !silent && !G.titleOpen && !G.time?.muted && G.city?.shoppingPlan?.(G, this.needs);
+    if (!plan && !silent && !G.titleOpen && !G.time?.muted && !globalThis.document?.hidden && G.city?.cafePlan?.(G, this.needs)) {
+      const work = this.activities.find(a => a.id === 'cafe');
+      if (work && this.start(G, work)) return;
+    }
     const lastId = this.recent[this.recent.length - 1]?.id;
     let best = null;
     let bestScore = -Infinity;
     let fallback = null;
     let fallbackScore = -Infinity;
     for (const a of this.activities) {
-      if (a.id === 'shop' && !plan) continue;
+      if (a.id === 'cafe' || (a.id === 'shop' && !plan)) continue;
       const s = this.score(a, G) + (a.id === 'shop' ? (plan.wish ? 45 : 10) + (100 - this.needs.hunger) * 0.28 : 0);
       if (s > fallbackScore) { fallbackScore = s; fallback = a; }
       if (a.id === lastId && this.activities.length > 1) continue;
@@ -331,7 +372,12 @@ export const catgirlSystem = {
   },
 
   start(G, activity, silent = false, plan = null) {
-    if (this.shopping) this.stop();
+    if (this.shopping || this.cafeShift) this.stop();
+    if (activity.id === 'cafe') {
+      if (silent || !G.city?.cafePlan?.(G, this.needs)) return false;
+      this.cafeShift = { day: G.time.day, phase: 'walk', until: 0, visited: false };
+      G.log(G.t('cafe.leaving'));
+    }
     if (activity.id === 'shop') {
       const order = !silent && (plan || G.city?.shoppingPlan?.(G, this.needs));
       if (!order) return false;
@@ -347,6 +393,7 @@ export const catgirlSystem = {
     if (this.recent.length > 8) this.recent.shift();
     this.syncUse(G);
     if (!silent) G.events.emit('catgirl:activity', { id: activity.id, name: activity.name });
+    return true;
   },
 
   checkWeather(G) {
@@ -364,7 +411,7 @@ export const catgirlSystem = {
   finish(G, silent = false) {
     const a = this.activity;
     if (!a) return;
-    if (a.id === 'shop') {
+    if (a.id === 'shop' || a.id === 'cafe') {
       this.stop();
       this.choose(G, silent);
       return;
@@ -389,6 +436,10 @@ export const catgirlSystem = {
   stop(silent = true, arrivedHome = false) {
     const G = this._G;
     const shopping = this.shopping;
+    if (this.cafeShift || this.activity?.id === 'cafe') {
+      this.cafeShift = null;
+      this.location = 'home_living';
+    }
     if (shopping || this.activity?.id === 'shop') {
       this.shopping = null;
       this.location = 'home_living';
@@ -646,6 +697,11 @@ export const catgirlSystem = {
     it.use = !this.tripAt && claim && claim.reason !== 'share' ? claim : null;
     // Watering round: the planter she is heading for (world point), or null.
     it.spot = !this.tripAt && this.activity?.farm ? this._G?.farm?.catgirlSpot?.(this._G) || null : null;
+    if (this.cafeShift && !this.tripAt) {
+      const phase = this.cafeShift.phase;
+      const cafe = this._G.city.cafe;
+      it.spot = phase === 'walk' || phase === 'cook' ? cafe.kitchen : cafe.table;
+    }
     if (this.shopping && this.location === 'shop' && !this.tripAt) it.spot = this.shopping.shop;
     return it;
   },

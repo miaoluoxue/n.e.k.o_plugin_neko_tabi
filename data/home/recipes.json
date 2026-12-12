@@ -12,5 +12,11 @@
       "pumpkin": 1
     },
     "output": "pumpkin_stew"
+  },
+  {
+    "id": "berry_pudding",
+    "station": "cafe",
+    "ingredients": { "berry": 2, "milk": 1 },
+    "output": "berry_pudding"
   }
 ]

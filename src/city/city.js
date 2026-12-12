@@ -1,4 +1,5 @@
 // City shops, items and interaction anchors.
+import { getActor } from '../core/actors.js';
 import { localizeRecords } from '../core/i18n.js';
 export const citySystem = {
   name: 'city',
@@ -17,6 +18,12 @@ export const citySystem = {
     this.day = Number(saved.day) || today;
     this.sold = today > this.day ? {} : (saved.sold && typeof saved.sold === 'object' ? saved.sold : {});
     this.day = today;
+    const general = this.shops.find(s => s.id === 'general');
+    this.cafe = general ? {
+      x: general.x + 9, z: general.z + 4,
+      kitchen: { x: general.x + 9, z: general.z + 5 },
+      table: { x: general.x + 13, z: general.z + 5 },
+    } : null;
     G.city = this;
   },
 
@@ -117,6 +124,33 @@ export const citySystem = {
     return best;
   },
 
+  cafeOpen(G) {
+    const hour = G.time.secondsOfDay / 3600;
+    return hour >= 9 && hour < 18 && !['rain', 'storm', 'snow', 'blizzard'].includes(G.time.weather);
+  },
+
+  cafePlan(G, needs) {
+    const wallet = G.economy;
+    if (!this.cafe || G.mode !== 'observation' || G.homestead?.packed || !wallet || wallet.parcel
+      || wallet.cafeDay >= G.time.day || needs.energy < 30 || needs.hunger < 30 || !this.cafeOpen(G)) return false;
+    const goal = this.savingsGoal(G);
+    return goal?.id === 'cat_bed' && wallet.allowance < goal.price;
+  },
+
+  cafeVisit(G) {
+    const work = G.catgirl?.cafeShift;
+    const owner = getActor(G, 'owner');
+    if (!this.cafe || G.mode !== 'avatar' || G.player?.flying || owner.space !== 'world'
+      || Math.hypot(owner.x - this.cafe.table.x, owner.z - this.cafe.table.z) > 3 || !this.cafeOpen(G)) return false;
+    if (work?.day === G.time.day && ['cook', 'carry', 'serve'].includes(work.phase)) {
+      if (!work.visited) {
+        work.visited = true;
+        G.log(G.t('cafe.visited'));
+      }
+    } else G.log(G.t('cafe.waiting'));
+    return true;
+  },
+
   interactables() {
     const ok = { ok: true };
     const list = [];
@@ -154,6 +188,14 @@ export const citySystem = {
         },
         use: (g) => g.ui?.openShop?.(shop.id),
       });
+    }
+    if (this.cafe) {
+      const table = { ...this.cafe.table, space: 'world', floor: null };
+      const visit = { key: 'cafe.visit' }, closed = { key: 'cafe.closed' };
+      const deny = { ok: false, reasonKey: 'cafe.closed' };
+      list.push({ id: 'cafe:visit', kind: 'cafe', modes: ['avatar'], radius: 3, priority: 10,
+        where: () => table, label: g => this.cafeOpen(g) ? visit : closed,
+        canUse: g => this.cafeOpen(g) ? ok : deny, use: g => this.cafeVisit(g) });
     }
     return list;
   },

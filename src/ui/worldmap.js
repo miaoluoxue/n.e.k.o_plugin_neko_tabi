@@ -76,6 +76,8 @@ export function markersOf(G) {
     if (!Number.isFinite(shop.x) || !Number.isFinite(shop.z)) continue;
     marks.push({ id: `shop:${shop.id}`, type: 'shop', name: shop.name, x: shop.x, z: shop.z, on: G.city?.isOpen?.(shop, G) ?? true });
   }
+  const cafe = G?.city?.cafe;
+  if (cafe) marks.push({ id: 'cafe:visit', type: 'shop', name: G.t('location.cafe'), x: cafe.table.x, z: cafe.table.z, on: G.city.cafeOpen(G) });
   const home = G?.homestead?.site || G?.world?.homeSite || G?.world?.data?.home;
   if (home && Number.isFinite(home.x)) marks.push({ id: 'home', type: 'home', name: G.t('map.homeName'), x: home.x, z: home.z, on: true });
   for (const item of G?.world?.landmarks || []) {
@@ -515,7 +517,7 @@ export function createWorldMap(G, { onClose } = {}) {
     if (selected.type === 'shop') addLine(details, G.t('map.status'), selected.on ? G.t('map.shopOpen') : G.t('map.shopClosed'));
     if (selected.type === 'region') addLine(details, G.t('map.regionKind'), G.t(`region.kind.${selected.kind}`));
     const note = document.createElement('p');
-    note.textContent = G.t(`map.note.${selected.type}`);
+    note.textContent = G.t(selected.id === 'cafe:visit' ? 'cafe.visit' : `map.note.${selected.type}`);
     details.append(note);
     if (travelFrom && selected.type === 'gate' && selected.on) renderTravel();
   }

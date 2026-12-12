@@ -1,5 +1,6 @@
 // marketView methods for the shared world renderer.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const marketView = {
   placeMarket(G) {
@@ -9,6 +10,64 @@ export const marketView = {
     this.market = new THREE.Group();
     this.scene.add(this.market);
     for (const shop of shops) this.createMarketStall(shop);
+    if (G.city.cafe) this.placeCafe(G);
+  },
+
+  placeCafe(G) {
+    const { x, z, table } = G.city.cafe;
+    const y = G.world.heightAt(x, z);
+    const deskY = G.world.heightAt(table.x, z);
+    const plum = 0x39283e, cream = 0xfff4e5, red = 0xbd4665, gold = 0xe6ad57;
+    const parts = [];
+    const part = (geo, color, dx, dy, dz) => {
+      const tint = new THREE.Color(color);
+      const rgb = new Float32Array(geo.attributes.position.count * 3);
+      for (let i = 0; i < rgb.length; i += 3) tint.toArray(rgb, i);
+      geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+      parts.push(geo.translate(dx, dy, dz));
+    };
+    const batch = () => {
+      const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      for (const geo of parts) geo.dispose();
+      parts.length = 0;
+      mesh.receiveShadow = true;
+      this.market.add(mesh);
+      return mesh;
+    };
+    part(new THREE.BoxGeometry(3, 1.2, 0.85), red, 0, 0.26, 0);
+    part(new THREE.BoxGeometry(3.2, 0.1, 1), cream, 0, 0.91, 0);
+    for (const side of [-1, 1]) {
+      part(new THREE.BoxGeometry(0.1, 2.6, 0.1), plum, side * 1.42, 1.2, -0.33);
+      part(new THREE.SphereGeometry(0.14, 10, 6), gold, side * 1.42, 2.04, 0.43);
+    }
+    for (let i = -4; i <= 4; i++) {
+      const color = i % 2 ? cream : red;
+      part(new THREE.BoxGeometry(0.4, 0.12, 1.85).rotateX(0.19), color, i * 0.4, 2.54, 0);
+      part(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12).rotateX(Math.PI / 2), color, i * 0.4, 2.36, 0.89);
+    }
+    part(new THREE.CylinderGeometry(0.09, 0.2, 1, 12), plum, table.x - x, deskY - y + 0.27, 0);
+    part(new THREE.CylinderGeometry(0.65, 0.65, 0.1, 20), cream, table.x - x, deskY - y + 0.82, 0);
+    this.cafeStand = batch();
+    this.cafeStand.position.set(x, y, z);
+    this.cafeStand.name = 'cafe:berry-bell';
+    G.collision?.addCollider?.({ box: true, x, z, hw: 1.5, hd: 0.45, rot: 0, y0: y, y1: y + 2.5, tag: 'cafe:counter' });
+    G.collision?.addCollider?.({ box: true, x: table.x, z, hw: 0.6, hd: 0.6, rot: 0, y0: deskY, y1: deskY + 0.88, tag: 'cafe:table' });
+    part(new THREE.CylinderGeometry(0.31, 0.28, 0.04, 16), gold, 0, 0, 0);
+    part(new THREE.CylinderGeometry(0.12, 0.17, 0.18, 12), cream, 0, 0.11, 0);
+    part(new THREE.SphereGeometry(0.075, 10, 6), red, 0, 0.22, 0);
+    this.cafeTray = batch();
+    this.cafeTray.visible = false;
+    this.cafeTray.userData.tableY = deskY + 0.9;
+  },
+
+  updateCafe(G, cat) {
+    if (!this.cafeTray) return;
+    const phase = G.catgirl?.cafeShift?.phase;
+    const tray = this.cafeTray;
+    const cafe = G.city.cafe;
+    tray.visible = phase === 'carry' || phase === 'serve';
+    if (phase === 'serve') tray.position.set(cafe.table.x, tray.userData.tableY, cafe.z);
+    else if (phase === 'carry') tray.position.set(cat.x + 0.36, cat.y + 0.84, cat.z + 0.15);
   },
 
   createMarketStall(shop) {

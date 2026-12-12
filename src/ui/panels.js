@@ -101,7 +101,7 @@ export const panelMethods = {
       name: item?.name, amount: wallet.allowance, price: item?.price,
     })];
     for (const r of [...wallet.history].reverse()) {
-      const name = G.city.item(r.id)?.name;
+      const name = r.id === 'berry_pudding' ? G.t('cafe.dessert') : G.city.item(r.id)?.name;
       if (name) lines.push(G.t(`life.${r.kind}`, { ...r, name }));
     }
     root.replaceChildren(...lines.map(text => {

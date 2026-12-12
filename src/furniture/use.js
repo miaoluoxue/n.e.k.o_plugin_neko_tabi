@@ -20,6 +20,17 @@ const SHARE = new Set(['sleep', 'sit', 'eat', 'cook']);
 const ACTORS = ['owner', 'catgirl'];
 const TOGETHER_AFTER = 15;      // real seconds side by side before it counts as time spent together
 const COOK_AFTER = 4;           // real seconds at the stove for the owner to finish a dish
+export function prepareRecipe(recipe, inventory) {
+  const ingredients = Object.entries(recipe?.ingredients || {});
+  if (!recipe?.output || !ingredients.length || !ingredients.every(([id, n]) => Number.isSafeInteger(n) && n > 0 && (inventory[id] || 0) >= n)) return null;
+  const next = { ...inventory };
+  for (const [id, n] of ingredients) {
+    next[id] -= n;
+    if (!next[id]) delete next[id];
+  }
+  return next;
+}
+
 const COOK_EVERY = 3600;        // game seconds between dishes
 const COOK_TOGETHER = 6;        // real seconds side by side at the stove for a dish cooked together
 const COOK_WAIT = 8;            // real seconds the owner waits for her to come over before cooking alone
@@ -456,15 +467,15 @@ export const useMethods = {
     const now = G.time?.now ?? 0;
     if (!economy?.inventory || !Number.isFinite(now)) return null;
     if (Number.isFinite(economy.cookedAt) && now - economy.cookedAt < COOK_EVERY) return null;
-    const recipe = together && (this.recipes || []).find((r) => r.output && Object.entries(r.ingredients || {}).length
-      && Object.entries(r.ingredients).every(([id, n]) => Number.isInteger(n) && n > 0 && (economy.inventory[id] || 0) >= n));
-    const id = recipe?.output || (together ? 'duo_meal' : 'home_meal');
-    if (!G.city?.item?.(id)) return null;
-    const inventory = { ...economy.inventory };
-    if (recipe) for (const [key, n] of Object.entries(recipe.ingredients)) {
-      inventory[key] -= n;
-      if (!inventory[key]) delete inventory[key];
+    let id = together ? 'duo_meal' : 'home_meal';
+    let prepared = null;
+    if (together) for (const recipe of this.recipes || []) {
+      if (recipe.station === 'cafe') continue;
+      prepared = prepareRecipe(recipe, economy.inventory);
+      if (prepared) { id = recipe.output; break; }
     }
+    if (!G.city?.item?.(id)) return null;
+    const inventory = prepared || { ...economy.inventory };
     inventory[id] = (inventory[id] || 0) + 1;
     economy.inventory = inventory;
     economy.cookedAt = now;
@@ -474,7 +485,7 @@ export const useMethods = {
       if (cat?.relationship) cat.relationship.intimacy = Math.min(100, (cat.relationship.intimacy || 0) + 1);
     }
     G.saveNow?.();
-    return { id, harvest: !!recipe };
+    return { id, harvest: !!prepared };
   },
 
   cookDish(G) {

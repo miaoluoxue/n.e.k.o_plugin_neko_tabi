@@ -1,6 +1,7 @@
 [
   { "id": "town_bell", "model": "bellTower", "x": 198, "z": -130, "scale": 1, "rot": 0.2 },
   { "id": "town_well", "model": "well", "x": 212, "z": -120, "scale": 1, "rot": 0.5 },
+  { "id": "cat_goddess", "model": "catStatue", "x": 208, "z": -132, "scale": 3.4, "rot": -0.71, "both": true },
   { "id": "town_gate", "model": "guardTower", "x": 205, "z": -94, "scale": 1, "rot": 0 },
   { "id": "lake_dock", "model": "dock", "x": 160, "z": 382, "scale": 1, "rot": 0.5 },
   { "id": "lake_boat", "model": "boat", "x": 157, "z": 389, "scale": 1, "rot": 1.2, "y": 0.15 },

@@ -32,6 +32,7 @@
 - **《魔女之旅》角色名、地名、剧情、标题、官方图**：继续排除；Nekotabi 的命名、文本与 UI 全部原创。
 - **猫娘 2D 十六帧精灵图**：项目所有者自制（`cat-sixteen-frame-sprite.png`），切成 `assets/models/characters/catgirl-sprite.png` 作为游戏内角色表现；原 3D `catgirl.glb` 保留为备用素材，默认不再加载。
 - **两层猫娘小屋**：项目所有者在自己项目的建模中制作，`cabin_shell.glb` 复制到 `assets/models/structures/` 作为可携带小屋外观。
+- **猫耳少年、猫娘神像、猫爪拱门（2026-12-10）**：项目所有者用 Tripo AI（VAST）生成后提供的三个 GLB。按 §9 登记为 AI 生成素材：工具 Tripo AI、日期 2026-12-10、提示词未记录、人工修改见 manifest 的 `generator.edits`（减面、合并贴图、换朝向、加骨骼）。分别用作主人化身、灯镇广场神像和传送法阵拱门。
 - **光泽猫爪图标**：项目所有者提供的 `Glossy Pink Cat Paw Icon.png`，裁成透明 512 PNG `assets/ui/paw-center.png`，用作圆盘中心图标。
 
 授权记录不替代素材清单；每个进入仓库的文件仍必须在 `assets/manifest.json` 有 `id/path/author/license/source`。

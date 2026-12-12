@@ -13,7 +13,8 @@
     "release": "node build.mjs --release",
     "test:furniture": "node --test tests/furniture-catalog.test.mjs",
     "test:farm": "node --test tests/farm.test.mjs",
-    "test:gather": "node --test tests/gather.test.mjs"
+    "test:gather": "node --test tests/gather.test.mjs",
+    "test:owner": "node --test tests/owner-model.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

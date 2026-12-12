@@ -15,6 +15,7 @@ import { citySystem as shop } from '../src/city/city.js';
 import { interactSystem as interact } from '../src/interact/interact.js';
 import { createEvents } from '../src/core/events.js';
 import { bagRows } from '../src/ui/ui.js';
+import { filterBagRows } from '../src/ui/inventory-view.js';
 import { daylightMood, sunTimes, sunAltitudeAt } from '../src/world/daylight.js';
 import { mapCenter, project, inWindow, nearbyRegions, nearbyMarks, arrowPoints } from '../src/ui/minimap.js';
 import { boundsOf, worldToMap, mapToWorld, fitScale, viewOffset, clampView, markersOf } from '../src/ui/worldmap.js';
@@ -4399,7 +4400,26 @@ test('cutaway suppresses incompatible screen AO for one render and restores it e
 });
 
 
-
+test('inventory filters preserve separate home stock and real item counts through a save round trip', () => {
+  const state = defaultSave();
+  state.settings.mute = true;
+  state.economy.inventory = { bread: 2, flower: 1, missing: 9 };
+  state.homestead.stock = { chair: 2, rug: 1, wallpaper_sakura_dot: 1, unknown: 4 };
+  const before = JSON.stringify(state);
+  const items = [
+    { id: 'bread', name: 'Bread', kind: 'food' }, { id: 'flower', name: 'Flower', kind: 'gift' },
+    { id: 'chair', name: 'Chair', kind: 'furniture' }, { id: 'rug', name: 'Rug', kind: 'furniture' },
+    { id: 'wallpaper_sakura_dot', name: 'Wallpaper', kind: 'wallpaper' },
+  ];
+  const restored = migrate(JSON.parse(before));
+  const G = { economy: restored.economy, homestead: { property: restored.homestead }, city: { items, item: (id) => items.find((r) => r.id === id) }, t: (key) => key };
+  const rows = bagRows(G);
+  assert.deepEqual(filterBagRows(rows, 'furniture').map((r) => [r.id, r.count]), [['chair', 2], ['rug', 1], ['wallpaper_sakura_dot', 1]]);
+  assert.deepEqual(filterBagRows(rows, 'items').map((r) => [r.id, r.count]), [['bread', 2], ['flower', 1]]);
+  assert.equal(filterBagRows(rows, 'all').length, 5);
+  assert.equal(JSON.stringify(state), before, 'render filtering cannot change the saved stock');
+  assert.equal(restored.settings.mute, true);
+});
 
 
 test('balcony patio clears the original shell planters, window boxes and rails using real model bounds', async () => {
@@ -4502,5 +4522,18 @@ test('render restores reference AO and cutaway state when beginRender or render 
     assert.throws(() => world3dSystem.render.call(w, {}), new RegExp(where));
     assert.equal(scenePass.ao, true);
     assert.equal(ended, 1);
+  }
+});
+
+
+test('panel entry points refuse build, radial and photo before mutating other panels', async () => {
+  const { panelMethods } = await import('../src/ui/panels.js');
+  const { commerceMethods } = await import('../src/ui/commerce.js');
+  for (const flag of ['buildOpen', 'radialOpen', 'photoOpen']) {
+    const ui = { ...panelMethods, ...commerceMethods, G: { [flag]: true, bagOpen: true }, worldmap: { open() { throw Error('blocked'); } } };
+    for (const name of ['openSettings', 'openBag', 'openJournal', 'openShop', 'openWorldMap', 'openTeleportMap']) {
+      assert.equal(ui[name](), false, `${flag}: ${name}`);
+      assert.equal(ui.G.bagOpen, true);
+    }
   }
 });

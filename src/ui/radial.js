@@ -54,10 +54,10 @@ function reveal(now, started, i) {
 }
 
 function tintColors(tint) {
-  if (tint === 1) return [0x6ec2ff, 0x54aeff, 0x1e82f0];
-  if (tint === 2) return [0xff97be, 0xf77daa, 0xe34882];
+  if (tint === 1) return [0xa9d5ed, 0x94c5e2, 0x83b7d7];
+  if (tint === 2) return [0xffe5e3, 0xffd4d5, 0xf6bdc5];
   if (tint === 3) return [0xff6960, 0xff453a, 0xd10014];
-  return [0xffffff, 0xf6f9ff, 0xeef3fc];
+  return [0xfffcf5, 0xfff8eb, 0xfff3e5];
 }
 
 function pathNew() {
@@ -141,6 +141,10 @@ export function createRadialMenu(G) {
     last: 0,
     raf: 0,
   };
+  const iconImages = {};
+  for (const [kind, name] of Object.entries({ paw: 'paw', bowl: 'bowl', walk: 'walk', compass: 'compass', heart: 'heart', house: 'home', scroll: 'notebook', bag: 'backpack', map: 'map', gear: 'settings', save: 'device-floppy' })) {
+    const image = new Image(); image.src = `assets/ui/icons/tabler/${name}.svg`; iconImages[kind] = image;
+  }
   const paw = new Image();
   paw.src = 'assets/ui/paw-center.png';
 
@@ -183,7 +187,7 @@ export function createRadialMenu(G) {
 
   function open(px, py) {
     if (state.open) return;
-    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.photoOpen) return;
+    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.furniture?.build?.active || G.photoOpen || G.photo?.active) return;
     state.roots = buildRoots();
     state.lift = state.roots.map(() => 0);
     state.active = -1;
@@ -399,201 +403,10 @@ export function createRadialMenu(G) {
   }
 
   function icon(kind, x, y, size, color, alpha = 1) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(x, y);
-    ctx.scale(size / 24, size / 24);
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 1.95;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    switch (kind) {
-      case 'paw':
-        ctx.beginPath();
-        ctx.ellipse(12, 15.5, 5.2, 4.2, 0, 0, TAU);
-        ctx.fill();
-        for (const [cx, cy, rr] of [[5.4, 9.6, 2.5], [10.4, 6.4, 2.5], [15.6, 6.6, 2.5], [20, 10.6, 2.4]]) {
-          ctx.beginPath();
-          ctx.arc(cx, cy, rr, 0, TAU);
-          ctx.fill();
-        }
-        break;
-      case 'scroll':
-        ctx.beginPath();
-        ctx.roundRect(5, 4, 14, 16, 2);
-        ctx.stroke();
-        for (const yy of [8, 12, 16]) {
-          ctx.beginPath();
-          ctx.moveTo(8, yy);
-          ctx.lineTo(16, yy);
-          ctx.stroke();
-        }
-        break;
-      case 'bag':
-        ctx.beginPath();
-        ctx.arc(12, 9, 3.4, Math.PI, 0);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.roundRect(5, 9, 14, 11, 2.2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(5, 13);
-        ctx.lineTo(19, 13);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.roundRect(10.6, 12, 2.8, 3, 0.7);
-        ctx.stroke();
-        break;
-      case 'house':
-        ctx.beginPath();
-        ctx.moveTo(3, 11);
-        ctx.lineTo(12, 3.5);
-        ctx.lineTo(21, 11);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.roundRect(6, 11, 12, 9, 1.5);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(11, 20);
-        ctx.lineTo(11, 15);
-        ctx.lineTo(14, 15);
-        ctx.lineTo(14, 20);
-        ctx.stroke();
-        break;
-      case 'map':
-        ctx.beginPath();
-        ctx.moveTo(3, 5);
-        ctx.lineTo(9, 3);
-        ctx.lineTo(15, 5);
-        ctx.lineTo(21, 3);
-        ctx.lineTo(21, 19);
-        ctx.lineTo(15, 21);
-        ctx.lineTo(9, 19);
-        ctx.lineTo(3, 21);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(9, 3);
-        ctx.lineTo(9, 19);
-        ctx.moveTo(15, 5);
-        ctx.lineTo(15, 21);
-        ctx.stroke();
-        break;
-      case 'save':
-        ctx.beginPath();
-        ctx.roundRect(4, 4, 16, 16, 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.rect(8, 4, 8, 5);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.roundRect(7, 13, 10, 7, 1);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(9, 16);
-        ctx.lineTo(15, 16);
-        ctx.stroke();
-        break;
-      case 'bowl':
-        ctx.beginPath();
-        ctx.moveTo(4, 11);
-        ctx.lineTo(20, 11);
-        ctx.lineTo(17, 20);
-        ctx.lineTo(7, 20);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(12, 11, 4.6, Math.PI, 0);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(13.4, 3.2);
-        ctx.lineTo(17.2, 8.4);
-        ctx.moveTo(15.8, 2.8);
-        ctx.lineTo(19.6, 8);
-        ctx.stroke();
-        break;
-      case 'heart':
-        ctx.beginPath();
-        ctx.moveTo(12, 20);
-        ctx.bezierCurveTo(4, 14, 4, 8, 8, 6);
-        ctx.bezierCurveTo(10.5, 5, 12, 7, 12, 8);
-        ctx.bezierCurveTo(12, 7, 13.5, 5, 16, 6);
-        ctx.bezierCurveTo(20, 8, 20, 14, 12, 20);
-        ctx.fill();
-        break;
-      case 'compass':
-        ctx.beginPath();
-        ctx.arc(12, 12, 8, 0, TAU);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(15.5, 8.5);
-        ctx.lineTo(13, 13);
-        ctx.lineTo(8.5, 15.5);
-        ctx.lineTo(11, 11);
-        ctx.closePath();
-        ctx.fill();
-        break;
-      case 'gear': {
-        const r0 = 7.1;
-        const r1 = 9.6;
-        const half = 0.17;
-        const gap = 0.29;
-        ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * TAU - Math.PI / 2;
-          const pts = [
-            [r0, a - gap], [r1, a - half], [r1, a + half], [r0, a + gap],
-          ];
-          for (let j = 0; j < pts.length; j++) {
-            const px = 12 + Math.cos(pts[j][1]) * pts[j][0];
-            const py = 12 + Math.sin(pts[j][1]) * pts[j][0];
-            if (i === 0 && j === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          const na = ((i + 1) / 8) * TAU - Math.PI / 2;
-          for (const t of [0.33, 0.66]) {
-            const aa = a + gap + (na - gap - (a + gap)) * t;
-            ctx.lineTo(12 + Math.cos(aa) * r0, 12 + Math.sin(aa) * r0);
-          }
-        }
-        ctx.closePath();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(12, 12, 3.3, 0, TAU);
-        ctx.stroke();
-        break;
-      }
-      case 'walk':
-        ctx.beginPath();
-        ctx.arc(14, 4.7, 2.2, 0, TAU);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(13.3, 7.4);
-        ctx.lineTo(10.7, 12.7);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(12.2, 9.4);
-        ctx.lineTo(17.7, 11.2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(12.5, 10.3);
-        ctx.lineTo(6.8, 8.8);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(10.7, 12.7);
-        ctx.lineTo(6.1, 19.6);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(10.7, 12.7);
-        ctx.lineTo(15.4, 19.1);
-        ctx.stroke();
-        break;
-      default:
-        ctx.beginPath();
-        ctx.arc(12, 12, 5, 0, TAU);
-        ctx.stroke();
-    }
+    const image = iconImages[kind] || iconImages.paw;
+    if (!image?.complete || !image.naturalWidth) return;
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
     ctx.restore();
   }
 
@@ -802,7 +615,7 @@ export function createRadialMenu(G) {
     if (state.open) return;
     if (e.button !== 2) return;
     if (e.target?.id !== 'view') return;
-    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.photoOpen) return;
+    if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.furniture?.build?.active || G.photoOpen || G.photo?.active) return;
     open(window.innerWidth / 2, window.innerHeight / 2);
     e.preventDefault();
   }
@@ -814,7 +627,7 @@ export function createRadialMenu(G) {
       return;
     }
     if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.photoOpen) return;
+      if (G.titleOpen || G.shopOpen || G.bagOpen || G.settingsOpen || G.journalOpen || G.mapOpen || G.buildOpen || G.furniture?.build?.active || G.photoOpen || G.photo?.active) return;
       open(window.innerWidth / 2, window.innerHeight / 2);
       e.preventDefault();
     }

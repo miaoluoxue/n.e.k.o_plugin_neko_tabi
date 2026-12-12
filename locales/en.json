@@ -665,5 +665,18 @@
   "data.item.toilet.name": "Toilet",
   "data.item.toilet.desc": "A rounded ceramic toilet.",
   "data.item.shower.name": "Glass shower",
-  "data.item.shower.desc": "A pale shower tray with frosted glass panels."
+  "data.item.shower.desc": "A pale shower tray with frosted glass panels.",
+  "hud.companion": "Companion",
+  "hud.need.hunger": "Hunger",
+  "hud.need.energy": "Energy",
+  "hud.need.mood": "Mood",
+  "ui.bag.all": "All",
+  "ui.bag.furniture": "Furniture",
+  "ui.bag.items": "Items",
+  "ui.bag.stored": "A little treasure, safely tucked away.",
+  "ui.bag.placeFailed": "Return home to place this item.",
+  "ui.bag.emptyFilter": "Nothing here yet. Discover something on your travels.",
+  "ui.bag.count": "×{n}",
+  "ui.bag.title": "Travel bag",
+  "hud.walk": "Walking"
 }

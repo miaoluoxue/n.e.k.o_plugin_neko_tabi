@@ -47,6 +47,7 @@ export function createSpellbar(G) {
       const spell = combat.spells[id];
       const selected = combat.selected === id;
       slot.button.classList.toggle('on', selected);
+      slot.button.setAttribute('aria-pressed', String(selected));
       slot.button.classList.toggle('low', combat.mana < (spell.small?.cost || 0));
       const left = combat.cooldownLeft(id, 'small');
       const total = Number(spell.small?.cooldown) || 0.4;

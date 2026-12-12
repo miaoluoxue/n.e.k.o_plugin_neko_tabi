@@ -28,6 +28,8 @@ The complete asset list with paths, authors, licences and sources is `assets/man
 
 - 室内水槽台、冰箱、洗手台、坐便器和淋浴围合：Nekotabi contributors，Apache-2.0，项目原生三维构件，登记于主素材清单。
 
+- **Tabler Icons** — MIT, Tabler contributors. Vendored outline UI icons in `assets/ui/icons/tabler/`; original licence retained in that directory. Source: https://github.com/tabler/tabler-icons .
+- **Nekotabi contributors** — original cream and pink cat-ear UI accent, Apache-2.0, registered in the asset manifest.
 
 ## Excluded
 

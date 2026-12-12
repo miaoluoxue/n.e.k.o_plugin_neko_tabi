@@ -1,4 +1,5 @@
 // Full-screen world map: cached top-down base, markers, fog and pan/zoom.
+import { panelBlocked } from './panels.js';
 import { getActor } from '../core/actors.js';
 const DEFAULT_BOUNDS = { x0: -2450, z0: -2450, x1: 2450, z1: 2450 };
 
@@ -628,6 +629,7 @@ export function createWorldMap(G, { onClose } = {}) {
   }
 
   function openMap(opts = {}) {
+    if (panelBlocked(G) || G.settingsOpen || G.shopOpen || G.bagOpen || G.journalOpen) return false;
     if (open) return true;
     travelFrom = opts.travelFrom || null;
     session++;
@@ -636,6 +638,7 @@ export function createWorldMap(G, { onClose } = {}) {
     G.mapOpen = true;
     G.input?.clear?.();
     root.hidden = false;
+    closeBtn?.focus?.();
     selected = null;
     view = { zoom: 1, x: 0, y: 0 };
     resize();

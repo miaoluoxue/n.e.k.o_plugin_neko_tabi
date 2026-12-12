@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>Nekotabi</title>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./src/ui/hud-theme.css">
   <script type="importmap">
     {
       "imports": {
@@ -52,19 +53,27 @@
 
   <main id="hud">
     <header class="bar">
-      <div class="brand" data-i18n="title">Nekotabi</div>
+      <div class="hud-brand-group"><div class="brand"><img class="ui-icon pink-icon" src="assets/ui/icons/tabler/paw.svg" alt="" aria-hidden="true"><span data-i18n="title.cn">猫旅</span></div>
       <div class="mode-switch">
         <button id="mode-observation" class="on" data-i18n="mode.observation"></button>
         <button id="mode-avatar" data-i18n="mode.avatar"></button>
       </div>
-      <div class="clock" id="clock">--:--</div>
+      </div>
+      <div class="journey-clock"><img id="weather-icon" class="ui-icon blue-icon" src="assets/ui/icons/tabler/cloud-rain.svg" alt="" aria-hidden="true"><div class="clock" id="clock">--:--</div><div id="weather">--</div></div>
+      <div class="hud-tools">
       <div class="fps" id="fps" hidden>60</div>
       <div class="coins" id="coins">0 ✦</div>
+      <nav class="hud-nav">
+        <button type="button" data-ui-panel="bag"><img class="ui-icon" src="assets/ui/icons/tabler/backpack.svg" alt="" aria-hidden="true"><span data-i18n="bag.title"></span><kbd aria-hidden="true">I</kbd></button>
+        <button type="button" data-ui-panel="map"><img class="ui-icon" src="assets/ui/icons/tabler/map.svg" alt="" aria-hidden="true"><span data-i18n="map.title"></span><kbd aria-hidden="true">M</kbd></button>
+        <button type="button" data-ui-panel="journal"><img class="ui-icon" src="assets/ui/icons/tabler/notebook.svg" alt="" aria-hidden="true"><span data-i18n="hud.log"></span></button>
+        <button type="button" data-ui-panel="settings"><img class="ui-icon" src="assets/ui/icons/tabler/settings.svg" alt="" aria-hidden="true"><span data-i18n="settings.title"></span><kbd aria-hidden="true">Esc</kbd></button>
+      </nav></div>
     </header>
 
     <div class="hud-place" id="hud-place"></div>
     <div class="hud-chips">
-      <div class="chip"><span id="hud-mode"></span><span class="dot"></span><span id="hud-speed"></span></div>
+      <div class="chip"><img class="ui-icon blue-icon" src="assets/ui/icons/tabler/paw.svg" alt="" aria-hidden="true"><span id="hud-mode"></span><span class="dot"></span><span id="hud-speed"></span></div>
       <div class="chip alt" id="hud-alt"></div>
     </div>
     <div id="hint" data-i18n="hint.observation"></div>
@@ -80,12 +89,17 @@
     </div>
 
     <section class="panel cat">
-      <div class="row"><span data-i18n="hud.activity"></span><b id="cat-activity">--</b></div>
-      <div class="row"><span data-i18n="hud.needs"></span><b id="cat-needs">--</b></div>
-      <div class="row"><span data-i18n="hud.relationship"></span><b id="cat-rel">--</b></div>
-      <div class="row"><span data-i18n="hud.explore"></span><b id="cat-explore">--</b></div>
-      <div class="row"><span data-i18n="hud.mode"></span><b id="mode-label">--</b></div>
-      <div class="row"><span data-i18n="hud.weather"></span><b id="weather">--</b></div>
+      <div class="companion-heading"><img class="cat-ear" src="assets/ui/cozy/cat-ear.png" alt="" aria-hidden="true"><img class="ui-icon pink-icon" src="assets/ui/icons/tabler/paw.svg" alt="" aria-hidden="true"><span data-i18n="hud.companion"></span><span class="live-dot" aria-hidden="true"></span></div>
+      <div class="row activity-row"><span data-i18n="hud.activity"></span><b id="cat-activity">--</b></div>
+      <div class="needs-summary"><b id="cat-needs">--</b></div>
+      <div class="need-list" aria-hidden="true">
+        <div class="need-row"><img class="ui-icon" src="assets/ui/icons/tabler/bowl.svg" alt=""><span data-i18n="hud.need.hunger"></span><div class="need-track"><i id="need-hunger"></i></div><b id="need-hunger-value">--</b></div>
+        <div class="need-row"><img class="ui-icon" src="assets/ui/icons/tabler/bolt.svg" alt=""><span data-i18n="hud.need.energy"></span><div class="need-track"><i id="need-energy"></i></div><b id="need-energy-value">--</b></div>
+        <div class="need-row"><img class="ui-icon pink-icon" src="assets/ui/icons/tabler/heart.svg" alt=""><span data-i18n="hud.need.mood"></span><div class="need-track"><i id="need-mood"></i></div><b id="need-mood-value">--</b></div>
+      </div>
+      <div class="row relationship-row"><span data-i18n="hud.relationship"></span><b id="cat-rel">--</b></div>
+      <div class="row explore-row"><span data-i18n="hud.explore"></span><b id="cat-explore">--</b></div>
+      <div class="sr-only"><b id="mode-label">--</b></div>
     </section>
 
     <section class="panel owner">
@@ -179,12 +193,14 @@
       <header class="shop-head">
         <div>
           <div class="shop-kicker" data-i18n="bag.kicker">随身 · 行囊</div>
-          <h2 id="bag-title" data-i18n="bag.title">行囊</h2>
+          <h2 id="bag-title"><img class="ui-icon pink-icon" src="assets/ui/icons/tabler/paw.svg" alt="" aria-hidden="true"><span data-i18n="ui.bag.title">随身行囊</span></h2>
         </div>
         <button id="bag-close" class="shop-close" data-i18n="shop.close">关闭</button>
       </header>
-      <div class="shop-purse"><span data-i18n="shop.purse">星屑</span><b id="bag-coins">0</b></div>
+      <div class="shop-purse"><img class="ui-icon" src="assets/ui/icons/tabler/star.svg" alt="" aria-hidden="true"><span data-i18n="shop.purse">星屑</span><b id="bag-coins">0</b></div>
+      <div id="bag-filters" class="bag-filters" role="tablist"></div>
       <ul class="shop-list" id="bag-list"></ul>
+      <div id="bag-detail"></div>
       <p class="shop-hint" data-i18n="bag.hint">按 I 或 Esc 关闭</p>
     </div>
   </div>

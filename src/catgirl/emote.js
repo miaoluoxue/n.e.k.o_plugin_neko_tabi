@@ -16,6 +16,9 @@ export function emoteFor(G) {
   if (Number.isFinite(cat._petAt) && now - cat._petAt >= 0 && now - cat._petAt < 4) return 'heart';
   if (claim?.reason === 'share' && using) return 'heart';
   if (cat.activity?.id === 'cook' && using) return 'steam';
+  // Out in the yard with the owner or after butterflies: a little tune.
+  if (G.farm?.helping?.(G) && cat.activity?.id !== 'sleep') return 'note';
+  if (G.yardLife?.chasing?.(G)) return 'note';
   if (cat.asked && !using) return 'exclaim';
   if (using && HAPPY_USE.has(claim?.type)) return 'note';
   if (cat.idea) return 'idea';

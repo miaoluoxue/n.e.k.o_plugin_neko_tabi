@@ -11,7 +11,8 @@
 
 - 已完成：可携带小屋外壳、打包/展开、选址校验、地基、篱笆、院子道具、草地清理、小屋 110+ 局部碰撞体，以及原地娃娃屋室内（H2.1：`interior.js` 定位与楼梯口 E 换层、`cabin-shell.js` 按层剖面合并、`cutaway-view.js` 剖面视角与 20 m 裁剪雾墙、猫娘室内地板高度与跨层同步）。
 - H4 摆放/收起（v1）已完成：`src/furniture/` 摆放模式（B 键或行囊“摆放”进入），家具在灯镇杂货店购买后进小屋库存。
-- 院子耕地 v1 已完成：`src/farm/` + `farm-view.js`，地块固定在小屋左侧院子，数据在 `Property.farm`（见 `18-YARD-FARM.md`）。
+- 院子耕地 v1 已完成：`src/farm/` + `farm-view.js`，地块固定在小屋左侧院子，数据在 `Property.farm`（见 `18-YARD-FARM.md`）。化身模式下主人种田时她会过来一起做。
+- 院子生活（2026-12-12）：她会在前院草坪晒太阳、追蝴蝶（`src/yard/yard-life.js`，见 `02-CAT-GIRL-AI.md` 第 7 节）；白天、天气温和、非冬季时花丛上有 7 只蝴蝶（`render/butterfly-view.js`，一个 InstancedMesh，户外 +1 次绘制，室内剖面和离小屋 60 m 外不画）。
 - 未完成：`src/build/build.js` 仍是 23 行骨架（留给外观建造）。
 - **归属**：室内房间布局已由另一位协作者接手；动 `src/interior/`、`src/homestead/` 室内部分或 H2 前必须先对齐，避免冲突。
 

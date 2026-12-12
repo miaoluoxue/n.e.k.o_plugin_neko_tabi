@@ -331,6 +331,8 @@ export const catgirlSystem = {
     const farmCall = activity.farm && !G.homestead?.packed && G.farm?.thirsty?.(G);
     if (farmCall) s += 16;
     else if (activity.seasons && !activity.seasons.includes(season)) s -= 14;
+    // Lawn pastimes need the cabin's yard to be there.
+    if (activity.yard && G.homestead?.packed) s -= 30;
     const weather = G.time?.weather;
     const outdoor = tags.includes('outdoor');
     if (activity.weather) s += activity.weather.includes(weather) ? 12 : -16;
@@ -696,7 +698,10 @@ export const catgirlSystem = {
     const claim = this._G?.furniture?.claims?.catgirl;
     it.use = !this.tripAt && claim && claim.reason !== 'share' ? claim : null;
     // Watering round: the planter she is heading for (world point), or null.
-    it.spot = !this.tripAt && this.activity?.farm ? this._G?.farm?.catgirlSpot?.(this._G) || null : null;
+    // Yard pastimes (sunbathing, chasing butterflies): a spot on the lawn that follows the cabin.
+    it.spot = this.tripAt ? null
+      : this.activity?.farm ? this._G?.farm?.catgirlSpot?.(this._G) || null
+        : this.activity?.yard ? this._G?.yardLife?.catgirlSpot?.(this._G) || null : null;
     if (this.cafeShift && !this.tripAt) {
       const phase = this.cafeShift.phase;
       const cafe = this._G.city.cafe;

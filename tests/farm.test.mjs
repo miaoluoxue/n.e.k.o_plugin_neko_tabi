@@ -549,3 +549,120 @@ test('unbuilt planter sites never block unpacking; built ones do', () => {
   homestead.mutate(G, (p) => { p.planters = [yard.starter]; });
   assert.equal(farm.steepAt(G, 300, 292), 1);
 });
+
+// Farming together: the owner works a planter in avatar mode and she comes over to do the next one.
+function helper(G, { x = 0, z = 0 } = {}) {
+  const pos = { x, y: 10, z };
+  G.player = { pos: { x, y: 10, z } };
+  G.companion = { pos, command: 'follow', form: 'normal' };
+  G.catgirl = {
+    activity: { id: 'read' }, asked: false,
+    needs: { mood: 50, social: 50 }, relationship: { intimacy: 10 },
+    clamp: (v) => Math.max(0, Math.min(100, v)), checkStage() {},
+  };
+  farm._help = null;
+  farm._togetherAt = -Infinity;
+  return pos;
+}
+
+function walkTo(G, pos, spot, seconds) {
+  pos.x = spot.x;
+  pos.z = spot.z;
+  for (let t = 0; t < seconds; t += 0.3) farm.update(G, 0.3);
+}
+
+test('watering together: she waters the next dry planter and it counts as time together once', () => {
+  const G = game();
+  G.inv.seed_turnip = 3;
+  for (const s of [0, 1, 2]) farm.plant(G, s);
+  const start = farm.fits[0];
+  const pos = helper(G, { x: start.x + 2, z: start.z });
+  assert.equal(farm.actOn(G, 0), true, 'owner waters plot 0');
+  assert.equal(farm.needsWater(G, 0), false);
+  const spot = farm.helpSpot(G);
+  assert.ok(spot, 'she heads for a planter');
+  const first = farm._help.slot;
+  assert.notEqual(first, 0);
+  walkTo(G, pos, spot, 2.4);
+  assert.equal(farm.needsWater(G, first), false, 'she watered it');
+  assert.ok(G.logs.some((l) => l.startsWith('farm.help.watered')));
+  assert.equal(G.logs.filter((l) => l.startsWith('farm.together.')).length, 1);
+  assert.equal(G.catgirl.relationship.intimacy, 11);
+  // She moves straight on to the last dry one; a second shared job within the gap gives no second reward.
+  assert.ok(farm._help && farm._help.slot !== first);
+  walkTo(G, pos, farm.helpSpot(G), 2.4);
+  assert.equal(farm.thirsty(G), false);
+  assert.equal(farm._help, null, 'nothing left: she goes back to following');
+  assert.equal(G.logs.filter((l) => l.startsWith('farm.together.')).length, 1);
+});
+
+test('harvesting together puts her share in the owner bag', () => {
+  const G = game();
+  G.inv.seed_turnip = 2;
+  farm.plant(G, 0);
+  farm.plant(G, 2);
+  for (const s of [0, 2]) farm.water(G, s);
+  G.time.now += 40 * H;
+  for (const s of [0, 2]) farm.water(G, s);
+  G.time.now += 40 * H;
+  assert.equal(farm.stage(G, 0), 4);
+  assert.equal(farm.stage(G, 2), 4);
+  const pos = helper(G, { x: farm.fits[0].x, z: farm.fits[0].z + 1 });
+  farm.actOn(G, 0);
+  const got = G.inv.turnip;
+  assert.equal(farm._help.slot, 2);
+  walkTo(G, pos, farm.helpSpot(G), 2.4);
+  assert.ok(G.inv.turnip > got, 'her harvest lands in the bag');
+  assert.equal(farm.view(G, 2).crop, null);
+  assert.ok(G.logs.some((l) => l.startsWith('farm.help.harvested')));
+});
+
+test('with nothing else to do she stands in front of the planter and cheers', () => {
+  const G = game();
+  G.inv.seed_turnip = 1;
+  farm.plant(G, 0);
+  const pos = helper(G, { x: farm.fits[0].x, z: farm.fits[0].z + 2 });
+  farm.actOn(G, 0);
+  assert.equal(farm._help.cheer, true);
+  assert.equal(farm._help.slot, 0);
+  const spot = farm.helpSpot(G);
+  assert.ok(spot.z > farm.fits[0].z, 'in front of the planter, not in the aisle');
+  walkTo(G, pos, spot, 3.3);
+  assert.equal(farm._help, null);
+  assert.equal(G.logs.filter((l) => l.startsWith('farm.together.')).length, 1);
+});
+
+test('she does not come over when far away, on another errand, staying, in Q form or in observation mode', () => {
+  const G = game();
+  G.inv.seed_turnip = 4;
+  for (const s of [0, 1, 2, 3]) farm.plant(G, s);
+  const cases = [
+    (g) => { g.companion.pos.x += 30; },
+    (g) => { g.catgirl.asked = true; },
+    (g) => { g.companion.command = 'stay'; },
+    (g) => { g.companion.form = 'qpet'; },
+    (g) => { g.mode = 'observation'; },
+  ];
+  cases.forEach((tweak, i) => {
+    helper(G, { x: farm.fits[0].x, z: farm.fits[0].z + 1 });
+    G.mode = 'avatar';
+    tweak(G);
+    farm.actOn(G, i);
+    assert.equal(farm._help, null, `case ${i}`);
+  });
+});
+
+test('café shifts and shopping exclude farm help even after a switch to avatar mode', () => {
+  const G = game();
+  helper(G, { x: farm.fits[0].x, z: farm.fits[0].z + 1 });
+  assert.equal(farm.canHelp(G), true);
+  for (const task of ['cafeShift', 'shopping']) {
+    farm.startHelp(G, 'water', 0);
+    assert.ok(farm._help);
+    G.catgirl[task] = {};
+    assert.equal(farm.canHelp(G), false);
+    farm.tickHelp(G, 1);
+    assert.equal(farm._help, null);
+    G.catgirl[task] = null;
+  }
+});

@@ -25,9 +25,14 @@ import { createEmoteBubble } from './emote-bubble.js';
 import { attachOwnerModel } from './owner-model.js';
 import { emoteFor } from '../catgirl/emote.js';
 import { getActor } from '../core/actors.js';
-import { daylightMood } from '../world/daylight.js';
+import { weatherView } from './world-weather.js';
+import { sampleAim } from './magic-aim.js';
+
 import { MagicFX } from './magic-fx.js';
 import { effectiveQuality } from '../core/auto-quality.js';
+
+const EMPTY = [];
+const isHomeGate = (r) => r.node?.id === 'home_gate';
 
 const MODEL_IDS = {
   owner: 'owner_catboy',
@@ -111,26 +116,6 @@ const MODELS = {
   patioChair: 'assets/models/furniture/furn_chair.glb',
 };
 
-const SEASONS = {
-  spring: { tint: 0xffffff, hemiSky: 0xcfe4ff, hemiGround: 0x516443 },
-  summer: { tint: 0xfffaf0, hemiSky: 0xd8f0ff, hemiGround: 0x587a46 },
-  autumn: { tint: 0xffe4c4, hemiSky: 0xffe2c4, hemiGround: 0x6b5a3a },
-  winter: { tint: 0xe8f0f8, hemiSky: 0xdfeaff, hemiGround: 0x6a7480 },
-};
-
-const WEATHERS = {
-  sunny: { fogNear: 120, fogFar: 1800, sun: 1, hemi: 1, exposure: 1.05, stars: 1 },
-  cloudy: { fogNear: 100, fogFar: 1400, sun: 0.7, hemi: 1.05, exposure: 0.95, stars: 0.4 },
-  overcast: { fogNear: 90, fogFar: 1200, sun: 0.55, hemi: 1.1, exposure: 0.9, stars: 0.15 },
-  drizzle: { fogNear: 80, fogFar: 1100, sun: 0.62, hemi: 1, exposure: 0.88, stars: 0 },
-  rain: { fogNear: 60, fogFar: 900, sun: 0.4, hemi: 0.9, exposure: 0.82, stars: 0 },
-  storm: { fogNear: 45, fogFar: 650, sun: 0.25, hemi: 0.8, exposure: 0.68, stars: 0 },
-  wind: { fogNear: 110, fogFar: 1600, sun: 0.95, hemi: 1.02, exposure: 1, stars: 0.8 },
-  fog: { fogNear: 24, fogFar: 280, sun: 0.5, hemi: 1.15, exposure: 0.85, stars: 0 },
-  snow: { fogNear: 50, fogFar: 800, sun: 0.55, hemi: 1, exposure: 0.9, stars: 0 },
-  blizzard: { fogNear: 22, fogFar: 260, sun: 0.35, hemi: 0.8, exposure: 0.78, stars: 0 },
-};
-
 // Paw arch: 1 m model scaled to a ~5 m gate, disc sunk so it sits flush with the ground.
 const ARCH_SCALE = 5.2;
 const ARCH_SINK = 0.08;
@@ -187,10 +172,6 @@ function randFactory(seed = 90210) {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 4294967296;
   };
-}
-
-function mix(a, b, k) {
-  return a + (b - a) * k;
 }
 
 function makeCatgirl() {
@@ -297,7 +278,7 @@ export const world3dSystem = {
     this.camera.position.set(300, 50, 340);
     this.scene.add(this.camera);
     this.magic = new MagicFX(G, this.scene);
-    this.magic.setAim((game) => this.aimInfo(game));
+    this.magic.setAim((game, out) => this.aimInfo(game, out));
 
     this.hemi = null;
     this.sun = null;
@@ -383,7 +364,7 @@ export const world3dSystem = {
         this.updateSky(G);
       }
     } else {
-      this.updateSky(G);
+      this.updateSky(G, frame);
     }
     G.log?.(G.t(this.refMode ? 'log.mapReference' : 'log.mapFlat'));
   },
@@ -1068,23 +1049,22 @@ export const world3dSystem = {
     this.addWarmLamp(this.scenicDetail, meadow.x + 3.6, G.world.heightAt(meadow.x + 3.6, meadow.z - 0.8) + 1.5, meadow.z - 0.8, this.scenicLamps, this.scenicGlows);
   },
 
-  updateAmbientDetails(G) {
+  updateAmbientDetails(G, amount = presentationTime(G)?.weatherAmount?.() || EMPTY) {
     const mood = this.daylightMood;
     if (!mood) return;
     const level = Math.min(1, Math.max(mood.night, mood.dusk * 0.55));
     this.cabinAccents?.updateLight?.(level);
-    const amount = presentationTime(G)?.weatherAmount?.() || {};
     this.cabinLighting?.update?.(G, mood, amount.cloud || 0);
     this.roomLighting?.update?.(G, mood, amount.cloud || 0);
     const wet = 1 - (Number(amount.rain) || 0) * 0.75;
     const quality = effectiveQuality(G);
     const low = quality === 'low' || quality === 'mobile';
     for (let i = 0; i < (this.homeLamps?.length || 0); i++) this.homeLamps[i].intensity = low && i > 1 ? 0 : 12 * level * (low ? 0.7 : 1);
-    for (const glow of this.homeGlows || []) glow.material.opacity = 0.24 * level;
-    for (const lamp of this.lakeLamps || []) lamp.intensity = 24 * level;
-    for (const glow of this.lakeGlows || []) glow.material.opacity = 0.7 * level;
-    for (const lamp of this.scenicLamps || []) lamp.intensity = 26 * level;
-    for (const glow of this.scenicGlows || []) glow.material.opacity = 0.72 * level;
+    for (const glow of this.homeGlows || EMPTY) glow.material.opacity = 0.24 * level;
+    for (const lamp of this.lakeLamps || EMPTY) lamp.intensity = 24 * level;
+    for (const glow of this.lakeGlows || EMPTY) glow.material.opacity = 0.7 * level;
+    for (const lamp of this.scenicLamps || EMPTY) lamp.intensity = 26 * level;
+    for (const glow of this.scenicGlows || EMPTY) glow.material.opacity = 0.72 * level;
     if (this.fireflies) {
       const live = level * wet;
       this.fireflies.visible = live > 0.06;
@@ -1344,22 +1324,17 @@ export const world3dSystem = {
     this.butterflyView?.update(G, dt, this.elapsed);
     if (!G.photo?.drives?.()) this.updateWake(G, dt);
     this.broomFx?.update(dt, G);
-    this.updateWeather(G, dt);
-    this.updateAmbientDetails(G);
+    const frame = this.updateWeather(G, dt);
+    this.updateAmbientDetails(G, frame.amount);
     if (this.ref) {
       const focus = G.mode === 'avatar' ? G.player?.pos : G.companion?.pos;
-      this.ref.update(dt, {
-        focus: focus || this.camTarget,
-        secondsOfDay: presentationTime(G)?.secondsOfDay,
-        weather: presentationTime(G)?.weather,
-        weatherAmount: presentationTime(G)?.weatherAmount?.(),
-        season: presentationTime(G)?.season,
-        daylight: this.daylightMood,
-        exposure: this.userExposure ?? 1,
-        hidden: G.mode === 'avatar' && !!G.player?.flying,
-      });
+      frame.focus = focus || this.camTarget;
+      frame.daylight = this.daylightMood;
+      frame.exposure = this.userExposure ?? 1;
+      frame.hidden = G.mode === 'avatar' && !!G.player?.flying;
+      this.ref.update(dt, frame);
     } else {
-      this.updateSky(G);
+      this.updateSky(G, frame);
     }
     if (!G.photo?.drives?.()) this.magic?.update(dt);
     this.updateBursts(dt);
@@ -1497,12 +1472,12 @@ export const world3dSystem = {
   updateNodes(G, dt) {
     // Teleport rings are a game marker, not scenery: out of the shot in photo mode.
     if (this.nodeGroup) this.nodeGroup.visible = !G.photoOpen;
-    for (const { arch } of this.arches?.entries || []) {
+    for (const { arch } of this.arches?.entries || EMPTY) {
       const d2 = arch.position.distanceToSquared(this.camera.position);
       arch.visible = d2 < 420 ** 2;
       arch.castShadow = d2 < 65 ** 2;
     }
-    for (const r of this.rings || []) {
+    for (const r of this.rings || EMPTY) {
       r.ring.rotation.z += dt * (r.node.unlocked ? 1.2 : 0.35);
       r.beam.material.opacity = r.node.unlocked ? 0.16 + Math.sin(this.elapsed * 2) * 0.05 : 0.1;
       const unlocked = !!r.node.unlocked;
@@ -1525,7 +1500,7 @@ export const world3dSystem = {
       this.cabinGarden?.sync(s, y);
       this.syncHomeColliders(G, s, y);
       G.interior?.setBase?.(y);
-      const gate = this.rings?.find((r) => r.node?.id === 'home_gate');
+      const gate = this.rings?.find(isHomeGate);
       if (gate) {
         const gy = G.world.heightAt(gate.node.x, gate.node.z);
         gate.ring.position.set(gate.node.x, gy + 0.18, gate.node.z);
@@ -1616,197 +1591,10 @@ export const world3dSystem = {
     }
   },
 
-  updateSky(G) {
-    if (this.refMode) return;
-    const mood = this.daylightMood || daylightMood({
-      secondsOfDay: presentationTime(G)?.secondsOfDay,
-      season: presentationTime(G)?.season,
-      weather: presentationTime(G)?.weather,
-    });
-    const season = SEASONS[presentationTime(G)?.season] || SEASONS.spring;
-    const target = WEATHERS[presentationTime(G)?.weather] || WEATHERS.sunny;
-    const from = WEATHERS[this.weatherPrev] || target;
-    const k = this.weatherMix ?? 1;
-    const weather = {
-      fogNear: mix(from.fogNear, target.fogNear, k),
-      fogFar: mix(from.fogFar, target.fogFar, k),
-      sun: mix(from.sun, target.sun, k),
-      hemi: mix(from.hemi, target.hemi, k),
-      exposure: mix(from.exposure, target.exposure, k),
-      stars: mix(from.stars, target.stars, k),
-    };
-    const gray = (rgb, amount) => rgb.map((value) => mix(value, 112, amount));
-    const top = gray(mood.flat.top, mood.gray * 0.5);
-    const bottom = gray(mood.flat.bottom, mood.gray * 0.45);
-    const fog = gray(mood.flat.fog, mood.gray * 0.45);
-    const sun = gray(mood.flat.sun, mood.gray * 0.3);
-    this.scene.background.setRGB(top[0] / 255, top[1] / 255, top[2] / 255);
-    if (this.skyDome) {
-      this.skyDome.position.copy(this.camera.position);
-      const uniforms = this.skyDome.material.uniforms;
-      uniforms.top.value.setRGB(top[0] / 255, top[1] / 255, top[2] / 255);
-      uniforms.bottom.value.setRGB(bottom[0] / 255, bottom[1] / 255, bottom[2] / 255);
-    }
-    this.scene.fog.color.setRGB(fog[0] / 255, fog[1] / 255, fog[2] / 255);
-    this.scene.fog.near = weather.fogNear;
-    this.scene.fog.far = weather.fogFar;
-    this.hemi.color.setHex(season.hemiSky);
-    this.hemi.groundColor.setHex(season.hemiGround);
-    this.hemi.intensity = mood.flat.hemi * weather.hemi;
-    this.sun.color.setRGB(sun[0] / 255, sun[1] / 255, sun[2] / 255);
-    this.sun.intensity = mix(0.3, 2.1, mood.day) * weather.sun;
-    this.renderer.toneMappingExposure = weather.exposure * (0.92 + 0.08 * mood.day) * (this.userExposure ?? 1);
-    if (this.terrain?.material) this.terrain.material.color.setHex(season.tint);
-    this.stars.visible = mood.night > 0.18 && weather.stars > 0.02;
-    if (this.stars.visible) {
-      this.stars.material.opacity = Math.min(weather.stars, mood.starOpacity);
-      this.stars.rotation.y += 0.0002;
-    }
-    const hour = (presentationTime(G)?.secondsOfDay ?? 0) / 3600;
-    const dayT = Math.max(0, Math.min(1, (hour - mood.rise) / Math.max(0.1, mood.set - mood.rise)));
-    const elevation = Math.max(0, Math.sin(Math.PI * dayT));
-    this.sun.position.set(
-      this.camTarget.x + Math.cos(Math.PI * dayT) * 220,
-      this.camTarget.y + 20 + elevation * 340,
-      this.camTarget.z + 140,
-    );
-    this.sun.target.position.copy(this.camTarget);
-    this.sun.target.updateMatrixWorld();
-  },
+  ...weatherView,
 
-  updateWeather(G, dt) {
-    const weather = presentationTime(G)?.weather || 'sunny';
-    const amount = presentationTime(G)?.weatherAmount?.() || {
-      cloud: 0, rain: weather === 'rain' ? 1 : 0, snow: weather === 'snow' ? 1 : 0,
-      wind: weather === 'wind' ? 1 : 0, fog: weather === 'fog' ? 1 : 0, lightning: 0,
-    };
-    const raining = amount.rain > 0.02;
-    const snowing = amount.snow > 0.02;
-    const windy = amount.wind > 0.4;
-    if (this.weatherView !== weather) {
-      this.weatherPrev = this.weatherView;
-      this.weatherView = weather;
-      this.weatherMix = this.weatherPrev ? 0 : 1;
-    }
-    this.weatherMix = Math.min(1, (this.weatherMix ?? 1) + dt / 4);
-
-    const rainCount = Math.max(1, Math.round(this.rain.geometry.attributes.position.count * amount.rain));
-    this.rain.visible = raining;
-    if (this.rain.material) {
-      this.rain.material.opacity = 0.42 + amount.rain * 0.5;
-      this.rain.material.size = 0.55 + amount.rain * 0.4;
-    }
-    this.rain.geometry.setDrawRange(0, rainCount);
-
-    const snowCount = Math.max(1, Math.round(this.snow.geometry.attributes.position.count * amount.snow));
-    this.snow.visible = snowing;
-    if (this.snow.material) {
-      this.snow.material.opacity = 0.62 + amount.snow * 0.36;
-      this.snow.material.size = 0.12 + amount.snow * 0.1;
-    }
-    this.snow.geometry.setDrawRange(0, snowCount);
-
-    this.motes.visible = windy;
-    if (this.motes.material) this.motes.material.opacity = 0.28 + amount.wind * 0.55;
-
-    if (raining) {
-      this.rain.position.copy(this.camera.position);
-      const pos = this.rain.geometry.attributes.position.array;
-      const speed = 12 + amount.rain * 16;
-      const drift = amount.rain * 2.2;
-      for (let i = 0; i < pos.length; i += 3) {
-        pos[i + 1] -= dt * speed;
-        pos[i] += dt * drift;
-        if (pos[i + 1] < -17) {
-          pos[i + 1] = 17;
-          pos[i] = (Math.random() - 0.5) * 32;
-          pos[i + 2] = (Math.random() - 0.5) * 32;
-        }
-        if (pos[i] > 16) pos[i] = -16;
-      }
-      this.rain.geometry.attributes.position.needsUpdate = true;
-    }
-
-    if (snowing) {
-      this.snow.position.copy(this.camera.position);
-      const pos = this.snow.geometry.attributes.position.array;
-      const speed = 1.5 + amount.snow * 2.5;
-      for (let i = 0; i < pos.length; i += 3) {
-        pos[i] += Math.sin(this.elapsed * 0.8 + i) * dt * (0.35 + amount.wind * 0.8);
-        pos[i + 1] -= dt * speed;
-        if (pos[i + 1] < -17) {
-          pos[i + 1] = 17;
-          pos[i] = (Math.random() - 0.5) * 34;
-          pos[i + 2] = (Math.random() - 0.5) * 34;
-        }
-      }
-      this.snow.geometry.attributes.position.needsUpdate = true;
-    }
-
-    if (windy) {
-      this.motes.position.copy(this.camera.position);
-      const pos = this.motes.geometry.attributes.position.array;
-      const speed = 2 + amount.wind * 6;
-      for (let i = 0; i < pos.length; i += 3) {
-        pos[i] += dt * speed;
-        pos[i + 1] += Math.sin(this.elapsed * 1.5 + i) * dt * (0.4 + amount.wind * 0.8);
-        pos[i + 2] += dt * speed * 0.35;
-        if (pos[i] > 18) pos[i] = -18;
-        if (pos[i + 1] > 12) pos[i + 1] = -12;
-        if (pos[i + 2] > 18) pos[i + 2] = -18;
-      }
-      this.motes.geometry.attributes.position.needsUpdate = true;
-    }
-
-    this.lightningAcc = (this.lightningAcc || 0) + dt;
-    if (amount.lightning > 0 && this.lightningAcc > 2.6 + Math.random() * 3.8) {
-      this.lightningAcc = 0;
-      this.flashT = 0.18;
-      G.audio?.play?.('broom_tailwind', { volume: 0.18, pitch: -0.35 });
-    }
-    this.flashT = Math.max(0, (this.flashT || 0) - dt);
-    const mood = daylightMood({
-      secondsOfDay: presentationTime(G)?.secondsOfDay,
-      season: presentationTime(G)?.season,
-      weather,
-    });
-    this.daylightMood = mood;
-    const tintEl = document.getElementById('weather-tint');
-    if (tintEl) {
-      tintEl.style.backgroundColor = `rgb(${mood.shade.rgb[0]}, ${mood.shade.rgb[1]}, ${mood.shade.rgb[2]})`;
-      tintEl.style.mixBlendMode = mood.shade.blend;
-      tintEl.style.opacity = String(mood.shade.opacity);
-    }
-    const glowEl = document.getElementById('sky-glow');
-    if (glowEl) {
-      const glow = mood.glow.rgb;
-      glowEl.style.background = `radial-gradient(ellipse at 50% 60%, rgba(${glow[0]}, ${glow[1]}, ${glow[2]}, 0.95), rgba(${glow[0]}, ${glow[1]}, ${glow[2]}, 0.42) 42%, rgba(${glow[0]}, ${glow[1]}, ${glow[2]}, 0) 68%)`;
-      glowEl.style.opacity = String(mood.glow.opacity);
-    }
-    const flash = document.getElementById('weather-flash');
-    if (flash) flash.style.opacity = String(this.flashT > 0 ? 0.42 * (this.flashT / 0.18) : 0);
-  },
-
-  aimInfo(G) {
-    const dir = new THREE.Vector3();
-    this.camera.getWorldDirection(dir);
-    const start = this.camera.position.clone().addScaledVector(dir, 1.2);
-    const point = start.clone().addScaledVector(dir, 45);
-    for (let d = 1.2; d <= 60; d += 1) {
-      const p = start.clone().addScaledVector(dir, d);
-      const h = this.surfaceAt(G, p.x, p.z);
-      if (Number.isFinite(h) && p.y <= h + 0.2) { point.set(p.x, h, p.z); break; }
-    }
-    const pos = G.player?.pos || { x: start.x, y: start.y, z: start.z };
-    const yaw = G.player?.yaw || 0;
-    const origin = new THREE.Vector3(
-      pos.x + Math.sin(yaw) * 0.5,
-      pos.y + (G.player?.flying ? 1.45 : 1.28),
-      pos.z + Math.cos(yaw) * 0.5,
-    );
-    const shot = point.clone().sub(origin);
-    if (shot.lengthSq() < 0.01) shot.copy(dir);
-    return { origin, point, dir: shot.normalize(), cameraDir: dir.clone() };
+  aimInfo(G, out) {
+    return sampleAim(this, G, out);
   },
 
   surfaceAt(G, x, z) {

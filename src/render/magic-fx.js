@@ -1,6 +1,10 @@
 // 灵诀 visual layer: projectiles, trails, sigils, beams and lingering spell zones.
 import * as THREE from 'three';
 
+import { createAim } from './magic-aim.js';
+
+const BEAM_STEPS = [0.45, 0.75, 1];
+const ZERO = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -71,6 +75,8 @@ export class MagicFX {
     this.dot = dotTexture();
     this.rune = runeTexture();
     this.aim = null;
+    this.beamAim = createAim();
+    this.beamStart = new THREE.Vector3();
     this.projectiles = [];
     this.particles = [];
     this.rings = [];
@@ -86,10 +92,10 @@ export class MagicFX {
 
   setAim(fn) { this.aim = fn; }
 
-  hand(G = this.G) {
-    const p = G.player?.pos || { x: 0, y: 0, z: 0 };
+  hand(G = this.G, out = new THREE.Vector3()) {
+    const p = G.player?.pos || ZERO;
     const yaw = G.player?.yaw || 0;
-    return _v.set(p.x + Math.sin(yaw) * 0.5, p.y + (G.player?.flying ? 1.4 : 1.24), p.z + Math.cos(yaw) * 0.5).clone();
+    return out.set(p.x + Math.sin(yaw) * 0.5, p.y + (G.player?.flying ? 1.4 : 1.24), p.z + Math.cos(yaw) * 0.5);
   }
 
   after(sec, fn) { this.timers.push({ t: sec, fn }); }
@@ -827,12 +833,12 @@ export class MagicFX {
 
   updateBeams(dt) {
     if (!this.beams.length) return;
-    const aim = this.aim?.(this.G);
+    const aim = this.aim?.(this.G, this.beamAim);
     for (let i = this.beams.length - 1; i >= 0; i--) {
       const b = this.beams[i];
       if (!b.alive) { this.beams.splice(i, 1); continue; }
       if (!aim) continue;
-      const start = this.hand();
+      const start = this.hand(this.G, this.beamStart);
       const end = aim.point;
       const dir = _v.copy(end).sub(start);
       const len = Math.max(0.5, dir.length());
@@ -845,7 +851,7 @@ export class MagicFX {
       b.acc += dt;
       if (b.acc >= 0.12) {
         b.acc = 0;
-        for (const k of [0.45, 0.75, 1]) {
+        for (const k of BEAM_STEPS) {
           const p = start.clone().lerp(end, k);
           this.G.combat?.impact?.(this.G, 'sun', 'big', p, { tick: true });
         }
@@ -854,7 +860,7 @@ export class MagicFX {
       this.sparkAcc += dt;
       if (this.sparkAcc > 0.05) {
         this.sparkAcc = 0;
-        const p = start.clone().lerp(end, Math.random() * 0.9);
+        const p = _w.copy(start).lerp(end, Math.random() * 0.9);
         p.x += (Math.random() - 0.5) * 0.5;
         p.y += (Math.random() - 0.5) * 0.5;
         p.z += (Math.random() - 0.5) * 0.5;
@@ -894,15 +900,15 @@ export class MagicFX {
     const t = this.G.time?.now || 0;
     c.ring.position.set(p.x, (p.y || 0) + 0.08, p.z);
     c.ring.scale.setScalar(1.6 + c.ratio * 1.8 + Math.sin(t * 6) * 0.08);
-    const hand = this.hand();
-    c.group.position.copy(hand);
-    c.group.children.forEach((s, i) => {
+    this.hand(this.G, c.group.position);
+    for (let i = 0; i < c.group.children.length; i++) {
+      const s = c.group.children[i];
       const a = t * 2.4 + (i / c.group.children.length) * Math.PI * 2;
       const r = 0.45 + c.ratio * 0.35;
       s.position.set(Math.cos(a) * r, Math.sin(a * 1.3) * r * 0.5, Math.sin(a) * r);
       s.material.opacity = 0.35 + c.ratio * 0.55;
       s.scale.setScalar(0.1 + c.ratio * 0.1);
-    });
+    }
   }
 
   clearCharge(G, explode = true) {

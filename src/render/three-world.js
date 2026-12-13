@@ -364,7 +364,7 @@ export const world3dSystem = {
         this.updateSky(G);
       }
     } else {
-      this.updateSky(G, frame);
+      this.updateSky(G);
     }
     G.log?.(G.t(this.refMode ? 'log.mapReference' : 'log.mapFlat'));
   },

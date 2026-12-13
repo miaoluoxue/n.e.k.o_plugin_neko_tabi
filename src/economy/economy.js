@@ -1,4 +1,5 @@
 // Coins, inventory and buy/sell; furniture and wallpaper are held as the home's unplaced stock instead of the bag.
+import { reportLifeDiary } from '../plugin/life-diary.js';
 import { getActor } from '../core/actors.js';
 
 export const ALLOWANCE_GIFT = 10;
@@ -39,6 +40,7 @@ export const economySystem = {
 
   remember(G, kind, id, price = 0) {
     this.history.push({ day: G.time.day, kind, id, price });
+    reportLifeDiary(this.history.at(-1));
     if (this.history.length > 12) this.history.shift();
   },
 

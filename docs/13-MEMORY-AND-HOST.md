@@ -136,11 +136,22 @@ reason = "只写插件自己的 data_path(\"memory\") 每用户 JSON 存档。"
 
 `neko_tabi_state` / UI `dashboard` 返回公开快照：需求、关系、阶段名、情绪、最近事件、事实摘要和计数。`neko_tabi_recall` 返回插件自己的事实摘要，供聊天里的猫娘回忆；它**不是**宿主记忆查询。
 
+### 5.1 S3 · 插件私有生活手记
+
+`src/plugin/life-diary.js` 的 `reportLifeDiary(row)` 只选取 `{day,kind,id,price,key?}`，通过现有 `reportHostEvent('life_diary', JSON.stringify(row))` 发送。外层仍是 `neko_tabi_event`；`text` 是结构化载荷，不是叙述。沿用宿主路径检查、CSRF、有限队列与重试，本地模式不发送。HTTP 受理不代表已落盘。
+
+- `day` 是正安全整数，`price` 是非负安全整数。`id` 和可选 `key` 是稳定标识（字母、数字、点、冒号、下划线、短横线，分别最多 80、160 字符），不放昵称或正文。
+- `kind` 只接受 `paid`、`soldOut`、`stock`、`bag`、`wage`、`tip`、`refund`、`weekly`、`sale`、`wish`、`shared`。
+- `backend/life_diary.py` 按现有会话 ID 原子保存至 `data_path("memory")/life_diary/<session>.json`，格式 `{version:1, entries:[]}`。旧档无需修改，首次接收时创建。按接收顺序保留最近 40 条；窗口内优先按 `key` 去重，无键按四字段去重。重试复用原键，同日同价多笔需传不同的事件键。重复不刷新次序；淘汰后不保证去重。
+- `backend/plugin.py` 在普通记忆逻辑前分流，返回 `recorded` 和 `count`；非法载荷或存储不可用返回错误，不退回普通事件。即使传入 `announce` 也不推送，不进事实、情绪、回忆、公开快照或聊天。无插件数据路径时禁用手记。
+
+接线位置：在 `src/economy/economy.js` 导入 `import { reportLifeDiary } from '../plugin/life-diary.js';`，在 `remember()` 追加新记录后调用 `reportLifeDiary(this.history.at(-1));`。只在新增时发送，不在读档或每帧重放。适配器不会自动挂接现有玩法。
+
 ## 6. 与前端的关系
 
 - 当前前端仍可用本地存档和 mock HostBridge 独立运行。
 - 接入宿主后，前端把重要事件通过 `/runs` 调用 `neko_tabi_event`；面板状态通过 `state:read` / `context_dashboard` 读取。
-- 事件桥在 `src/plugin/host-events.js`：只在宿主 iframe 或 `/plugin/neko_tabi/ui/` 路径下发送，开发服务器和 `file://` 自动跳过；写入请求按宿主文档携带 CSRF token。
+- 事件桥在 `src/plugin/host-events.js`：只在路径包含 `/plugin/neko_tabi/ui` 时发送，开发服务器和 `file://` 自动跳过；写入请求按宿主文档携带 CSRF token。
 - 当前上报：抚摸、喂食、送礼、地点发现、离线归来、购买、传送、小屋打包/展开、关系阶段变化。普通移动和每帧状态不上报，避免刷接口。
 - 插件面板入口为 `dist/index.html`。发布前先 `node build.mjs`；启动时 `register_static_ui("dist", ...)`。
 - 前端“离线摘要”是本地体验层；后端 `last_seen_at` 的 7 天推进是插件持久层。两者最终由后端状态作为权威，再回流到前端。
@@ -150,6 +161,8 @@ reason = "只写插件自己的 data_path(\"memory\") 每用户 JSON 存档。"
 ```bash
 python3 -m py_compile __init__.py backend/*.py tests/*.py
 python3 -m unittest discover -s tests -p 'test_backend_memory.py' -v
+python3 -m unittest discover -s tests -p 'test_life_diary.py' -v
+node --test tests/life-diary.test.mjs
 ```
 
 测试覆盖：记忆衰减与 7 天上限、关系阶段、人设只读解析与回退、事实上下文、每用户 JSON 隔离、`push_message` 形状与冷却。

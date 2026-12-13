@@ -1,6 +1,24 @@
 // HUD status, journal log and periodic UI updates.
 import { reportHostEvent } from '../plugin/host-events.js';
 
+export function wishProgress(G) {
+  const cat = G.catgirl;
+  if (!cat?.wishes?.length || !G.economy) return '';
+  const lines = [];
+  for (const id of cat.wishes) {
+    const wish = cat.wishPool?.find(w => w.id === id);
+    if (!wish) continue;
+    const name = cat.wishName(G, id);
+    if (wish.kind !== 'place') { lines.push(G.t(wish.text || `idea.wish.${id}`, { name })); continue; }
+    const item = G.city.item(id);
+    if (!item) continue;
+    const gap = item.price - G.economy.allowance;
+    const key = G.economy.parcel === id ? 'return' : G.homestead?.stockCount?.(id) ? 'place' : gap > 0 ? 'gap' : 'ready';
+    lines.push(G.t(`income.${key}`, { name, gap }));
+  }
+  return lines.join(' · ');
+}
+
 export const hudMethods = {
   addLog(text) {
     if (!this.el?.log) return;
@@ -82,6 +100,12 @@ export const hudMethods = {
     this.el.modeLabel.textContent = G.t(`mode.${G.mode}`);
     const a = G.catgirl?.activity;
     const shift = G.catgirl?.cafeShift;
+    const progress = this.el.wishProgress;
+    if (progress) {
+      const line = wishProgress(G);
+      progress.hidden = !line;
+      if (progress.textContent !== line) progress.textContent = line;
+    }
     this.el.catActivity.textContent = shift ? G.t(shift.phase === 'walk' ? 'cafe.leaving' : `cafe.${shift.phase}`) : a ? a.name : '--';
     const n = G.catgirl?.needs;
     if (this.el.hud) {

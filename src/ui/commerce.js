@@ -241,7 +241,8 @@ export const commerceMethods = {
       }
       const price = document.createElement('span');
       price.className = 'shop-sell-price';
-      price.textContent = G.t('shop.sellPrice', { price: row.sell });
+      const share = G.economy.saleShare?.(G.city.item(row.id), row.sell) || 0;
+      price.textContent = G.t(share ? 'income.preview' : 'shop.sellPrice', { price: row.sell - share, share });
       info.append(price);
       const actions = document.createElement('div');
       actions.className = 'shop-actions';

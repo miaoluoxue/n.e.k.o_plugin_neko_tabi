@@ -100,9 +100,14 @@ export const panelMethods = {
     const lines = [G.t(item && wallet.parcel !== item.id ? 'life.goal' : 'life.balance', {
       name: item?.name, amount: wallet.allowance, price: item?.price,
     })];
+    for (const key of ['weekly', 'shareSales']) {
+      const control = this.el.journal.querySelector(`#${key}`);
+      if (control) control.checked = wallet[key];
+    }
+    if (wallet.weekly) lines.push(G.t('income.due', { day: wallet.nextPayDay }));
     for (const r of [...wallet.history].reverse()) {
       const name = r.id === 'berry_pudding' ? G.t('cafe.dessert') : G.city.item(r.id)?.name || (r.kind === 'wish' ? G.catgirl.wishName(G, r.id) : null);
-      if (name || r.kind === 'refund') lines.push(G.t(`life.${r.kind}`, { ...r, name }));
+      if (name || r.kind === 'refund' || r.kind === 'weekly') lines.push(G.t(`life.${r.kind}`, { ...r, name }));
     }
     root.replaceChildren(...lines.map(text => {
       const p = document.createElement('p');

@@ -441,3 +441,61 @@ test('shared gardening requires a real shared event and other furniture can fund
   assert.deepEqual(G.catgirl.wishes, ['desk']);
   assert.equal(G.economy.history.length, 1);
 });
+
+test('weekly transfers opt in, wait for funds and never replay missed weeks or reloads', async () => {
+  const G = await game();
+  const e = G.economy;
+  G.time.day = 10;
+  e.update(G);
+  assert.equal(e.coins, 30);
+  e.setIncomeOption(G, 'weekly', true);
+  assert.equal(e.nextPayDay, 17);
+  G.time.day = 16;
+  e.update(G);
+  assert.equal(e.allowance, 0);
+  G.time.day = 38;
+  e.coins = 9;
+  e.update(G);
+  assert.equal(e.coins, 9);
+  e.coins = 30;
+  e.update(G);
+  const resumed = await game(G.saves.at(-1));
+  resumed.economy.update(resumed);
+  assert.deepEqual([resumed.economy.coins, resumed.economy.allowance, resumed.economy.nextPayDay], [20, 10, 45]);
+  assert.equal(resumed.economy.history.at(-1).kind, 'weekly');
+  resumed.economy.setIncomeOption(resumed, 'weekly', false);
+  resumed.time.day = 60;
+  resumed.economy.update(resumed);
+  assert.equal(resumed.economy.coins, 20);
+});
+
+test('selling crops splits existing proceeds only once and saves both wallets', async () => {
+  const G = await game();
+  G.mode = 'avatar';
+  G.player = { pos: { ...G.city.shops[0] } };
+  const e = G.economy;
+  e.setIncomeOption(G, 'shareSales', true);
+  e.addItem('strawberry', 2);
+  for (let i = 0; i < 2; i++) assert.ok(e.sellItem(G, 'strawberry', 'general').ok);
+  assert.equal(e.sellItem(G, 'strawberry', 'general').ok, false);
+  const R = await game(G.saves.at(-1));
+  assert.equal(R.economy.coins, 36);
+  assert.equal(R.economy.allowance, 6);
+  assert.equal(R.economy.count('strawberry'), 0);
+  assert.notEqual(R.economy.history[0].key, R.economy.history[1].key);
+  assert.equal(e.saleShare(G.city.item('wood'), 5), 2);
+  assert.equal(e.saleShare(G.city.item('desk'), 35), 0);
+});
+
+test('HUD distinguishes saving, funded, returning and storage while keeping a snack wish', async () => {
+  const { wishProgress } = await import('../src/ui/hud.js');
+  const G = await cabinGame();
+  G.catgirl.wishes = ['cat_bed', 'milk'];
+  assert.match(wishProgress(G), /28 stars to go.*milk/);
+  G.economy.allowance = 30;
+  assert.match(wishProgress(G), /saved enough/);
+  G.economy.parcel = 'cat_bed';
+  assert.match(wishProgress(G), /on the way home/);
+  G.economy.deliverParcel(G);
+  assert.match(wishProgress(G), /ready to place/);
+});

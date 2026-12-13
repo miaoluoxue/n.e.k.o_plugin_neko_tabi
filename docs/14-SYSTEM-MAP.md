@@ -154,3 +154,7 @@ UI / 3D 表现：
 - 新增跨系统事件必须写进第 3 节。
 - 家原子项的边界变化必须回写第 4 节。
 - 每个切片完成时补“切片文档”，并在此登记状态。
+
+### 生活事件与恢复边界
+
+`economy.remember` 将付款、售罄、库存、入袋、工资、小费和退款写进存档最近 12 条；`src/plugin/life-diary.js` 通过现有事件队列送到 `backend/life_diary.py`，按会话去重保留 40 条。该路径不注入对话；独立网页不依赖宿主。手动导入、第二档和恢复入口在设置，由 `src/core/save-transfer.js` 校验。天气、瞄准与尾涡分别由 `world-weather.js`、`magic-aim.js`、`broom-vortex.js` 负责。

@@ -14,6 +14,10 @@ export const economySystem = {
     const e = G.state?.economy || {};
     this.coins = e.coins ?? 30;
     this.allowance = e.allowance ?? 0;
+    this.weekly = e.weekly === true;
+    this.nextPayDay = this.weekly ? e.nextPayDay ?? G.time.day + 7 : null;
+    this.shareSales = e.shareSales === true;
+    this.incomeSeq = e.incomeSeq ?? 0;
     this.shoppingDay = e.shoppingDay ?? null;
     this.parcel = e.parcel ?? null;
     this.cafeDay = e.cafeDay ?? null;
@@ -28,11 +32,38 @@ export const economySystem = {
     G.commands?.register('economy.use', (payload = {}) => this.useItem(G, payload.id), { owner: 'economy' });
   },
 
+  setIncomeOption(G, key, enabled) {
+    if (!['weekly', 'shareSales'].includes(key) || typeof enabled !== 'boolean' || this[key] === enabled) return;
+    this[key] = enabled;
+    if (key === 'weekly') this.nextPayDay = enabled ? G.time.day + 7 : null;
+    G.saveNow?.();
+  },
+
+  update(G) {
+    if (!this.weekly || G.titleOpen || G.time.muted || G.time.day < this.nextPayDay || this.coins < ALLOWANCE_GIFT) return;
+    if (!this.credit(G, ALLOWANCE_GIFT, 'weekly', 'allowance')) return;
+    this.coins -= ALLOWANCE_GIFT;
+    this.nextPayDay = G.time.day + 7;
+    G.saveNow?.();
+    G.log(G.t('life.weekly', { day: G.time.day, price: ALLOWANCE_GIFT }));
+    if (G.journalOpen) G.ui?.refreshShoppingNotes?.();
+  },
+
+  credit(G, amount, kind, id) {
+    if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(this.allowance + amount)) return false;
+    this.allowance += amount;
+    if (kind) this.remember(G, kind, id, amount);
+    return true;
+  },
+
+  saleShare(item, price) {
+    return this.shareSales && item?.shareSale ? Math.floor(price / 2) : 0;
+  },
+
   giveAllowance(G) {
     const amount = ALLOWANCE_GIFT;
-    if (!(this.coins >= amount) || !Number.isSafeInteger(this.allowance + amount)) return { ok: false };
+    if (!(this.coins >= amount) || !this.credit(G, amount)) return { ok: false };
     this.coins -= amount;
-    this.allowance += amount;
     G.saveNow?.();
     G.log(G.t('shop.given', { amount, balance: this.allowance }));
     return { ok: true };
@@ -41,7 +72,9 @@ export const economySystem = {
   remember(G, kind, id, price = 0) {
     this.history ??= [];
     this.history.push({ day: G.time.day, kind, id, price });
-    reportLifeDiary(this.history.at(-1));
+    const row = this.history.at(-1);
+    if (kind === 'sale') row.key = `sale:${row.day}:${++this.incomeSeq}`;
+    reportLifeDiary(row);
     if (this.history.length > 12) this.history.shift();
   },
 
@@ -55,9 +88,8 @@ export const economySystem = {
     if (G.catgirl.activity?.id !== 'cafe' || G.time.now < shift.until || cat.space !== 'world'
       || Math.hypot(cat.x - table.x, cat.z - table.z) > 0.8) return false;
     this.cafeDay = day;
-    this.allowance += 14 + tip;
-    this.remember(G, 'wage', 'berry_pudding', 14);
-    if (tip) this.remember(G, 'tip', 'berry_pudding', tip);
+    this.credit(G, 14, 'wage', 'berry_pudding');
+    if (tip) this.credit(G, tip, 'tip', 'berry_pudding');
     G.saveNow?.();
     G.log(G.t('cafe.paid', { amount: 14 + tip }));
     return true;
@@ -99,8 +131,7 @@ export const economySystem = {
       const receipt = this.history.findLast(r => r.id === id && r.day === this.shoppingDay && ['paid', 'refund', 'stock', 'bag'].includes(r.kind));
       this.parcel = null;
       if (receipt?.kind === 'paid' && Number.isSafeInteger(this.allowance + receipt.price)) {
-        this.allowance += receipt.price;
-        this.remember(G, 'refund', id, receipt.price);
+        this.credit(G, receipt.price, 'refund', id);
         G.log(G.t('life.refund', { day: G.time.day, price: receipt.price }));
       }
       G.saveNow?.();
@@ -240,6 +271,8 @@ export const economySystem = {
     if (!this.count(itemId)) return { ok: false, reason: 'empty' };
     if (item.kind === 'key' || item.sell === false) return { ok: false, reason: 'bound' };
     const price = this.sellValue(item);
+    const share = this.saleShare(item, price);
+    if (!Number.isSafeInteger(this.coins + (price - share)) || (share && !Number.isSafeInteger(this.allowance + share))) return { ok: false, reason: 'overflow' };
     if (price <= 0) return { ok: false, reason: 'worthless' };
     if (isHomeGood(item)) {
       if (!G.homestead?.takeStock?.(G, itemId, 1, { deferSave: true })) return { ok: false, reason: 'empty' };
@@ -247,9 +280,10 @@ export const economySystem = {
       this.inventory[itemId] -= 1;
       if (!this.inventory[itemId]) delete this.inventory[itemId];
     }
-    this.coins += price;
-    if (isHomeGood(item)) G.saveNow?.();
-    G.log(G.t('shop.soldItem', { name: item.name, price }));
+    this.coins += price - share;
+    if (share) this.credit(G, share, 'sale', itemId);
+    G.saveNow?.();
+    G.log(G.t(share ? 'income.sold' : 'shop.soldItem', { name: item.name, price: price - share, share }));
     G.events.emit('economy:sell', { id: itemId, price, shopId: shopId || null });
     return { ok: true, price };
   },
@@ -265,6 +299,7 @@ export const economySystem = {
   snapshot() {
     return {
       coins: this.coins, inventory: this.inventory, cookedAt: this.cookedAt ?? null,
+      weekly: this.weekly, nextPayDay: this.nextPayDay, shareSales: this.shareSales, incomeSeq: this.incomeSeq,
       history: this.history?.slice() || [], cafeDay: this.cafeDay ?? null,
       allowance: this.allowance ?? 0, shoppingDay: this.shoppingDay ?? null, parcel: this.parcel ?? null,
     };

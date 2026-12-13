@@ -25,6 +25,7 @@ export const uiSystem = Object.assign({
       weather: document.getElementById('weather'),
       weatherIcon: document.getElementById('weather-icon'),
       modeLabel: document.getElementById('mode-label'),
+      wishProgress: document.getElementById('wish-progress'),
       catActivity: document.getElementById('cat-activity'),
       catNeeds: document.getElementById('cat-needs'),
       catRel: document.getElementById('cat-rel'),
@@ -129,6 +130,12 @@ export const uiSystem = Object.assign({
     });
     document.getElementById('bag-open')?.addEventListener('click', () => this.openBag());
     this.el.bagClose?.addEventListener('click', () => this.closeBag());
+    for (const key of ['weekly', 'shareSales']) {
+      document.getElementById(key)?.addEventListener('change', e => {
+        G.economy.setIncomeOption(G, key, e.target.checked);
+        this.refreshShoppingNotes();
+      });
+    }
     this.el.journalClose?.addEventListener('click', () => this.closeJournal());
     this.el.settingsClose?.addEventListener('click', () => this.closeSettings());
     const wake = () => {

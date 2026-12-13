@@ -91,6 +91,7 @@
 
     <section class="panel cat">
       <div class="companion-heading"><img class="cat-ear" src="assets/ui/cozy/cat-ear.png" alt="" aria-hidden="true"><img class="ui-icon pink-icon" src="assets/ui/icons/tabler/paw.svg" alt="" aria-hidden="true"><span data-i18n="hud.companion"></span><span class="live-dot" aria-hidden="true"></span></div>
+      <div id="wish-progress" hidden></div>
       <div class="row activity-row"><span data-i18n="hud.activity"></span><b id="cat-activity">--</b></div>
       <div class="needs-summary"><b id="cat-needs">--</b></div>
       <div class="need-list" aria-hidden="true">
@@ -217,6 +218,8 @@
       </header>
       <details id="shopping-journal">
         <summary data-i18n="life.title"></summary>
+        <label><input type="checkbox" id="weekly"><span data-i18n="income.weekly"></span></label>
+        <label><input type="checkbox" id="shareSales"><span data-i18n="income.split"></span></label>
         <div id="shopping-notes" style="max-height:24vh;overflow:auto"></div>
       </details>
       <ol id="log-list"></ol>

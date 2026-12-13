@@ -499,3 +499,56 @@ test('HUD distinguishes saving, funded, returning and storage while keeping a sn
   G.economy.deliverParcel(G);
   assert.match(wishProgress(G), /ready to place/);
 });
+
+async function visitCafe() {
+  const G = await beginShift();
+  G.mode = 'avatar';
+  G.companion.setMode(G, G.mode);
+  G.player = { pos: { ...G.city.cafe.table } };
+  assert.ok(G.city.cafeVisit(G));
+  return G;
+}
+
+test('a dine-in order purchases the exact ingredients and charges only on delivery', async () => {
+  const G = await visitCafe();
+  assert.ok(G.city.orderDessert(G, 'milk_toast'));
+  assert.equal(G.city.orderDessert(G, 'berry_tart'), false);
+  assert.equal(G.economy.coins, 30);
+  assert.deepEqual(G.city.sold, {});
+  serve(G);
+  const R = await game(G.saves.at(-1));
+  assert.deepEqual(R.city.sold.general, { bread: 1, milk: 1 });
+  assert.equal(R.economy.coins, 14);
+  assert.equal(R.economy.allowance, 16);
+  assert.equal(R.economy.history.at(-1).id, 'milk_toast');
+  assert.deepEqual(R.economy.inventory, {});
+});
+
+test('leaving the table cancels the charge; reloading a pending order never pays', async () => {
+  const G = await visitCafe();
+  assert.ok(G.city.orderDessert(G, 'berry_tart'));
+  const R = await cabinGame(captureState(G));
+  assert.equal(R.catgirl.cafeShift, null);
+  assert.equal(R.economy.coins, 30);
+  assert.equal(R.economy.allowance, 0);
+  G.player.pos.x += 10;
+  serve(G);
+  assert.equal(G.economy.coins, 30);
+  assert.equal(G.economy.allowance, 16);
+  assert.deepEqual(G.city.sold.general, { bread: 1, berry: 1 });
+});
+
+test('ingredient shortage does not partially debit the supplier, owner or worker', async () => {
+  const G = await visitCafe();
+  G.economy.coins = 1;
+  assert.equal(G.city.orderDessert(G, 'berry_pudding'), false);
+  G.economy.coins = 30;
+  assert.ok(G.city.orderDessert(G, 'berry_pudding'));
+  G.city.sold.general = { milk: 4 };
+  G.time.now += 24;
+  G.catgirl.update(G, 1);
+  assert.deepEqual(G.city.sold.general, { milk: 4 });
+  assert.equal(G.economy.coins, 30);
+  assert.equal(G.economy.allowance, 0);
+  assert.equal(G.city.canSupply(G, G.city.menu(G)[2]), true);
+});

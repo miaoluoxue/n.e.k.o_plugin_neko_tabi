@@ -106,7 +106,7 @@ export const hudMethods = {
       progress.hidden = !line;
       if (progress.textContent !== line) progress.textContent = line;
     }
-    this.el.catActivity.textContent = shift ? G.t(shift.phase === 'walk' ? 'cafe.leaving' : `cafe.${shift.phase}`) : a ? a.name : '--';
+    this.el.catActivity.textContent = shift ? G.t(shift.phase === 'walk' ? 'cafe.leaving' : `cafe.${shift.phase}`, { name: shift.dish ? G.t(`dessert.${shift.dish}`) : '' }) : a ? a.name : '--';
     const n = G.catgirl?.needs;
     if (this.el.hud) {
       const state = G.mode === 'observation' ? 'observation' : G.player?.flying ? 'fly' : 'walk';

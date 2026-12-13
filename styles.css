@@ -294,3 +294,8 @@ body.photo-mode #shop, body.photo-mode #bag, body.photo-mode #journal, body.phot
 #shopping-journal label { display: flex; align-items: baseline; gap: 6px; margin: 8px 0; font-size: 13px; cursor: pointer; }
 #shopping-journal input { accent-color: #287794; }
 #wish-progress { font-size: 12px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+#shop.cafe-menu .shop-tabs, #shop.cafe-menu .shop-purse button { display: none; }
+#shop.cafe-menu .shop-card { border-top: 7px solid #bd4665; }
+#shop.cafe-menu .shop-item { border-bottom: 1px dashed #bd466566; gap: 8px; flex-wrap: wrap; }
+#shop.cafe-menu .shop-use { background: #962d51; color: #fff; }
+#shop.cafe-menu .shop-use:disabled { background: #685961; }

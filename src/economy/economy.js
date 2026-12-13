@@ -80,18 +80,31 @@ export const economySystem = {
 
   settleCafe(G, shift) {
     const day = G.time.day;
-    const tip = shift?.visited ? 2 : 0;
+    const cafe = G.city?.cafe;
+    if (!cafe) return false;
+    const tip = shift?.visited ? cafe.tip : 0;
     if (!shift || shift !== G.catgirl?.cafeShift || shift.phase !== 'serve' || shift.day !== day
-      || this.cafeDay >= day || !G.city?.cafeOpen?.(G) || !Number.isSafeInteger(this.allowance + 14 + tip)) return false;
+      || this.cafeDay >= day || !G.city?.cafeOpen?.(G) || !Number.isSafeInteger(this.allowance + cafe.wage + tip)) return false;
     const cat = getActor(G, 'catgirl');
     const table = G.city.cafe.table;
     if (G.catgirl.activity?.id !== 'cafe' || G.time.now < shift.until || cat.space !== 'world'
       || Math.hypot(cat.x - table.x, cat.z - table.z) > 0.8) return false;
+    const recipe = G.city.menu(G).find(r => r.id === shift.dish);
+    if (!G.city.canSupply(G, recipe)) return false;
+    const ordered = shift.order && G.city.atTable(G) && this.coins >= recipe.price;
+    for (const [id, n] of Object.entries(recipe.ingredients)) {
+      for (let i = 0; i < n; i++) G.city.take(cafe.supplier, id);
+    }
+    if (ordered) this.coins -= recipe.price;
     this.cafeDay = day;
-    this.credit(G, 14, 'wage', 'berry_pudding');
-    if (tip) this.credit(G, tip, 'tip', 'berry_pudding');
+    const worker = G.catgirl;
+    worker.needs.energy = worker.clamp(worker.needs.energy - 8);
+    worker.needs.hunger = worker.clamp(worker.needs.hunger - 5);
+    this.credit(G, cafe.wage, 'wage', recipe.id);
+    if (tip) this.credit(G, tip, 'tip', recipe.id);
     G.saveNow?.();
-    G.log(G.t('cafe.paid', { amount: 14 + tip }));
+    if (shift.order) G.log(G.t(ordered ? 'cafe.enjoy' : 'cafe.cancelled', { name: G.t(`dessert.${recipe.id}`), price: recipe.price }));
+    G.log(G.t('cafe.paid', { amount: cafe.wage + tip }));
     return true;
   },
 

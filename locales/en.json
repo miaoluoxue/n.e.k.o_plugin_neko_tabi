@@ -1,4 +1,5 @@
 {
+  "life.refund": "Day {day}: unavailable parcel refunded ({price} stars).",
   "life.title": "Shopping journal",
   "life.goal": "Saving for {name}: {amount} / {price} stardust",
   "life.balance": "Allowance: {amount} stardust",

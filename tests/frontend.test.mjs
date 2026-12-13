@@ -295,6 +295,9 @@ test('selling removes one item and pays its resale price', () => {
   };
   economy.coins = 10;
   economy.inventory = { wood: 2, key: 1 };
+  G.mode = 'avatar';
+  G.player = { pos: { x: 0, z: 0 } };
+  G.city.shops = [{ id: 'general', x: 0, z: 0 }];
   const result = economy.sellItem(G, 'wood', 'general');
   assert.equal(result.ok, true);
   assert.equal(result.price, 2);
@@ -302,7 +305,8 @@ test('selling removes one item and pays its resale price', () => {
   assert.equal(economy.count('wood'), 1);
   assert.deepEqual(emitted.map(([name]) => name), ['economy:sell']);
   assert.equal(economy.sellItem(G, 'key').ok, false);
-  assert.equal(economy.sellItem(G, 'wood').ok, true);
+  assert.equal(economy.sellItem(G, 'wood').ok, false);
+  assert.equal(economy.sellItem(G, 'wood', 'general').ok, true);
   assert.equal(economy.sellItem(G, 'wood').ok, false);
 });
 
@@ -2909,7 +2913,10 @@ test('furniture goods are bought into the home stock, sold from it and never eat
     assert.equal(economy.useItem(G, 'desk').reason, 'furniture');
     const rows = bagRows(G).filter((r) => r.kind === 'furniture');
     assert.ok(rows.some((r) => r.id === 'desk' && r.count === n + 1 && r.name === '书桌'));
-    assert.equal(economy.sellItem(G, 'desk').ok, true);
+    G.mode = 'avatar';
+    G.player = { pos: { x: 100, z: 100 } };
+    G.city = { ...G.city, shops: [{ id: 'general', x: 100, z: 100 }] };
+    assert.equal(economy.sellItem(G, 'desk', 'general').ok, true);
     assert.equal(homestead.stockCount('desk'), n);
     assert.equal(economy.coins, 500 - 70 + 35);
   } finally {
@@ -4542,7 +4549,9 @@ for (const id of ['desk', 'wallpaper_sakura_dot']) {
   test(`home trade saves stock, balance and shop quota together: ${id}`, () => {
     const { G, restore } = furnitureGame();
     try {
-      const store = { id: 'general', stock: [id], limits: { [id]: 1 } };
+      G.mode = 'avatar';
+      G.player = { pos: { x: 100, z: 100 } };
+      const store = { id: 'general', x: 100, z: 100, stock: [id], limits: { [id]: 1 } };
       G.city = { ...city, shops: [store], items: itemCatalog, sold: {} };
       const wallet = G.economy = { ...economy, G, coins: 1000 };
       const item = G.city.item(id);

@@ -1,4 +1,5 @@
 {
+  "life.refund": "第 {day} 天：包裹商品失效，退回 {price} 星屑。",
   "life.title": "她的购物手记",
   "life.goal": "想买{name} · 已攒 {amount} / {price} 星屑",
   "life.balance": "零花钱：{amount} 星屑",

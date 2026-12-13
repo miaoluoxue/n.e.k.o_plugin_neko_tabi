@@ -1,4 +1,5 @@
 // Esc settings panel: display, picture and game options.
+import { mountSaveTransfer } from './save-transfer.js';
 import { SETTINGS_DEFAULTS, settingsOf } from '../core/settings.js';
 
 const QUALITY = {
@@ -191,6 +192,7 @@ export function renderSettings(G, root, onChange) {
     { value: 'en', label: 'settings.language.en' },
   ]));
 
+  mountSaveTransfer(G, game);
   choose(sections.some((item) => item.key === active) ? active : 'display');
   const reset = document.createElement('button');
   reset.className = 'settings-reset';

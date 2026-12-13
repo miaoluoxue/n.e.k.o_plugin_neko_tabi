@@ -39,6 +39,7 @@ export const economySystem = {
   },
 
   remember(G, kind, id, price = 0) {
+    this.history ??= [];
     this.history.push({ day: G.time.day, kind, id, price });
     reportLifeDiary(this.history.at(-1));
     if (this.history.length > 12) this.history.shift();
@@ -113,9 +114,9 @@ export const economySystem = {
     this.parcel = null;
     this.remember(G, furniture ? 'stock' : 'bag', item.id);
     G.saveNow?.();
-    if (home && item.id === 'cat_bed') {
-      G.log(G.t('log.catgirlReply', { reply: G.t('life.bedHome') }));
-      G.ui?.showBedHome?.();
+    if (home && furniture) {
+      G.log(G.t('log.catgirlReply', { reply: G.t('life.wishHome', { name: item.name }) }));
+      G.ui?.showWishHome?.(item.id);
     } else G.log(G.t(furniture ? 'life.furniture' : home ? 'shop.catHome' : 'shop.catStored', { name: item.name }));
     if (G.bagOpen) G.ui?.renderBag?.();
     return true;

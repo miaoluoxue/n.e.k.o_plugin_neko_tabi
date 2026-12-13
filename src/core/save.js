@@ -80,7 +80,7 @@ export function migrate(raw) {
   out.economy.inventory = section({}, raw.economy?.inventory);
   const e = out.economy;
   e.history = Array.isArray(e.history) ? e.history.slice(-12).filter(r => r && Number.isSafeInteger(r.day) && r.day > 0
-    && typeof r.id === 'string' && ['paid', 'soldOut', 'stock', 'bag', 'wage', 'tip', 'refund'].includes(r.kind) && Number.isSafeInteger(r.price) && r.price >= 0) : [];
+    && typeof r.id === 'string' && ['paid', 'soldOut', 'stock', 'bag', 'wage', 'tip', 'refund', 'wish'].includes(r.kind) && Number.isSafeInteger(r.price) && r.price >= 0) : [];
   if (!Number.isSafeInteger(e.allowance) || e.allowance < 0) e.allowance = 0;
   if (!Number.isSafeInteger(e.cafeDay) || e.cafeDay < 1) e.cafeDay = null;
   if (!Number.isSafeInteger(e.shoppingDay) || e.shoppingDay < 1) e.shoppingDay = null;

@@ -6,8 +6,7 @@ import { getActor } from '../core/actors.js';
 import { reportHostEvent } from '../plugin/host-events.js';
 
 const NEED_KEYS = ['hunger', 'energy', 'mood', 'hygiene', 'social'];
-// Pieces she may ask for, with the furniture use that tells whether the home already has one.
-const WISHES = [['cat_bed', 'nap'], ['tv_stand', 'watch'], ['sofa', 'sit'], ['bookshelf', 'read'], ['desk', 'study']];
+import { pickCandidate } from './wishes.js';
 
 export const catgirlSystem = {
   name: 'catgirl',
@@ -32,12 +31,18 @@ export const catgirlSystem = {
   together: null,
   seenFurniture: [],
   wishes: [],
+  wishPool: [],
   _wishedAt: -Infinity,
 
   async init(G) {
     const res = await fetch('data/catgirl/activities.json');
     if (!res.ok) throw new Error(`activities.json: ${res.status}`);
     this.activities = localizeRecords(G, await res.json(), 'activity');
+    const wishes = await fetch('data/catgirl/wishes.json');
+    if (!wishes.ok) throw new Error(`wishes.json: ${wishes.status}`);
+    this.wishPool = await wishes.json();
+    this.wishes = [];
+    this._wishedAt = -Infinity;
     const saved = G.state?.catgirl;
     if (saved) {
       for (const k of NEED_KEYS) this.needs[k] = this.clamp(saved.needs?.[k] ?? this.needs[k]);
@@ -78,6 +83,8 @@ export const catgirlSystem = {
     G.commands?.register('catgirl.guide', () => this.guide(G), { owner: 'catgirl' });
     G.events.on('mode:changed', () => { if (this.shopping) this.stop(); });
     G.events.on('time:jump', ({ seconds }) => this.catchUp(G, seconds));
+    G.events.on('economy:use', ({ id, kind }) => { if (kind === 'food' && id) this.completeEvent(G, 'eat', id); });
+    G.events.on('farm:together', () => this.completeEvent(G, 'garden'));
     G.events.on('furniture:placed', ({ id } = {}) => this.fulfilWish(G, id) || this.noticeFurniture(G, id));
     G.events.on('home:exited', ({ id } = {}) => { if (id === 'owner') this._ownerLeftAt = G.time?.now ?? 0; });
     G.events.on('home:entered', ({ id } = {}) => { if (id === 'owner') this.welcomeHome(G); });
@@ -490,30 +497,36 @@ export const catgirlSystem = {
     return null;
   },
 
-  // Furniture she would love to have, tied to an activity she cannot do yet; at most one wish a game day.
-  pickWish(G, now) {
-    const h = G?.homestead;
-    if (!h || h.packed || !G.furniture?.has || now - this._wishedAt < 86400) return null;
-    for (const [id, use] of WISHES) {
-      if (this.wishes.includes(id) || G.furniture.has(G, use) || h.stockCount?.(id) > 0) continue;
-      if ((id !== 'cat_bed' || Number.isFinite(this._wishedAt)) && Math.random() > 0.35) return null;
-      this._wishedAt = now;
-      return { wish: id, text: `idea.wish.${id}`, params: { name: G.city?.item?.(id)?.name || id } };
-    }
-    return null;
+  wishName(G, id) {
+    return G.city?.item?.(id)?.name || G.t(`wish.name.${id}`);
   },
 
-  // Called when a piece is placed: a wished-for piece makes her very happy (instead of the plain reaction).
-  fulfilWish(G, id) {
+  pickWish(G, now) {
+    if (!G.homestead || G.homestead.packed || !G.furniture?.has || now - this._wishedAt < 86400) return null;
+    const w = pickCandidate(G, this);
+    if (!w) return null;
+    this._wishedAt = now;
+    return { wish: w.id, text: `idea.wish.${w.id}`, params: { name: this.wishName(G, w.id) } };
+  },
+
+  completeEvent(G, kind, id) {
+    const w = this.wishPool.find(w => w.kind === kind && (!id || w.id === id) && this.wishes.includes(w.id));
+    return w ? this.fulfilWish(G, w.id, kind) : false;
+  },
+
+  fulfilWish(G, id, kind = 'place') {
+    if (!this.wishPool.some(w => w.kind === kind && w.id === id)) return false;
     const i = this.wishes.indexOf(id);
     if (i < 0) return false;
     this.wishes.splice(i, 1);
-    if (!this.seenFurniture.includes(id)) this.seenFurniture.push(id);
+    if (kind === 'place' && !this.seenFurniture.includes(id)) this.seenFurniture.push(id);
     this.needs.mood = this.clamp(this.needs.mood + 8);
     this.relationship.intimacy = this.clamp(this.relationship.intimacy + 3);
-    G.log(G.t('log.wishFulfilled', { name: G.city?.item?.(id)?.name || id }));
+    G.economy?.remember?.(G, 'wish', id);
+    G.log(G.t(kind === 'place' ? 'log.wishFulfilled' : 'wish.done', { name: this.wishName(G, id) }));
     G.events.emit('catgirl:wishFulfilled', { id });
-    reportHostEvent('promise_kept', `主人把她想要的${G.city?.item?.(id)?.name || id}摆进了家里`, ['home', 'wish']);
+    G.saveNow?.();
+    if (kind === 'place') reportHostEvent('promise_kept', `主人把她想要的${G.city?.item?.(id)?.name || id}摆进了家里`, ['home', 'wish']);
     return true;
   },
 
@@ -524,7 +537,7 @@ export const catgirlSystem = {
       this.idea = null;
       if (!this.wishes.includes(idea.wish)) this.wishes.push(idea.wish);
       this.relationship.trust = this.clamp(this.relationship.trust + 1);
-      G.log(G.t('log.wishPromised', { name: idea.params?.name || idea.wish }));
+      G.log(G.t(this.wishPool.some(w => w.id === idea.wish && w.kind !== 'place') ? 'wish.agreed' : 'log.wishPromised', { name: idea.params?.name || idea.wish }));
       G.events.emit('catgirl:ideaAccepted', { id: idea.wish });
       G.saveNow?.();
       return { ok: true, wish: idea.wish };

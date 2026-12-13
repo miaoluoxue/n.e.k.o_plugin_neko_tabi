@@ -21,7 +21,8 @@ export const hudMethods = {
     el.style.opacity = season === 'winter' ? '.14' : '.1';
   },
 
-  showBedHome() {
+  showWishHome(id) {
+    this.homeItem = id;
     this.bedHomeLeft = 9;
   },
 
@@ -32,8 +33,9 @@ export const hudMethods = {
       if (!paused) this.bedHomeLeft -= dt;
       if (el) {
         el.hidden = paused || this.bedHomeLeft <= 0;
-        if (!el.hidden && el.lang !== G.locale) {
-          el.textContent = G.t('log.catgirlReply', { reply: G.t('life.bedHome') });
+        if (!el.hidden && (el.lang !== G.locale || el.dataset.item !== this.homeItem)) {
+          el.textContent = G.t('log.catgirlReply', { reply: G.t('life.wishHome', { name: G.city.item(this.homeItem)?.name }) });
+          el.dataset.item = this.homeItem;
           el.lang = G.locale;
         }
       }

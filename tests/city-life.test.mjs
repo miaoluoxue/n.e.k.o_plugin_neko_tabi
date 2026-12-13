@@ -297,7 +297,7 @@ test('first wish from a fresh cabin: save up, pay at the shop, tell the owner on
     await G.commands.run('economy.giveAllowance');
   }
   let announcements = 0;
-  G.ui = { showBedHome: () => announcements++ };
+  G.ui = { showWishHome: () => announcements++ };
   cat.choose(G);
   assert.equal(cat.intent().spot.id, 'general');
   arrive(G);
@@ -308,7 +308,7 @@ test('first wish from a fresh cabin: save up, pay at the shop, tell the owner on
   arrive(G);
   arrive(G);
   assert.equal(announcements, 1);
-  assert.equal(G.logs.filter(line => line.includes(G.t('life.bedHome'))).length, 1);
+  assert.equal(G.logs.filter(line => line.includes(G.t('life.wishHome', { name: G.city.item('cat_bed').name }))).length, 1);
   assert.equal(G.homestead.stockCount('cat_bed'), 1);
   assert.deepEqual(cat.wishes, ['cat_bed']);
   const resumed = await cabinGame(paid);
@@ -317,7 +317,7 @@ test('first wish from a fresh cabin: save up, pay at the shop, tell the owner on
   resumed.catgirl.update(resumed, 1);
   assert.equal(resumed.homestead.stockCount('cat_bed'), 1);
   assert.equal(announcements, 1);
-  assert.ok(!resumed.logs.some(line => line.includes(G.t('life.bedHome'))));
+  assert.ok(!resumed.logs.some(line => line.includes(G.t('life.wishHome', { name: G.city.item('cat_bed').name }))));
 });
 
 async function beginShift() {
@@ -405,4 +405,39 @@ test('invalid parcel waits for a valid catalog and refunds only an outstanding r
   resumed.economy.parcel = 'removed';
   resumed.economy.deliverParcel(resumed);
   assert.equal(resumed.economy.allowance, 11);
+});
+
+test('a snack wish coexists with savings, persists and requires consumption', async () => {
+  const G = await cabinGame();
+  const c = G.catgirl;
+  c.tickIdea(G, 45);
+  c.acceptIdea(G);
+  G.time.day++;
+  G.time.now += 86400;
+  c.tickIdea(G, 600);
+  const id = c.idea.wish;
+  assert.ok(['milk', 'berry'].includes(id));
+  c.acceptIdea(G);
+  const R = await cabinGame(G.saves.at(-1));
+  R.economy.addItem(id);
+  assert.deepEqual(R.catgirl.wishes, ['cat_bed', id]);
+  assert.ok(R.economy.useItem(R, id).ok);
+  assert.deepEqual(R.catgirl.wishes, ['cat_bed']);
+  assert.equal(R.saves.at(-1).economy.inventory[id], undefined);
+  assert.equal(R.economy.history.at(-1).kind, 'wish');
+  assert.ok(R.catgirl.pickWish(R, G.time.now + 86400));
+});
+
+test('shared gardening requires a real shared event and other furniture can fund a shift', async () => {
+  const G = await cabinGame();
+  G.homestead.property.furniture = [];
+  G.homestead.property.stock = {};
+  G.catgirl.wishes = ['desk', 'garden_together'];
+  assert.ok(G.city.cafePlan(G, G.catgirl.needs));
+  G.events.emit('farm:planted', { by: 'owner' });
+  assert.equal(G.catgirl.wishes.length, 2);
+  G.events.emit('farm:together', { kind: 'plant' });
+  G.events.emit('farm:together', { kind: 'plant' });
+  assert.deepEqual(G.catgirl.wishes, ['desk']);
+  assert.equal(G.economy.history.length, 1);
 });

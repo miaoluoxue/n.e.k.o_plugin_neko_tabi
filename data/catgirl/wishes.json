@@ -1,0 +1,10 @@
+[
+  { "id": "cat_bed", "kind": "place", "use": "nap", "starter": true, "season": "winter" },
+  { "id": "tv_stand", "kind": "place", "use": "watch" },
+  { "id": "sofa", "kind": "place", "use": "sit" },
+  { "id": "bookshelf", "kind": "place", "use": "read", "season": "autumn" },
+  { "id": "desk", "kind": "place", "use": "study" },
+  { "id": "berry", "kind": "eat", "season": "summer" },
+  { "id": "milk", "kind": "eat", "season": "winter" },
+  { "id": "garden_together", "kind": "garden", "season": "spring" }
+]

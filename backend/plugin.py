@@ -20,6 +20,7 @@ from plugin.sdk.plugin import (
 
 from .companion import Companion
 from .host_messages import AnnounceConfig, HostMessenger
+from .life_diary import LifeDiary, parse_event
 from .memory import TabiMemory
 from .persona import PersonaReader
 from .session import session_storage_id
@@ -68,6 +69,7 @@ class NekoTabiPlugin(NekoPluginBase):
         super().__init__(ctx)
         self.logger = self.enable_file_logging(log_level="INFO")
         self._store: JsonStateStore | None = None
+        self._diary: LifeDiary | None = None
         self._persona: PersonaReader | None = None
         self._messenger: HostMessenger | None = None
         self._settings: dict[str, Any] = {}
@@ -99,6 +101,13 @@ class NekoTabiPlugin(NekoPluginBase):
                 memory_root = Path(self.data_path("memory"))
             except Exception:
                 memory_root = root / "data" / "memory"
+                self._diary = None
+            else:
+                try:
+                    self._diary = LifeDiary(memory_root)
+                except OSError:
+                    self._diary = None
+                    self.logger.warning("neko_tabi life diary unavailable")
             self._store = JsonStateStore(memory_root)
             self._messenger = HostMessenger(AnnounceConfig(
                 enabled=bool(self._settings["announce_enabled"]),
@@ -225,6 +234,18 @@ class NekoTabiPlugin(NekoPluginBase):
         if not kind:
             return Err(SdkError("缺少事件类型"))
         session_id = self._session_id(_ctx)
+        if kind == "life_diary":
+            try:
+                event = parse_event(text)
+            except ValueError:
+                return Err(SdkError("invalid_life_diary_event"))
+            if self._diary is None:
+                return Err(SdkError("life_diary_unavailable"))
+            try:
+                return Ok(self._diary.record(session_id, event))
+            except (OSError, ValueError, RecursionError):
+                self.logger.warning("neko_tabi life diary save failed")
+                return Err(SdkError("life_diary_save_failed"))
         memory = self._memory(session_id)
         memory.record(kind, text, tags or [], intensity=_float(intensity, 0.5, 0, 1))
         default_announce = kind in SIGNIFICANT_EVENTS

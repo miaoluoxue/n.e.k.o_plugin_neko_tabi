@@ -143,7 +143,7 @@ export const citySystem = {
     if (!this.cafe || G.mode !== 'observation' || G.homestead?.packed || !wallet || wallet.parcel
       || wallet.cafeDay >= G.time.day || needs.energy < 30 || needs.hunger < 30 || !this.cafeOpen(G)) return false;
     const goal = this.savingsGoal(G);
-    return goal?.id === 'cat_bed' && wallet.allowance < goal.price;
+    return !!goal && wallet.allowance < goal.price;
   },
 
   cafeVisit(G) {

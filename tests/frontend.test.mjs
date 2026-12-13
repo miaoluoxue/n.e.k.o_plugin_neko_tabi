@@ -3626,10 +3626,11 @@ test('asked from the radial in avatar mode she goes to the furniture, then comes
 
 test('she wishes for furniture she lacks, and a wished piece placed at home makes her very happy', () => {
   const { G, restore } = useGame();
-  const saved = { wishes: catgirl.wishes.slice(), at: catgirl._wishedAt, seen: catgirl.seenFurniture.slice(), rel: { ...catgirl.relationship }, mood: catgirl.needs.mood, idea: catgirl.idea };
+  const saved = { pool: catgirl.wishPool, wishes: catgirl.wishes.slice(), at: catgirl._wishedAt, seen: catgirl.seenFurniture.slice(), rel: { ...catgirl.relationship }, mood: catgirl.needs.mood, idea: catgirl.idea };
   const r = Math.random;
   try {
     Math.random = () => 0;
+    catgirl.wishPool = JSON.parse(fs.readFileSync(new URL('../data/catgirl/wishes.json', import.meta.url), 'utf8'));
     catgirl.wishes = [];
     catgirl._wishedAt = -Infinity;
     homestead.mutate(G, (p) => { p.stock = {}; });
@@ -3651,6 +3652,7 @@ test('she wishes for furniture she lacks, and a wished piece placed at home make
     assert.deepEqual(catgirl.snapshot().wishes, []);
   } finally {
     Math.random = r;
+    catgirl.wishPool = saved.pool;
     catgirl.wishes = saved.wishes;
     catgirl._wishedAt = saved.at;
     catgirl.seenFurniture = saved.seen;

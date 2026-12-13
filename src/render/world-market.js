@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { createService, updateService } from './cafe-service.js';
+
 export const marketView = {
   placeMarket(G) {
     const shops = (G.city?.shops || []).filter((s) => Number.isFinite(s.x) && Number.isFinite(s.z));
@@ -52,22 +54,11 @@ export const marketView = {
     this.cafeStand.name = 'cafe:berry-bell';
     G.collision?.addCollider?.({ box: true, x, z, hw: 1.5, hd: 0.45, rot: 0, y0: y, y1: y + 2.5, tag: 'cafe:counter' });
     G.collision?.addCollider?.({ box: true, x: table.x, z, hw: 0.6, hd: 0.6, rot: 0, y0: deskY, y1: deskY + 0.88, tag: 'cafe:table' });
-    part(new THREE.CylinderGeometry(0.31, 0.28, 0.04, 16), gold, 0, 0, 0);
-    part(new THREE.CylinderGeometry(0.12, 0.17, 0.18, 12), cream, 0, 0.11, 0);
-    part(new THREE.SphereGeometry(0.075, 10, 6), red, 0, 0.22, 0);
-    this.cafeTray = batch();
-    this.cafeTray.visible = false;
-    this.cafeTray.userData.tableY = deskY + 0.9;
+    this.cafeService = createService(part, batch, G.city.cafe, y, deskY);
   },
 
   updateCafe(G, cat) {
-    if (!this.cafeTray) return;
-    const phase = G.catgirl?.cafeShift?.phase;
-    const tray = this.cafeTray;
-    const cafe = G.city.cafe;
-    tray.visible = phase === 'carry' || phase === 'serve';
-    if (phase === 'serve') tray.position.set(cafe.table.x, tray.userData.tableY, cafe.z);
-    else if (phase === 'carry') tray.position.set(cat.x + 0.36, cat.y + 0.84, cat.z + 0.15);
+    if (this.cafeService) updateService(this.cafeService, G, cat, this.elapsed);
   },
 
   createMarketStall(shop) {

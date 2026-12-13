@@ -15,10 +15,10 @@
     "test:farm": "node --test tests/farm.test.mjs",
     "test:yard": "node --test tests/yard-life.test.mjs",
     "test:gather": "node --test tests/gather.test.mjs",
-    "test:owner": "node --test tests/owner-model.test.mjs"
+    "test:owner": "node --test tests/owner-model.test.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@dimforge/rapier3d-compat": "^0.21.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

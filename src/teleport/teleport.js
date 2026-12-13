@@ -89,6 +89,7 @@ export const teleportSystem = {
   use(G, id) {
     const n = this.nodes.find((x) => x.id === id);
     if (!n || !n.unlocked) return false;
+    G.furniture?.releaseAll?.(G);
     if (G.player) {
       G.player.pos.x = n.x;
       G.player.pos.z = n.z;

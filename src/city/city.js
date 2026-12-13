@@ -7,10 +7,19 @@ export const citySystem = {
   items: [],
 
   async init(G) {
-    const [shops, items] = await Promise.all([
-      fetch('data/economy/shops.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      fetch('data/economy/items.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
-    ]);
+    const load = async name => {
+      try {
+        const res = await fetch(`data/economy/${name}.json`);
+        const rows = res.ok && await res.json();
+        if (!Array.isArray(rows) || !rows.length || rows.some(r => !r?.id || (name === 'shops' && !Array.isArray(r.stock)))) throw new Error(name);
+        return rows;
+      } catch (err) {
+        G.reportError?.(`city:${name}`, err);
+        return [];
+      }
+    };
+    const [shops, items] = await Promise.all([load('shops'), load('items')]);
+    this.catalogReady = items.length > 0;
     this.shops = localizeRecords(G, shops, 'shop');
     this.items = localizeRecords(G, items, 'item');
     const saved = G.state?.city || {};

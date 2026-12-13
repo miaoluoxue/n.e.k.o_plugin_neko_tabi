@@ -89,7 +89,20 @@ export const economySystem = {
   },
 
   deliverParcel(G, home = false) {
-    const item = G.city?.item?.(this.parcel);
+    if (!this.parcel || !G.city?.catalogReady) return false;
+    const item = G.city.item(this.parcel);
+    if (!['food', 'furniture'].includes(item?.kind)) {
+      const id = this.parcel;
+      const receipt = this.history.findLast(r => r.id === id && r.day === this.shoppingDay && ['paid', 'refund', 'stock', 'bag'].includes(r.kind));
+      this.parcel = null;
+      if (receipt?.kind === 'paid' && Number.isSafeInteger(this.allowance + receipt.price)) {
+        this.allowance += receipt.price;
+        this.remember(G, 'refund', id, receipt.price);
+        G.log(G.t('life.refund', { day: G.time.day, price: receipt.price }));
+      }
+      G.saveNow?.();
+      return false;
+    }
     const furniture = item?.kind === 'furniture';
     if (furniture) {
       if (!G.homestead?.addStock?.(G, item.id, 1, { deferSave: true })) return false;
@@ -217,6 +230,8 @@ export const economySystem = {
   sellItem(G, itemId, shopId) {
     const shop = shopId ? G.city?.shops?.find((s) => s.id === shopId) : null;
     if (this.closed(G, shop)) return { ok: false, reason: 'closed' };
+    const actor = getActor(G, 'owner');
+    if (!shop || G.mode !== 'avatar' || actor.space !== 'world' || G.player?.flying || !(Math.hypot(actor.x - shop.x, actor.z - shop.z) <= 5)) return { ok: false, reason: 'distance' };
     const item = G.city?.item?.(itemId);
     if (!item) return { ok: false, reason: 'missing' };
     if (!this.count(itemId)) return { ok: false, reason: 'empty' };

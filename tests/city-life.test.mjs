@@ -387,3 +387,22 @@ test('a shift interrupted by weather, closing, time jump or reload never pays', 
     assert.equal(G.economy.cafeDay, null);
   }
 });
+
+test('invalid parcel waits for a valid catalog and refunds only an outstanding receipt once', async () => {
+  const G = await game();
+  const e = G.economy;
+  e.shoppingDay = G.time.day;
+  e.parcel = 'removed';
+  e.remember(G, 'paid', e.parcel, 11);
+  G.city.catalogReady = false;
+  e.deliverParcel(G);
+  assert.equal(e.parcel, 'removed');
+  G.city.catalogReady = true;
+  e.deliverParcel(G);
+  assert.equal(e.parcel, null);
+  assert.equal(e.allowance, 11);
+  const resumed = await game(G.saves.at(-1));
+  resumed.economy.parcel = 'removed';
+  resumed.economy.deliverParcel(resumed);
+  assert.equal(resumed.economy.allowance, 11);
+});

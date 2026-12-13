@@ -76,7 +76,7 @@ export const commerceMethods = {
   openShop(shopId) {
     const G = this.G;
     if (panelBlocked(G)) return false;
-    const shop = G.city?.shops?.find((s) => s.id === shopId);
+    const shop = shopId === 'cafe' ? G.city.cafe : G.city?.shops?.find((s) => s.id === shopId);
     if (!shop) return false;
     if (G.city?.isOpen && !G.city.isOpen(shop, G)) {
       G.log(G.t('log.shopClosed', { name: shop.name, open: shop.hours?.[0] ?? 0 }));
@@ -107,8 +107,44 @@ export const commerceMethods = {
     this.G.events.emit('shop:closed');
   },
 
+  renderCafe() {
+    const { G, el } = this;
+    el.shopTitle.textContent = G.t('location.cafe');
+    el.shopCoins.textContent = String(G.economy.coins);
+    el.shop.querySelector('.shop-kicker').textContent = G.t('cafe.menu');
+    const hint = el.shop.querySelector('.shop-hint');
+    hint.textContent = G.t('cafe.hint');
+    el.shopList.replaceChildren();
+    for (const recipe of G.city.menu(G)) {
+      const row = document.createElement('li');
+      row.className = 'shop-item';
+      const info = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = G.t(`dessert.${recipe.id}`);
+      const detail = document.createElement('span');
+      detail.className = 'bag-desc';
+      detail.textContent = Object.entries(recipe.ingredients).map(([id, n]) => `${G.city.item(id)?.name || id} × ${n}`).join(' · ');
+      info.append(name, detail);
+      const order = document.createElement('button');
+      order.type = 'button';
+      order.className = 'shop-use';
+      const stocked = G.city.canSupply(G, recipe);
+      order.disabled = !stocked || G.economy.coins < recipe.price;
+      order.textContent = G.t(!stocked ? 'cafe.empty' : order.disabled ? 'cafe.short' : 'cafe.order', { price: recipe.price });
+      order.setAttribute('aria-label', `${name.textContent} · ${order.textContent}`);
+      order.addEventListener('click', () => {
+        if (G.city.orderDessert(G, recipe.id)) this.closeShop();
+        else hint.textContent = G.t('cafe.cancelled');
+      });
+      row.append(info, order);
+      el.shopList.append(row);
+    }
+  },
+
   renderShop() {
     const G = this.G;
+    this.el.shop?.classList?.toggle('cafe-menu', this.shopId === 'cafe');
+    if (this.shopId === 'cafe') return this.renderCafe();
     const shop = G.city?.shops?.find((s) => s.id === this.shopId);
     if (!shop) return;
     if (this.el.shopTitle) this.el.shopTitle.textContent = shop.name;

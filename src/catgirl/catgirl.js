@@ -1,7 +1,6 @@
 // Catgirl needs, mood, ideas and autonomous activity choice.
 import { localizeRecords } from '../core/i18n.js';
 import { anchorOf } from '../world/locations.js';
-import { prepareRecipe } from '../furniture/use.js';
 import { getActor } from '../core/actors.js';
 import { reportHostEvent } from '../plugin/host-events.js';
 
@@ -202,22 +201,23 @@ export const catgirlSystem = {
     if (cat.space !== 'world' || Math.hypot(cat.x - target.x, cat.z - target.z) > 0.8) return;
     const now = G.time.now;
     if (shift.phase === 'walk') {
+      const menu = G.city.menu(G).filter(r => G.city.canSupply(G, r));
+      if (!menu.length) { this.stop(); return; }
+      shift.dish = menu[(shift.day - 1) % menu.length].id;
       shift.phase = 'cook';
-      shift.until = now + 24;
-      G.log(G.t('cafe.cook'));
+      shift.until = now + cafe.cookSeconds;
+      G.log(G.t('cafe.cook', { name: G.t(`dessert.${shift.dish}`) }));
     } else if (shift.phase === 'carry') {
       shift.phase = 'serve';
-      shift.until = now + 12;
-      G.log(G.t('cafe.serve'));
+      shift.until = now + cafe.serveSeconds;
+      G.log(G.t('cafe.serve', { name: G.t(`dessert.${shift.dish}`) }));
     } else if (now >= shift.until && shift.phase === 'cook') {
-      const recipe = G.furniture?.recipes?.find(r => r.station === 'cafe' && r.output === 'berry_pudding');
-      if (!prepareRecipe(recipe, { berry: 2, milk: 1 })) { this.stop(); return; }
+      if (G.ui?.shopId === 'cafe') G.ui.closeShop();
+      if (!G.city.canSupply(G, G.city.menu(G).find(r => r.id === shift.dish))) { G.log(G.t('cafe.empty')); this.stop(); return; }
       shift.phase = 'carry';
       G.log(G.t('cafe.carry'));
     } else if (now >= shift.until && shift.phase === 'serve') {
-      this.needs.energy = this.clamp(this.needs.energy - 8);
-      this.needs.hunger = this.clamp(this.needs.hunger - 5);
-      G.economy.settleCafe(G, shift);
+      if (!G.economy.settleCafe(G, shift)) G.log(G.t('cafe.interrupted'));
       this.stop();
     }
   },
@@ -446,6 +446,7 @@ export const catgirlSystem = {
     const G = this._G;
     const shopping = this.shopping;
     if (this.cafeShift || this.activity?.id === 'cafe') {
+      if (G?.ui?.shopId === 'cafe') G.ui.closeShop();
       this.cafeShift = null;
       this.location = 'home_living';
     }

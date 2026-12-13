@@ -106,7 +106,7 @@ export const panelMethods = {
     }
     if (wallet.weekly) lines.push(G.t('income.due', { day: wallet.nextPayDay }));
     for (const r of [...wallet.history].reverse()) {
-      const name = r.id === 'berry_pudding' ? G.t('cafe.dessert') : G.city.item(r.id)?.name || (r.kind === 'wish' ? G.catgirl.wishName(G, r.id) : null);
+      const name = ['wage', 'tip'].includes(r.kind) ? G.t(`dessert.${r.id}`) : G.city.item(r.id)?.name || (r.kind === 'wish' ? G.catgirl.wishName(G, r.id) : null);
       if (name || r.kind === 'refund' || r.kind === 'weekly') lines.push(G.t(`life.${r.kind}`, { ...r, name }));
     }
     root.replaceChildren(...lines.map(text => {

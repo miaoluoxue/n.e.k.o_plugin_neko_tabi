@@ -1,0 +1,5 @@
+{
+  "id": "berry_bell", "supplier": "general", "hours": [9, 18],
+  "offset": [9, 4], "kitchen": [0, 1], "table": [4, 1],
+  "wage": 14, "tip": 2, "cookSeconds": 24, "serveSeconds": 12
+}

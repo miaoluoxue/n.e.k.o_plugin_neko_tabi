@@ -15,8 +15,10 @@
   },
   {
     "id": "berry_pudding",
-    "station": "cafe",
+    "station": "cafe", "price": 18,
     "ingredients": { "berry": 2, "milk": 1 },
     "output": "berry_pudding"
-  }
+  },
+  { "id": "milk_toast", "station": "cafe", "price": 16, "ingredients": { "bread": 1, "milk": 1 }, "output": "milk_toast" },
+  { "id": "berry_tart", "station": "cafe", "price": 14, "ingredients": { "bread": 1, "berry": 1 }, "output": "berry_tart" }
 ]

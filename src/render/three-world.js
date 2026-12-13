@@ -1314,7 +1314,11 @@ export const world3dSystem = {
     if (this.keepers) for (const k of this.keepers) {
       const phase = G.city.keeperPhase(k.shop, G);
       k.figure.visible = phase !== 'rest';
-      k.figure.rotation.y = phase === 'setup' ? 1.1 : phase === 'closing' ? -1.1 : 0;
+      const hour = G.time.secondsOfDay / 3600;
+      const offset = phase === 'setup' ? 2 * (hour - k.shop.hours[0]) : phase === 'closing' ? 2 * (hour - k.shop.hours[1]) : 0;
+      k.figure.position.x = offset * 2.5;
+      k.figure.position.z = -0.83 - Math.abs(offset) * 0.7;
+      k.figure.rotation.y = offset ? 1.1 : 0;
     }
     this.updateNodes(G, dt);
     this.updateHome(G);

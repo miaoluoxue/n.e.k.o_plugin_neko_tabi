@@ -1,4 +1,5 @@
 // City shops, items and interaction anchors.
+import { prepareRecipe } from '../furniture/use.js';
 import { getActor } from '../core/actors.js';
 import { localizeRecords } from '../core/i18n.js';
 export const citySystem = {
@@ -27,12 +28,17 @@ export const citySystem = {
     this.day = Number(saved.day) || today;
     this.sold = today > this.day ? {} : (saved.sold && typeof saved.sold === 'object' ? saved.sold : {});
     this.day = today;
-    const general = this.shops.find(s => s.id === 'general');
-    this.cafe = general ? {
-      x: general.x + 9, z: general.z + 4,
-      kitchen: { x: general.x + 9, z: general.z + 5 },
-      table: { x: general.x + 13, z: general.z + 5 },
-    } : null;
+    this.cafe = null;
+    try {
+      const res = await fetch('data/economy/cafe.json');
+      const cfg = res.ok && await res.json();
+      const supplier = this.shops.find(s => s.id === cfg.supplier);
+      if (!supplier || ![cfg.wage, cfg.tip, cfg.cookSeconds, cfg.serveSeconds].every(n => Number.isSafeInteger(n) && n > 0)
+        || ![cfg.hours, cfg.offset, cfg.kitchen, cfg.table].every(a => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite))) throw new Error('cafe config');
+      const x = supplier.x + cfg.offset[0], z = supplier.z + cfg.offset[1];
+      const point = pair => ({ x: x + pair[0], z: z + pair[1] });
+      this.cafe = { ...cfg, x, z, supplier, kitchen: point(cfg.kitchen), table: point(cfg.table) };
+    } catch (err) { G.reportError?.('city:cafe', err); }
     G.city = this;
   },
 
@@ -134,8 +140,7 @@ export const citySystem = {
   },
 
   cafeOpen(G) {
-    const hour = G.time.secondsOfDay / 3600;
-    return hour >= 9 && hour < 18 && !['rain', 'storm', 'snow', 'blizzard'].includes(G.time.weather);
+    return !!this.cafe && this.isOpen(this.cafe, G) && this.isOpen(this.cafe.supplier, G) && !['rain', 'storm', 'snow', 'blizzard'].includes(G.time.weather);
   },
 
   cafePlan(G, needs) {
@@ -143,19 +148,51 @@ export const citySystem = {
     if (!this.cafe || G.mode !== 'observation' || G.homestead?.packed || !wallet || wallet.parcel
       || wallet.cafeDay >= G.time.day || needs.energy < 30 || needs.hunger < 30 || !this.cafeOpen(G)) return false;
     const goal = this.savingsGoal(G);
-    return !!goal && wallet.allowance < goal.price;
+    return !!goal && wallet.allowance < goal.price && this.menu(G).some(r => this.canSupply(G, r));
+  },
+
+  menu(G) {
+    return (G.furniture?.recipes || []).filter(r => r.station === 'cafe' && r.output === r.id && Number.isSafeInteger(r.price) && r.price > 0);
+  },
+
+  canSupply(G, recipe) {
+    if (!recipe || !this.cafeOpen(G)) return false;
+    this.update(G);
+    const shop = this.cafe.supplier;
+    const stock = {};
+    for (const id of Object.keys(recipe.ingredients || {})) {
+      if (!shop.stock.includes(id) || !this.item(id)) return false;
+      stock[id] = this.remaining(shop, id);
+    }
+    return !!prepareRecipe(recipe, stock);
+  },
+
+  atTable(G) {
+    const owner = getActor(G, 'owner');
+    return this.cafeOpen(G) && G.mode === 'avatar' && !!G.player?.pos && !G.player.flying && owner.space === 'world'
+      && Math.hypot(owner.x - this.cafe.table.x, owner.z - this.cafe.table.z) <= 3;
+  },
+
+  orderDessert(G, id) {
+    const shift = G.catgirl?.cafeShift;
+    if (!shift?.visited || shift.order || shift.phase !== 'cook' || shift.day !== G.time.day || G.time.now >= shift.until || !this.atTable(G)) return false;
+    const recipe = this.menu(G).find(r => r.id === id);
+    if (!this.canSupply(G, recipe) || !(G.economy.coins >= recipe.price)) return false;
+    shift.dish = id;
+    shift.order = true;
+    G.log(G.t('cafe.ordered', { name: G.t(`dessert.${id}`) }));
+    return true;
   },
 
   cafeVisit(G) {
     const work = G.catgirl?.cafeShift;
-    const owner = getActor(G, 'owner');
-    if (!this.cafe || G.mode !== 'avatar' || G.player?.flying || owner.space !== 'world'
-      || Math.hypot(owner.x - this.cafe.table.x, owner.z - this.cafe.table.z) > 3 || !this.cafeOpen(G)) return false;
+    if (!this.atTable(G)) return false;
     if (work?.day === G.time.day && ['cook', 'carry', 'serve'].includes(work.phase)) {
       if (!work.visited) {
         work.visited = true;
-        G.log(G.t('cafe.visited'));
+        G.log(G.t('cafe.visited', { tip: this.cafe.tip }));
       }
+      if (work.phase === 'cook' && !work.order) G.ui?.openShop?.('cafe');
     } else G.log(G.t('cafe.waiting'));
     return true;
   },

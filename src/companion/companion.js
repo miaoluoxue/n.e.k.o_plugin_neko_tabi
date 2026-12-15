@@ -3,6 +3,7 @@ import { anchorOf } from '../world/locations.js';
 import { getActor, trackActors } from '../core/actors.js';
 import { buildRoutes, findRoute } from '../interior/path.js';
 
+const IDLE_SECONDS = 15;
 const EASE = 4;
 const MAX_SPEED = 8;
 const SNAP_DIST = 80;
@@ -37,6 +38,9 @@ export const companionSystem = {
   _using: { uid: null, slot: 0 },
   _probe: { x: 0, y: 0, z: 0 },
   _dir: { x: 0, z: 0 },
+  _pauseTime: 0,
+  _anchorX: NaN, _anchorY: NaN, _anchorZ: NaN,
+  _airborne: false,
   _side: 1,
   _stuckT: 0,
   _bestDist: Infinity,
@@ -44,6 +48,7 @@ export const companionSystem = {
   _local: { x: 0, z: 0 },
 
   init(G) {
+    this._anchorX = NaN;
     this.mode = G.mode;
     G.companion = this;
     const saved = G.state?.companion;
@@ -57,6 +62,7 @@ export const companionSystem = {
   },
 
   setMode(G, mode) {
+    this._anchorX = NaN;
     this.mode = mode;
     this.form = 'normal';
     if (mode === 'avatar') G.log(G.t('log.enterWorld'));
@@ -273,10 +279,29 @@ export const companionSystem = {
     return !!(c && c.reason === 'activity' && G.catgirl?.asked);
   },
 
+  followPause(G, dt, outside) {
+    const p = G.player?.pos;
+    const air = !!G.player?.flying;
+    if (!p || !outside || this.command !== 'follow' || (!air && G.player.grounded === false)) {
+      this._anchorX = NaN;
+      return 0;
+    }
+    if (!Number.isFinite(this._anchorX) || air !== this._airborne ||
+      Math.hypot(p.x - this._anchorX, p.z - this._anchorZ, (p.y ?? 0) - this._anchorY) > 0.08) {
+      this._anchorX = p.x;
+      this._anchorY = p.y ?? 0;
+      this._anchorZ = p.z;
+      this._airborne = air;
+      this._pauseTime = 0;
+    } else if (!G.titleOpen && !G.photoOpen && !G.time?.muted) this._pauseTime += dt;
+    return Math.max(0, this._pauseTime - (air ? 1 : IDLE_SECONDS));
+  },
+
   update(G, dt) {
     if (this.mode === 'avatar' && !this.onErrand(G)) {
       const out = !(G.world?.isHome?.(G.player?.pos.x ?? 0, G.player?.pos.z ?? 0));
-      this.form = out ? 'qpet' : 'normal';
+      const pause = this.followPause(G, dt, out);
+      this.form = out && (!pause || G.player.flying) ? 'qpet' : 'normal';
       const share = G.furniture?.claims?.catgirl;
       const sharePt = share?.reason === 'share' ? G.furniture.slotPoint(G, share.uid, share.slot, this._slotPt) : null;
       if (sharePt && this.command === 'follow') {
@@ -316,6 +341,20 @@ export const companionSystem = {
         }
         let tx = G.player.pos.x + (this.form === 'qpet' ? 1.4 : 1.8);
         let tz = G.player.pos.z + 1.2;
+        if (pause) {
+          const air = G.player.flying;
+          const angle = 0.7 + (air ? pause * 0.55 : 1.35 * Math.sin(pause * 0.38));
+          const radius = air ? 1.85 : 2.2 + 0.3 * Math.sin(pause * 0.64);
+          const x = owner.x + radius * Math.cos(angle);
+          const z = owner.z + radius * Math.sin(angle);
+          if (air || (!G.world?.isWater?.(x, z) && Math.abs(this.groundAt(G, x, z, owner.y) - owner.y) < 0.9)) {
+            tx = x;
+            tz = z;
+          } else {
+            tx = this.pos.x;
+            tz = this.pos.z;
+          }
+        }
         if (owner?.space === 'home' && G.interior?.toLocal && G.interior?.toWorld && G.homestead?.data?.footprint) {
           const fp = G.homestead.data.footprint;
           const bal = G.homestead.data.balcony?.rect;
@@ -336,9 +375,10 @@ export const companionSystem = {
           this.stepAround(G, tx, tz, Math.hypot(tx - this.pos.x, tz - this.pos.z) * k, dt);
         }
         const ground = this.groundAt(G, this.pos.x, this.pos.z, this.pos.y);
-        this.pos.y = G.player.flying ? G.player.pos.y + 0.85 : ground + (this.form === 'qpet' ? 0.05 : 0);
+        this.pos.y = G.player.flying ? G.player.pos.y + 0.85 + 0.14 * Math.sin(pause * 1.7) : ground + (this.form === 'qpet' ? 0.05 : 0);
       }
     } else {
+      this._anchorX = NaN;
       this.form = 'normal';
       const t = this.resolve(G);
       const cat = getActor(G, 'catgirl');

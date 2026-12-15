@@ -22,6 +22,7 @@ import { createFarmView } from './farm-view.js';
 import { createButterflyView } from './butterfly-view.js';
 import { createGatherView } from './gather-view.js';
 import { createEmoteBubble } from './emote-bubble.js';
+import { attachCharacter } from './character-animation.js';
 import { attachOwnerModel } from './owner-model.js';
 import { emoteFor } from '../catgirl/emote.js';
 import { getActor } from '../core/actors.js';
@@ -35,6 +36,7 @@ const EMPTY = [];
 const isHomeGate = (r) => r.node?.id === 'home_gate';
 
 const MODEL_IDS = {
+  yui: 'catgirl',
   owner: 'owner_catboy',
   catStatue: 'cat_goddess_statue',
   pawArch: 'paw_arch_gate',
@@ -76,6 +78,7 @@ const MODEL_IDS = {
 };
 
 const MODELS = {
+  yui: 'assets/models/characters/catgirl.glb',
   owner: 'assets/models/characters/owner_catboy.glb',
   catStatue: 'assets/models/structures/cat_goddess_statue.glb',
   pawArch: 'assets/models/structures/paw_arch_gate.glb',
@@ -332,7 +335,7 @@ export const world3dSystem = {
 
     await this.loadModels(G);
     await this.loadCabinHome(G);
-    await this.loadCatgirlSprite(G);
+    if (!this.yuiRig) await this.loadCatgirlSprite(G);
     this.homeTerrain = createHomeTerrain(G, this.gardenLayout);
     this.homeTerrain?.sync(G.homestead?.site || G.world.data.home, !G.homestead?.packed);
     this.homeTerrain?.attachMesh(this.terrain);
@@ -722,7 +725,11 @@ export const world3dSystem = {
       const idle = this.models.cat.animations.find((a) => /Idle/i.test(a.name));
       if (idle) this.qpetMixer.clipAction(idle).play();
     }
-    if (this.models.owner) this.ownerRig = attachOwnerModel(this.owner, this.models.owner.scene);
+    this.yuiRig = attachCharacter(this.catgirl, this.models.yui, 1.32);
+    this.ownerRig = attachCharacter(this.owner, this.models.owner, 1.35);
+    if (!this.ownerRig && this.models.owner) this.ownerRig = attachOwnerModel(this.owner, this.models.owner.scene);
+    G.events?.on('spell:cast', e => this.ownerRig?.trigger?.(e.form === 'big' ? 'attack_release' : 'attack'));
+    G.events?.on('player:dodge', () => this.ownerRig?.trigger?.('dodge'));
     if (this.models.broom) {
       const broom = this.models.broom.scene.clone(true);
       broom.scale.setScalar(this.models.broom.scale || 1);
@@ -1414,11 +1421,12 @@ export const world3dSystem = {
         const moved = Math.hypot(p.x - last.x, p.z - last.z) / Math.max(dt, 0.001);
         last.x = p.x;
         last.z = p.z;
-        rig.update(dt, { pose, flying: !!G.player.flying, grounded: G.player.grounded !== false, speed: G.player.using ? 0 : Math.min(moved, 20), t: this.elapsed });
+        if (rig.animated) rig.update(dt, G.player, moved, null, G.combat);
+        else rig.update(dt, { pose, flying: !!G.player.flying, grounded: G.player.grounded !== false, speed: G.player.using ? 0 : Math.min(moved, 20), t: this.elapsed });
       }
       this.owner.visible = G.mode === 'avatar' && this.onShownFloor(G, 'owner');
       const flying = !!G.player.flying;
-      this.owner.userData.broom.visible = flying;
+      if (!rig?.animated) this.owner.userData.broom.visible = flying;
       if (flying) this.owner.position.y += Math.sin(this.elapsed * 3) * 0.08;
     }
     const c = G.companion?.pos;
@@ -1462,9 +1470,13 @@ export const world3dSystem = {
       }
       this.catgirl.scale.setScalar(q && !qReady ? 0.62 : 1);
       this.catgirl.position.set(c.x, cgY + 0.02, c.z);
-      this.catgirl.rotation.y = face;
+      this.catgirl.rotation.y = G.companion?.using ? G.companion.yaw : face;
+      if (this.yuiRig && this.catgirl.visible) {
+        this.yuiRig.update(dt, G.companion, catSpeed, G.catgirl?.activity?.id);
+        if (G.companion.pose === 'sit') this.catgirl.position.y -= 0.22;
+      }
       this.catgirl.userData.tail.rotation.z = Math.sin(this.elapsed * 2.2) * 0.18;
-      this.catgirl.position.y += Math.sin(this.elapsed * 2.4) * 0.025;
+      if (!this.yuiRig) this.catgirl.position.y += Math.sin(this.elapsed * 2.4) * 0.025;
       if (this.qpet) {
         this.qpet.visible = q && shown;
         this.qpet.position.set(c.x, cgY + 0.02, c.z);

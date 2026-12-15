@@ -4,6 +4,12 @@ export function applyOwnerPose(owner, player, bathing = false, rig = null) {
   owner.position.set(player.pos.x, player.pos.y, player.pos.z);
   owner.rotation.set(lie ? -Math.PI / 2 : 0, player.yaw, 0, 'YXZ');
   owner.scale.set(bath ? 0.5 : 1, bath ? 0.68 : 1, bath ? 0.5 : 1);
+  if (rig?.animated) {
+    owner.rotation.x = 0;
+    if (pose === 'sit') owner.position.y -= 0.22;
+    if (bath) owner.position.y += 0.1;
+    return;
+  }
   if (lie) {
     const offset = bath ? 0.75 : rig ? rig.height / 2 : 0.8;
     owner.position.x += Math.sin(player.yaw) * offset;

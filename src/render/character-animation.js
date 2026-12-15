@@ -1,0 +1,60 @@
+// Blend project character clips without moving the gameplay root.
+import * as THREE from 'three';
+
+const flights = { boost: 'broom_boost', up: 'broom_up', down: 'broom_down' };
+const seated = { read: 'sit_read', diary: 'sit_write', tv: 'sit_watch', breakfast: 'sit_eat', snack: 'sit_eat', snow_warm: 'sit_warm_hands' };
+
+export function characterClip(actor, speed, activity, combat) {
+  if (actor.flying) return flights[actor.flightState] || (speed > 0.2 ? 'broom_fly' : 'broom_hover');
+  if (actor.pose === 'sit') return seated[activity] || 'sit_idle';
+  if (actor.pose === 'lie' || actor.pose === 'curl') return 'sleep_idle';
+  if (combat?.holding) return combat.charge >= 1 ? 'attack_hold' : 'attack_charge';
+  if (actor.grounded === false) return 'jump';
+  return speed > 5 ? 'run' : speed > 0.2 ? 'walk' : 'idle';
+}
+
+export function attachCharacter(group, model, height) {
+  if (!model?.animations?.some(clip => clip.name === 'idle')) return null;
+  const { scene, animations } = model;
+  const mixer = new THREE.AnimationMixer(scene);
+  const actions = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
+  for (const child of group.children) if (child.isMesh) child.visible = false;
+  scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  scene.rotation.y = -Math.PI / 2;
+  scene.scale.setScalar(height);
+  group.add(scene);
+  const broom = group.userData.broom;
+  if (broom) {
+    broom.position.set(0, height * 0.37, 0.05);
+    broom.rotation.set(0, 0, 0);
+  }
+  let current = null, remaining = 0, flying = null;
+  function play(name, once = false) {
+    const next = actions.get(name) || actions.get('idle');
+    if (next === current && !once) return;
+    if (current && current !== next) current.fadeOut(0.1);
+    next.reset();
+    const single = once || name === 'jump' || name === 'attack_charge';
+    next.setLoop(single ? THREE.LoopOnce : THREE.LoopRepeat, single ? 1 : Infinity);
+    next.clampWhenFinished = single;
+    if (current && current !== next) next.fadeIn(0.1);
+    next.play();
+    current = next;
+    remaining = once ? next.getClip().duration : 0;
+  }
+  play('idle');
+  return {
+    animated: true, height,
+    get clip() { return current.getClip().name; },
+    trigger(name) { if (!flying) play(name, true); },
+    update(dt, actor, speed, activity, combat) {
+      const airborne = !!actor.flying;
+      if (flying !== null && airborne !== flying) play(airborne ? 'broom_mount' : 'broom_dismount', true);
+      flying = airborne;
+      if (remaining <= 0) play(characterClip(actor, speed, activity, combat));
+      if (broom) broom.visible = flying || this.clip === 'broom_dismount';
+      mixer.update(dt);
+      remaining -= dt;
+    },
+  };
+}

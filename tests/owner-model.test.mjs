@@ -1,3 +1,6 @@
+// Character runtime assets and animation transitions.
+import { Group, AnimationClip } from 'three';
+import { attachCharacter, characterClip } from '../src/render/character-animation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -31,11 +34,21 @@ test('owner, statue and arch GLBs stay one draw call and inside the size budget'
   }
 });
 
-test('owner GLB carries the eight posing bones', () => {
-  const { json } = glbJson(manifest.owner_catboy.file);
-  assert.equal(json.skins.length, 1);
-  const names = json.skins[0].joints.map((i) => json.nodes[i].name).sort();
-  assert.deepEqual(names, ['arm_l', 'arm_r', 'head', 'hips', 'knee_l', 'knee_r', 'leg_l', 'leg_r']);
+test('both V5 characters have animated hands, mouth targets and the registered clips', () => {
+  for (const id of ['owner_catboy', 'catgirl']) {
+    const { json, size } = glbJson(manifest[id].file);
+    assert.ok(size < 1.6 * 1024 * 1024);
+    assert.equal(json.skins.length, 1);
+    assert.equal(json.meshes.length, 1);
+    assert.equal(json.meshes[0].primitives.length, 1);
+    assert.equal(json.meshes[0].primitives[0].targets.length, 3);
+    const names = json.skins[0].joints.map(i => json.nodes[i].name);
+    for (const bone of ['hips', 'head', 'grip_L', 'grip_R', 'index_3_R', 'thigh_L']) assert.ok(names.includes(bone));
+    const clips = json.animations.map(clip => clip.name);
+    assert.deepEqual(clips, manifest[id].clips);
+    assert.equal(new Set(clips).size, 49);
+    for (const clip of ['idle', 'run', 'attack', 'broom_fly', 'climb_up', 'swim']) assert.ok(clips.includes(clip));
+  }
 });
 
 test('owner pose swings legs when walking and folds them when seated', () => {
@@ -63,4 +76,34 @@ test('the cat goddess statue is placed in both world modes', () => {
     const strings = JSON.parse(readFileSync(path.join(root, `locales/${lang}.json`), 'utf8'));
     assert.ok(strings['data.landmark.cat_goddess.name'], `${lang} names the statue`);
   }
+});
+
+test('character state selects furniture, flight and casting clips', () => {
+  assert.equal(characterClip({ pose: 'sit' }, 4, 'read'), 'sit_read');
+  assert.equal(characterClip({ pose: 'lie' }, 0), 'sleep_idle');
+  assert.equal(characterClip({ flying: true, flightState: 'boost' }, 5), 'broom_boost');
+  assert.equal(characterClip({}, 0, null, { holding: true, charge: 0.5 }), 'attack_charge');
+  assert.equal(characterClip({}, 0, null, { holding: true, charge: 1 }), 'attack_hold');
+  assert.equal(characterClip({ grounded: false }, 5), 'jump');
+});
+
+test('mount and dismount finish before returning to locomotion', () => {
+  const group = new Group();
+  group.userData.broom = new Group();
+  const animations = ['idle', 'broom_mount', 'broom_fly', 'broom_dismount', 'walk', 'attack']
+    .map(name => new AnimationClip(name, 1, []));
+  const rig = attachCharacter(group, { scene: new Group(), animations }, 1.35);
+  rig.update(0, {}, 0);
+  rig.trigger('attack');
+  assert.equal(rig.clip, 'attack');
+  rig.update(1, { flying: true }, 4);
+  assert.equal(rig.clip, 'broom_mount');
+  rig.update(0.1, { flying: true }, 4);
+  assert.equal(rig.clip, 'broom_fly');
+  rig.update(1, {}, 3);
+  assert.equal(rig.clip, 'broom_dismount');
+  assert.equal(group.userData.broom.visible, true);
+  rig.update(0.1, {}, 3);
+  assert.equal(rig.clip, 'walk');
+  assert.equal(group.userData.broom.visible, false);
 });

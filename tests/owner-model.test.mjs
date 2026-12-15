@@ -1,6 +1,7 @@
 // Character runtime assets and animation transitions.
 import { Group, AnimationClip } from 'three';
 import { attachCharacter, characterClip } from '../src/render/character-animation.js';
+import { createEyes } from '../src/render/character-eyes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -41,7 +42,7 @@ test('both V5 characters have animated hands, mouth targets and the registered c
     assert.equal(json.skins.length, 1);
     assert.equal(json.meshes.length, 1);
     assert.equal(json.meshes[0].primitives.length, 1);
-    assert.equal(json.meshes[0].primitives[0].targets.length, 3);
+    assert.equal(json.meshes[0].primitives[0].targets.length, 9);
     const names = json.skins[0].joints.map(i => json.nodes[i].name);
     for (const bone of ['hips', 'head', 'grip_L', 'grip_R', 'index_3_R', 'thigh_L']) assert.ok(names.includes(bone));
     const clips = json.animations.map(clip => clip.name);
@@ -124,4 +125,72 @@ test('mount and dismount finish before returning to locomotion', () => {
   rig.update(0.1, {}, 3);
   assert.equal(rig.clip, 'walk');
   assert.equal(group.userData.broom.visible, false);
+});
+
+test('Yui pet uses one skinned primitive and dedicated floating clips', () => {
+  const entry = manifest.yui_pet;
+  const { size, json } = glbJson(entry.file);
+  assert.ok(size < 1.2 * 1024 * 1024);
+  assert.equal(json.meshes.length, 1);
+  assert.equal(json.meshes[0].primitives.length, 1);
+  assert.equal(json.skins[0].joints.length, 12);
+  assert.deepEqual(json.animations.map(a => a.name), entry.clips);
+  assert.ok(json.animations.every(a => !a.name.includes('broom') && a.channels.length > 0));
+  assert.equal(colliders.yui_pet.shape, 'none');
+});
+
+test('Yui follows without a broom and clears reactions on form change', () => {
+  const animations = manifest.yui_pet.clips.map(name => new AnimationClip(name, 0.3, []));
+  const rig = attachCharacter(new Group(), { scene: new Group(), animations }, 0.62, true);
+  const player = { flying: false, flightState: 'hover' };
+  const tick = (speed, expected, command = 'follow') => {
+    rig.updatePet(0.4, player, speed, command);
+    assert.equal(rig.clip, expected);
+  };
+  tick(0, 'idle');
+  tick(4, 'follow');
+  tick(7, 'chase');
+  player.flying = true;
+  tick(0, 'stay', 'stay');
+  tick(0, 'takeoff');
+  tick(0, 'hover');
+  tick(14, 'fly');
+  for (const [state, clip] of [['up', 'rise'], ['down', 'descend'], ['boost', 'boost']]) {
+    player.flightState = state;
+    tick(14, clip);
+  }
+  rig.trigger('happy');
+  tick(0, 'happy');
+  player.flying = false;
+  tick(0, 'land');
+  tick(0, 'idle');
+  rig.trigger('eat');
+  assert.equal(rig.clip, 'eat');
+  rig.reset();
+  assert.equal(rig.clip, 'idle');
+});
+
+test('eye targets layer over mouth weights and close during sleep', () => {
+  for (const id of ['owner_catboy', 'catgirl', 'yui_pet']) {
+    const { json } = glbJson(manifest[id].file);
+    const mesh = json.meshes[0];
+    const names = mesh.extras.targetNames;
+    const weights = [...mesh.weights];
+    const dict = Object.fromEntries(names.map((name, i) => [name, i]));
+    const eyes = createEyes({ morphTargetDictionary: dict, morphTargetInfluences: weights });
+    assert.ok(eyes);
+    assert.equal(names.length, mesh.primitives[0].targets.length);
+    if (id !== 'yui_pet') weights[dict.jawOpen] = 0.4;
+    eyes.set(0, 0, -0.6, 0.3);
+    assert.equal(weights[dict.lookRight], 0.6);
+    assert.equal(weights[dict.lookUp], 0.3);
+    eyes.update(0.3, true);
+    assert.equal(weights[dict.blinkLeft], 1);
+    assert.equal(weights[dict.blinkRight], 1);
+    assert.equal(weights[dict.lookUp], 0);
+    eyes.update(0.3, false);
+    assert.equal(weights[dict.blinkLeft], 0);
+    if (id !== 'yui_pet') assert.equal(weights[dict.jawOpen], 0.4);
+  }
+  assert.equal(createEyes({}), null);
 });

@@ -902,6 +902,13 @@ var flats = {};
 var warned = /* @__PURE__ */ new Set();
 var FALLBACK = "zh-CN";
 var locale = FALLBACK;
+// Nekotabi: the host game supplies the few strings and font stacks this bundle reads.
+function setStrings(loc, flat) {
+  flats[loc] = { ...flats[loc] || {}, ...flat };
+}
+function useLocale(loc) {
+  locale = loc || FALLBACK;
+}
 function t(key3, params) {
   let s = flats[locale]?.[key3];
   if (s === void 0 && locale !== FALLBACK) s = flats[FALLBACK]?.[key3];
@@ -39044,6 +39051,8 @@ function stats2() {
 }
 export {
   G,
+  setStrings,
+  useLocale,
   floraSystem,
   landformsSystem,
   lifeSystem,

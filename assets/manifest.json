@@ -767,6 +767,14 @@
     "source": "Owner-provided glossy cat paw icon",
     "notes": "trimmed transparent 512px paw used as the radial menu centre"
   },
+  "ui_favicon": {
+    "file": "ui/favicon.png",
+    "type": "texture",
+    "author": "Nekotabi project owner",
+    "license": "Original project asset",
+    "source": "Downscaled from ui/paw-center.png",
+    "notes": "64px browser tab icon for index.html, ref-world.html and ui-preview.html"
+  },
   "bld_market_stand": {
     "type": "model",
     "file": "models/structures/bld_market_stand.glb",

@@ -4490,6 +4490,60 @@ test('every remodelled room reaches the supported stair landing with collision-c
   }
   const blocked = { walls: [{ x0: -1, z0: -1, x1: 1, z1: 1 }], doors: [], nodes: [] };
   assert.deepEqual(findRoute(blocked, -2, 0, 2, 0), [], 'failure is empty, never a straight line through the wall');
+  const beside = findRoute(routes['1F'], 2.6, -1.1, 0, 0);
+  assert.ok(beside.length > 1, 'a start in the clearance band beside the stair flight still gets a route');
+  assert.ok(beside[0].x < 2.5 && Math.abs(beside[0].z + 1.1) < 1e-9, 'it first steps straight out of the band, away from the flight');
+});
+
+test('every room on both floors walks to the stairs interact point through real wall and furniture collision', async () => {
+  const { buildRoutes, findRoute } = await import('../src/interior/path.js');
+  const buf = fs.readFileSync(new URL('../assets/models/structures/cabin_shell.glb', import.meta.url));
+  const { scene } = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+  const shell = prepareCabinShell(scene, null, cozyHomeData);
+  const pieces = cozyHomeData.starterLayout.map((f, i) => ({ ...f, uid: `walk${i}` }));
+  const floorY = Object.fromEntries(cozyHomeData.floors.map((f) => [f.id, f.y]));
+  const routes = buildRoutes(cozyHomeData, pieces, specOf);
+  const savedG = collision.G;
+  collision.G = { world: { heightAt: () => 0 } };
+  collision.reset();
+  collision.group('walk-cabin').setItems(shell.colliders);
+  collision.group('walk-furniture').setItems(collisionItems(pieces, specOf, floorY));
+  const free = (x, y, z) => { const p = { x, y, z }; collision.resolve(p, 0.3, 1.2); return Math.hypot(p.x - x, p.z - z) < 1e-6; };
+  try {
+    for (const floor of ['1F', '2F']) {
+      const y = floorY[floor] + 0.02;
+      const stair = cozyHomeData.stairs[floor];
+      const flights = cozyHomeData.keepout.filter((k) => k.floor === floor && k.why === 'stairs');
+      const onStairs = (x, z) => flights.some(({ rect: [x0, z0, x1, z1] }) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+      assert.ok(free(stair.x, y, stair.z), `${floor} stairs point is not boxed in`);
+      const reached = {};
+      for (const room of cozyHomeData.rooms.filter((r) => r.floor === floor && !r.outdoor)) {
+        const [x0, z0, x1, z1] = room.rect;
+        for (let x = x0 + 0.4; x <= x1 - 0.4; x += 0.45) {
+          for (let z = z0 + 0.4; z <= z1 - 0.4; z += 0.45) {
+            if (!free(x, y, z) || onStairs(x, z)) continue;
+            const pos = { x, y, z };
+            for (const wp of [...findRoute(routes[floor], x, z, stair.x, stair.z)]) {
+              for (let i = 0; i < 400 && Math.hypot(wp.x - pos.x, wp.z - pos.z) > 0.06; i++) {
+                const d = Math.hypot(wp.x - pos.x, wp.z - pos.z);
+                pos.x += ((wp.x - pos.x) / d) * 0.05;
+                pos.z += ((wp.z - pos.z) / d) * 0.05;
+                collision.resolve(pos, 0.3, 1.2);
+              }
+            }
+            const left = Math.hypot(pos.x - stair.x, pos.z - stair.z);
+            assert.ok(left < 1.2, `${floor} ${room.id} (${x.toFixed(2)}, ${z.toFixed(2)}) reaches the stairs, ${left.toFixed(2)} m short`);
+            reached[room.id] = (reached[room.id] || 0) + 1;
+          }
+        }
+      }
+      const rooms = new Set(cozyHomeData.rooms.filter((r) => r.floor === floor && !r.outdoor).map((r) => r.id));
+      for (const id of rooms) assert.ok(reached[id] >= 3, `${floor} ${id} has walkable starts (${reached[id] || 0})`);
+    }
+  } finally {
+    collision.reset();
+    collision.G = savedG;
+  }
 });
 
 test('real GLB floor geometry and collision share an open stairwell and solid upper landing', async () => {
@@ -4569,3 +4623,15 @@ for (const id of ['desk', 'wallpaper_sakura_dot']) {
     } finally { restore(); }
   });
 }
+
+test('every page declares a registered favicon so the browser does not 404 on /favicon.ico', () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL('../assets/manifest.json', import.meta.url), 'utf8'));
+  const files = new Set(Object.values(manifest).map((e) => e?.file).filter(Boolean));
+  for (const page of ['index.html', 'ref-world.html', 'ui-preview.html']) {
+    const html = fs.readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+    const href = html.match(/<link rel="icon"[^>]*href="\.\/assets\/([^"]+)"/)?.[1];
+    assert.ok(href, `${page} has a <link rel="icon">`);
+    assert.ok(fs.existsSync(new URL(`../assets/${href}`, import.meta.url)), `${page} icon file exists`);
+    assert.ok(files.has(href), `${page} icon is registered in assets/manifest.json`);
+  }
+});

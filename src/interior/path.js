@@ -91,6 +91,18 @@ export function clear(route, ax, az, bx, bz, ends = null) {
 // Shortest list of waypoints (excluding the start, including the goal) on one floor.
 export function findRoute(route, ax, az, bx, bz, out = []) {
   out.length = 0;
+  // A start inside a wall's clearance band (e.g. beside the stair flight) first steps out to the band's nearest edge.
+  const w = route?.walls.find((r) => r.kind !== 'furniture' && inside(r, ax, az) && !route.doors.some((d) => inside(d, ax, az)));
+  if (w) {
+    const e = [[w.x0 - 0.01 - ax, 0], [w.x1 + 0.01 - ax, 0], [0, w.z0 - 0.01 - az], [0, w.z1 + 0.01 - az]].reduce((a, b) => (Math.abs(a[0] + a[1]) <= Math.abs(b[0] + b[1]) ? a : b));
+    const sx = ax + e[0];
+    const sz = az + e[1];
+    if (!route.walls.some((r) => r.kind !== 'furniture' && inside(r, sx, sz))) {
+      findRoute(route, sx, sz, bx, bz, out);
+      if (out.length) out.unshift({ x: sx, z: sz });
+      return out;
+    }
+  }
   const ends = [ax, az, bx, bz];
   if (!route || clear(route, ax, az, bx, bz, ends)) { out.push({ x: bx, z: bz }); return out; }
   const pts = [{ x: ax, z: az }, ...route.nodes, { x: bx, z: bz }];

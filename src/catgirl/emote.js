@@ -15,6 +15,7 @@ export function emoteFor(G) {
   if (lying && (RESTING.has(cat.activity?.id) || RESTING.has(claim?.type))) return 'zzz';
   if (Number.isFinite(cat._petAt) && now - cat._petAt >= 0 && now - cat._petAt < 4) return 'heart';
   if (claim?.reason === 'share' && using) return 'heart';
+  if (comp.outing === 'look') return 'note';
   if (cat.activity?.id === 'cook' && using) return 'steam';
   // Out in the yard with the owner or after butterflies: a little tune.
   if (G.farm?.helping?.(G) && cat.activity?.id !== 'sleep') return 'note';

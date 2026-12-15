@@ -7,6 +7,8 @@ const seated = { read: 'sit_read', diary: 'sit_write', tv: 'sit_watch', breakfas
 
 export function characterClip(actor, speed, activity, combat) {
   if (actor.flying) return flights[actor.flightState] || (speed > 0.2 ? 'broom_fly' : 'broom_hover');
+  if (actor.outing === 'look') return 'idle_look';
+  if (actor.outing === 'rest') return 'sit_idle';
   if (actor.pose === 'sit') return seated[activity] || 'sit_idle';
   if (actor.pose === 'lie' || actor.pose === 'curl') return 'sleep_idle';
   if (combat?.holding) return combat.charge >= 1 ? 'attack_hold' : 'attack_charge';

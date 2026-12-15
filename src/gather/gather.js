@@ -134,6 +134,16 @@ export const gatherSystem = {
   },
 
   // Nearest available spots around the owner, written into the fixed interact slots.
+  nearbyFlower(owner) {
+    for (let i = 0; i < this._near.length; i++) {
+      const spot = this._near[i];
+      if (spot.kind !== 'flowers') continue;
+      const d = Math.hypot(spot.x - owner.x, spot.z - owner.z);
+      if (d >= 1.8 && d <= 3.6 && !this.regrowing(spot.id, this.now(this.G))) return spot;
+    }
+    return null;
+  },
+
   refreshNear(G) {
     const near = this._near;
     near.length = 0;

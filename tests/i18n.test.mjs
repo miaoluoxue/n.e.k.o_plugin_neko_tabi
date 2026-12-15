@@ -66,3 +66,15 @@ test('latest language request wins async races', async () => {
   assert.equal(await old, false);
   assert.equal(G.locale, 'zh-CN');
 });
+test('every literal G.t key in src exists in the locales', () => {
+  const missing = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = new URL(`${e.name}${e.isDirectory() ? '/' : ''}`, dir);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.js')) for (const m of fs.readFileSync(p, 'utf8').matchAll(/\bG\.t\(\s*'([\w.-]+)'/g)) if (!(m[1] in zh)) missing.push(`${e.name}: ${m[1]}`);
+    }
+  };
+  walk(new URL('../src/', import.meta.url));
+  assert.deepEqual(missing, []);
+});

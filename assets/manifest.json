@@ -9,7 +9,7 @@
       "tool": "Tripo AI (VAST)",
       "date": "not recorded",
       "prompt": "not recorded",
-      "edits": "Softened paw and leg edges, simplified mesh, packed texture, 12 joints and 13 clips"
+      "edits": "Softened paw and leg edges, simplified mesh with extra face and eye detail, packed texture, 12 joints and 13 clips"
     },
     "scale": 0.62,
     "size": [
@@ -17,7 +17,7 @@
       0.62,
       0.28
     ],
-    "tris": 15453,
+    "tris": 20484,
     "materials": [
       "yui_pet"
     ],

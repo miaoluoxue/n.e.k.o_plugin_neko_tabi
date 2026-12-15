@@ -116,7 +116,8 @@ const MODELS = {
   patioChair: 'assets/models/furniture/furn_chair.glb',
 };
 
-// Paw arch: 1 m model scaled to a ~5 m gate, disc sunk so it sits flush with the ground.
+// Paw arch: 1 m model scaled to a ~5 m gate, disc sunk so it sits flush with the ground. The GLB keeps its
+// size and base offset on the mesh node, so that node transform must be kept (else the gate is 2x and half buried).
 const ARCH_SCALE = 5.2;
 const ARCH_SINK = 0.08;
 
@@ -349,6 +350,7 @@ export const world3dSystem = {
       try {
         await this.setupReferenceWorld(G);
         this.placeLandmarks(G);
+        this.groundNodes(G);
       } catch (err) {
         G.reportError('world3d:reference', err);
         G.log?.(G.t('log.worldFallback'));
@@ -1216,7 +1218,7 @@ export const world3dSystem = {
     const rings = [];
     const arches = this.buildArches(G);
     for (const node of G.teleport?.nodes || []) {
-      const y = G.world.heightAt(node.x, node.z);
+      const y = this.gateGround(G, node);
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(2.2, 0.12, 8, 32),
         new THREE.MeshBasicMaterial({ color: node.unlocked ? 0x8ef0c9 : 0x5c6c74, transparent: true, opacity: 0.9 })
@@ -1239,23 +1241,43 @@ export const world3dSystem = {
   // Share buffers but cull distant gates independently, including in shadow passes.
   buildArches(G) {
     const nodes = G.teleport?.nodes || [];
-    const mesh = this.models.pawArch?.scene.getObjectByProperty('isMesh', true);
+    const src = this.models.pawArch?.scene;
+    const mesh = src?.getObjectByProperty('isMesh', true);
     if (!mesh || !nodes.length) return null;
+    src.updateMatrixWorld(true);
     this.arches = { nodes, entries: [] };
     const home = G.world.data?.home || { x: 0, z: 0 };
     nodes.forEach((node, i) => {
-      const arch = new THREE.Mesh(mesh.geometry, mesh.material);
+      const arch = new THREE.Group();
       arch.name = `teleport-arch:${node.id}`;
       arch.scale.setScalar(ARCH_SCALE);
-      arch.receiveShadow = true;
+      const body = new THREE.Mesh(mesh.geometry, mesh.material);
+      mesh.matrixWorld.decompose(body.position, body.quaternion, body.scale);
+      body.receiveShadow = true;
+      arch.add(body);
       arch.rotation.y = Number.isFinite(node.rot) ? node.rot : Math.atan2(home.x - node.x, home.z - node.z);
       this.scene.add(arch);
       const group = G.collision?.group?.(arch.name);
       group?.setItems(G.collision.itemsFor(MODEL_IDS.pawArch, 0, 0, 0, ARCH_SCALE));
-      this.arches.entries.push({ arch, group });
-      this.setArch(i, G.world.heightAt(node.x, node.z));
+      this.arches.entries.push({ arch, body, group });
+      this.setArch(i, this.gateGround(G, node));
     });
     return this.arches;
+  },
+
+  // Gates sit on the ground the player sees: the reference terrain once it is up, the coarse 8 m grid before.
+  gateGround(G, node) {
+    const ref = this.ref?.G?.world;
+    return ref?.heightAt ? ref.heightAt(node.x, node.z) : G.world.heightAt(node.x, node.z);
+  },
+
+  groundNodes(G) {
+    for (const r of this.rings || EMPTY) {
+      const y = this.gateGround(G, r.node);
+      r.ring.position.y = y + 0.18;
+      r.beam.position.y = y + 2.8;
+    }
+    (this.arches?.nodes || EMPTY).forEach((node, i) => this.setArch(i, this.gateGround(G, node)));
   },
 
   setArch(i, ground) {
@@ -1476,10 +1498,10 @@ export const world3dSystem = {
   updateNodes(G, dt) {
     // Teleport rings are a game marker, not scenery: out of the shot in photo mode.
     if (this.nodeGroup) this.nodeGroup.visible = !G.photoOpen;
-    for (const { arch } of this.arches?.entries || EMPTY) {
+    for (const { arch, body } of this.arches?.entries || EMPTY) {
       const d2 = arch.position.distanceToSquared(this.camera.position);
       arch.visible = d2 < 420 ** 2;
-      arch.castShadow = d2 < 65 ** 2;
+      body.castShadow = d2 < 65 ** 2;
     }
     for (const r of this.rings || EMPTY) {
       r.ring.rotation.z += dt * (r.node.unlocked ? 1.2 : 0.35);
@@ -1506,7 +1528,7 @@ export const world3dSystem = {
       G.interior?.setBase?.(y);
       const gate = this.rings?.find(isHomeGate);
       if (gate) {
-        const gy = G.world.heightAt(gate.node.x, gate.node.z);
+        const gy = this.gateGround(G, gate.node);
         gate.ring.position.set(gate.node.x, gy + 0.18, gate.node.z);
         gate.beam.position.set(gate.node.x, gy + 2.8, gate.node.z);
         const ai = this.arches?.nodes.indexOf(gate.node) ?? -1;

@@ -4623,3 +4623,15 @@ for (const id of ['desk', 'wallpaper_sakura_dot']) {
     } finally { restore(); }
   });
 }
+
+test('every page declares a registered favicon so the browser does not 404 on /favicon.ico', () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL('../assets/manifest.json', import.meta.url), 'utf8'));
+  const files = new Set(Object.values(manifest).map((e) => e?.file).filter(Boolean));
+  for (const page of ['index.html', 'ref-world.html', 'ui-preview.html']) {
+    const html = fs.readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+    const href = html.match(/<link rel="icon"[^>]*href="\.\/assets\/([^"]+)"/)?.[1];
+    assert.ok(href, `${page} has a <link rel="icon">`);
+    assert.ok(fs.existsSync(new URL(`../assets/${href}`, import.meta.url)), `${page} icon file exists`);
+    assert.ok(files.has(href), `${page} icon is registered in assets/manifest.json`);
+  }
+});

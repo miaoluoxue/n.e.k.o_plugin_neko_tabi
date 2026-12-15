@@ -9,7 +9,7 @@
       "tool": "Tripo AI (VAST)",
       "date": "not recorded",
       "prompt": "not recorded",
-      "edits": "Added fitted navy shorts, softened paw and leg edges, simplified mesh with extra face and eye detail, packed texture, 12 joints and 13 clips"
+      "edits": "Independent eyelids and four gaze targets, added fitted navy shorts, softened paw and leg edges, simplified mesh with extra face and eye detail, packed texture, 12 joints and 13 clips"
     },
     "scale": 0.62,
     "size": [
@@ -17,7 +17,7 @@
       0.62,
       0.28
     ],
-    "tris": 20840,
+    "tris": 20904,
     "materials": [
       "yui_pet"
     ],
@@ -47,7 +47,7 @@
       "tool": "Tripo AI (VAST)",
       "date": "2026-12-10",
       "prompt": "not recorded",
-      "edits": "Simplified mesh, unified texture, V5 skin, hand sockets, three mouth targets and 49 animation clips"
+      "edits": "Independent eyelids and four gaze targets, simplified mesh, unified texture, V5 skin, hand sockets, three mouth targets and 49 animation clips"
     },
     "scale": 1,
     "size": [
@@ -55,7 +55,7 @@
       1.35,
       0.58
     ],
-    "tris": 14518,
+    "tris": 14048,
     "materials": [
       "owner_catboy"
     ],
@@ -746,7 +746,7 @@
       "swim_fast"
     ],
     "notes": "V5 runtime mesh, local +X forward, normalized height 1, scaled by character-animation.js",
-    "tris": 15616,
+    "tris": 14224,
     "materials": [
       "catgirl"
     ],
@@ -754,7 +754,7 @@
       "tool": "Tripo AI (VAST)",
       "date": "not recorded",
       "prompt": "not recorded",
-      "edits": "Simplified mesh, unified texture, V5 skin, hand sockets, three mouth targets and 49 animation clips"
+      "edits": "Independent eyelids and four gaze targets, simplified mesh, unified texture, V5 skin, hand sockets, three mouth targets and 49 animation clips"
     }
   },
   "ui_title_keyart": {

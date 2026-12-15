@@ -1,5 +1,6 @@
 // Blend project character clips without moving the gameplay root.
 import * as THREE from 'three';
+import { createEyes } from './character-eyes.js';
 
 const flights = { boost: 'broom_boost', up: 'broom_up', down: 'broom_down' };
 const seated = { read: 'sit_read', diary: 'sit_write', tv: 'sit_watch', breakfast: 'sit_eat', snack: 'sit_eat', snow_warm: 'sit_warm_hands' };
@@ -28,7 +29,12 @@ export function attachCharacter(group, model, height, pet = false) {
   const mixer = new THREE.AnimationMixer(scene);
   const actions = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
   for (const child of group.children) if (child.isMesh) child.visible = false;
-  scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  let eyes = null;
+  scene.traverse(o => {
+    if (!o.isMesh) return;
+    o.frustumCulled = false;
+    eyes ??= createEyes(o);
+  });
   scene.rotation.y = -Math.PI / 2;
   scene.scale.setScalar(height);
   group.add(scene);
@@ -68,6 +74,7 @@ export function attachCharacter(group, model, height, pet = false) {
       flying = airborne;
       if (remaining <= 0) play(petClip(airborne, player?.flightState, speed, staying));
       mixer.update(dt);
+      eyes?.update(dt, this.clip === 'sleep_idle');
       remaining -= dt;
     },
     update(dt, actor, speed, activity, combat) {
@@ -77,6 +84,7 @@ export function attachCharacter(group, model, height, pet = false) {
       if (remaining <= 0) play(characterClip(actor, speed, activity, combat));
       if (broom) broom.visible = flying || this.clip === 'broom_dismount';
       mixer.update(dt);
+      eyes?.update(dt, this.clip === 'sleep_idle');
       remaining -= dt;
     },
   };

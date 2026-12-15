@@ -194,3 +194,20 @@ test('eye targets layer over mouth weights and close during sleep', () => {
   }
   assert.equal(createEyes({}), null);
 });
+
+test('mounted broom balances its transformed length on the rider, not the brush origin', async () => {
+  const { mountBroom } = await import('../src/render/character-animation.js');
+  const { Box3, BoxGeometry, Mesh } = await import('three');
+  const model = new Group(), holder = new Group();
+  const shaft = new Mesh(new BoxGeometry(0.05, 2.5, 0.05));
+  shaft.position.y = 1.25;
+  model.add(shaft);
+  for (const scale of [manifest.prop_broom.scale, 1]) {
+    const broom = mountBroom(holder, model, scale);
+    const box = new Box3().setFromObject(broom, true);
+    assert.ok(Math.abs(box.min.z + box.max.z) < 1e-6);
+    assert.ok(Math.abs(box.max.z - 1.25 * scale) < 1e-6);
+    assert.equal(model.position.z, 0);
+    assert.equal(model.parent, null);
+  }
+});

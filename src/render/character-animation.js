@@ -25,6 +25,17 @@ export function petClip(airborne, state, speed, staying) {
   return speed > 0.2 ? 'fly' : 'hover';
 }
 
+// The mesh origin is at the brush end; the holder is the seat, not the tail.
+export function mountBroom(holder, scene, scale) {
+  const broom = scene.clone(true);
+  broom.scale.setScalar(scale);
+  broom.rotation.x = Math.PI / 2;
+  const bounds = new THREE.Box3().setFromObject(broom, true);
+  if (!bounds.isEmpty()) broom.position.z -= (bounds.min.z + bounds.max.z) * 0.5;
+  holder.add(broom);
+  return broom;
+}
+
 export function attachCharacter(group, model, height, pet = false) {
   if (!model?.animations?.some(clip => clip.name === 'idle')) return null;
   const { scene, animations } = model;
@@ -42,7 +53,7 @@ export function attachCharacter(group, model, height, pet = false) {
   group.add(scene);
   const broom = group.userData.broom;
   if (broom) {
-    broom.position.set(0, height * 0.37, 0.05);
+    broom.position.set(0, height * 0.367, 0.024);
     broom.rotation.set(0, 0, 0);
   }
   let current = null, remaining = 0, flying = null;

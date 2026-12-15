@@ -21,7 +21,7 @@ import { createFarmView } from './farm-view.js';
 import { createButterflyView } from './butterfly-view.js';
 import { createGatherView } from './gather-view.js';
 import { createEmoteBubble } from './emote-bubble.js';
-import { attachCharacter } from './character-animation.js';
+import { attachCharacter, mountBroom } from './character-animation.js';
 import { attachOwnerModel } from './owner-model.js';
 import { emoteFor } from '../catgirl/emote.js';
 import { getActor } from '../core/actors.js';
@@ -733,10 +733,7 @@ export const world3dSystem = {
     G.events?.on('spell:cast', e => this.ownerRig?.trigger?.(e.form === 'big' ? 'attack_release' : 'attack'));
     G.events?.on('player:dodge', () => this.ownerRig?.trigger?.('dodge'));
     if (this.models.broom) {
-      const broom = this.models.broom.scene.clone(true);
-      broom.scale.setScalar(this.models.broom.scale || 1);
-      broom.rotation.x = Math.PI / 2;
-      this.owner.userData.broom.add(broom);
+      mountBroom(this.owner.userData.broom, this.models.broom.scene, this.models.broom.scale || 1);
     }
   },
 

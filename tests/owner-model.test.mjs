@@ -64,3 +64,21 @@ test('the cat goddess statue is placed in both world modes', () => {
     assert.ok(strings['data.landmark.cat_goddess.name'], `${lang} names the statue`);
   }
 });
+
+test('paw arch keeps its mesh node transform so the gate stands on the ground at ~4.4 m', () => {
+  const { json } = glbJson(manifest.paw_arch_gate.file);
+  const node = json.nodes.find((n) => n.mesh === 0);
+  const acc = json.accessors[json.meshes[0].primitives[0].attributes.POSITION];
+  const norm = acc.normalized ? (acc.componentType === 5122 ? 32767 : acc.componentType === 5120 ? 127 : 1) : 1;
+  const s = node.scale?.[1] ?? 1;
+  const ty = node.translation?.[1] ?? 0;
+  const bottom = ty + s * acc.min[1] / norm;
+  const top = ty + s * acc.max[1] / norm;
+  assert.ok(Math.abs(bottom) < 0.02, `model base at its origin (got ${bottom.toFixed(3)})`);
+  assert.ok(top * 5.2 > 4 && top * 5.2 < 5, `scaled gate ~4.4 m tall (got ${(top * 5.2).toFixed(2)})`);
+  // The renderer must keep that node transform instead of using the bare geometry.
+  const src = readFileSync(path.join(root, 'src/render/three-world.js'), 'utf8');
+  const build = src.slice(src.indexOf('  buildArches(G) {'), src.indexOf('  setArch(i, ground) {'));
+  assert.match(build, /matrixWorld\.decompose\(body\.position, body\.quaternion, body\.scale\)/);
+  assert.match(build, /gateGround\(G, node\)/, 'gates sit on the visible ground');
+});

@@ -1491,11 +1491,13 @@ export const world3dSystem = {
       }
       this.catgirl.scale.setScalar(q && !qReady ? 0.62 : 1);
       this.catgirl.position.set(c.x, cgY + 0.02, c.z);
-      this.catgirl.rotation.y = G.companion?.using ? G.companion.yaw : face;
+      this.catgirl.rotation.y = G.companion?.using || G.companion?.outing ? G.companion.yaw : face;
       if (this.yuiRig && this.catgirl.visible) {
+        if (G.companion.outing === 'greet' && this.lastOuting !== 'greet') this.yuiRig.trigger('wave');
         this.yuiRig.update(dt, G.companion, catSpeed, G.catgirl?.activity?.id);
         if (G.companion.pose === 'sit') this.catgirl.position.y -= 0.22;
       }
+      this.lastOuting = G.companion.outing;
       this.catgirl.userData.tail.rotation.z = Math.sin(this.elapsed * 2.2) * 0.18;
       if (!this.yuiRig) this.catgirl.position.y += Math.sin(this.elapsed * 2.4) * 0.025;
       if (this.qpet) {

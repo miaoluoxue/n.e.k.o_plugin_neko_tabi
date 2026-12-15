@@ -1,4 +1,5 @@
 // Companion follow, Q form and commands; the only writer of the catgirl's actual position.
+import { outingTarget } from './outing.js';
 import { anchorOf } from '../world/locations.js';
 import { getActor, trackActors } from '../core/actors.js';
 import { buildRoutes, findRoute } from '../interior/path.js';
@@ -298,6 +299,7 @@ export const companionSystem = {
   },
 
   update(G, dt) {
+    this.outing = null;
     if (this.mode === 'avatar' && !this.onErrand(G)) {
       const out = !(G.world?.isHome?.(G.player?.pos.x ?? 0, G.player?.pos.z ?? 0));
       const pause = this.followPause(G, dt, out);
@@ -341,16 +343,19 @@ export const companionSystem = {
         }
         let tx = G.player.pos.x + (this.form === 'qpet' ? 1.4 : 1.8);
         let tz = G.player.pos.z + 1.2;
+        let target = null;
         if (pause) {
           const air = G.player.flying;
           const angle = 0.7 + (air ? pause * 0.55 : 1.35 * Math.sin(pause * 0.38));
           const radius = air ? 1.85 : 2.2 + 0.3 * Math.sin(pause * 0.64);
-          const x = owner.x + radius * Math.cos(angle);
-          const z = owner.z + radius * Math.sin(angle);
+          if (!air) target = outingTarget(G, this, owner, pause);
+          const x = target ? target.x : owner.x + radius * Math.cos(angle);
+          const z = target ? target.z : owner.z + radius * Math.sin(angle);
           if (air || (!G.world?.isWater?.(x, z) && Math.abs(this.groundAt(G, x, z, owner.y) - owner.y) < 0.9)) {
             tx = x;
             tz = z;
           } else {
+            target = null;
             tx = this.pos.x;
             tz = this.pos.z;
           }
@@ -366,13 +371,19 @@ export const companionSystem = {
           tx = loc.x;
           tz = loc.z;
         }
-        const k = 1 - Math.exp(-6 * dt);
+        const distance = Math.hypot(tx - this.pos.x, tz - this.pos.z);
+        const k = Math.min(1 - Math.exp(-6 * dt), pause && !G.player.flying ? 1.65 * dt / Math.max(distance, 0.001) : 1);
         if (G.player.flying || !G.collision?.resolve) {
           this.pos.x += (tx - this.pos.x) * k;
           this.pos.z += (tz - this.pos.z) * k;
         } else {
           // Same easing as before, but steered round trees, houses, fences and walls.
           this.stepAround(G, tx, tz, Math.hypot(tx - this.pos.x, tz - this.pos.z) * k, dt);
+        }
+        if (target && distance < 0.035) {
+          this.outing = target.kind;
+          this.yaw = Math.atan2(target.lookX - this.pos.x, target.lookZ - this.pos.z);
+          if (this.outing === 'rest') this.pose = 'sit';
         }
         const ground = this.groundAt(G, this.pos.x, this.pos.z, this.pos.y);
         this.pos.y = G.player.flying ? G.player.pos.y + 0.85 + 0.14 * Math.sin(pause * 1.7) : ground + (this.form === 'qpet' ? 0.05 : 0);

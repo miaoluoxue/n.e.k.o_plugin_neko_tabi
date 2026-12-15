@@ -13,7 +13,16 @@ export function characterClip(actor, speed, activity, combat) {
   return speed > 5 ? 'run' : speed > 0.2 ? 'walk' : 'idle';
 }
 
-export function attachCharacter(group, model, height) {
+export function petClip(airborne, state, speed, staying) {
+  if (staying) return 'stay';
+  if (!airborne) return speed > 5 ? 'chase' : speed > 0.2 ? 'follow' : 'idle';
+  if (state === 'boost') return 'boost';
+  if (state === 'up') return 'rise';
+  if (state === 'down') return 'descend';
+  return speed > 0.2 ? 'fly' : 'hover';
+}
+
+export function attachCharacter(group, model, height, pet = false) {
   if (!model?.animations?.some(clip => clip.name === 'idle')) return null;
   const { scene, animations } = model;
   const mixer = new THREE.AnimationMixer(scene);
@@ -46,7 +55,21 @@ export function attachCharacter(group, model, height) {
   return {
     animated: true, height,
     get clip() { return current.getClip().name; },
-    trigger(name) { if (!flying) play(name, true); },
+    trigger(name) { if (pet || !flying) play(name, true); },
+    reset() {
+      mixer.stopAllAction();
+      current = flying = null;
+      play('idle');
+    },
+    updatePet(dt, player, speed, command) {
+      const staying = command === 'stay';
+      const airborne = staying ? flying : !!player?.flying;
+      if (flying !== null && airborne !== flying) play(airborne ? 'takeoff' : 'land', true);
+      flying = airborne;
+      if (remaining <= 0) play(petClip(airborne, player?.flightState, speed, staying));
+      mixer.update(dt);
+      remaining -= dt;
+    },
     update(dt, actor, speed, activity, combat) {
       const airborne = !!actor.flying;
       if (flying !== null && airborne !== flying) play(airborne ? 'broom_mount' : 'broom_dismount', true);

@@ -35,6 +35,7 @@
   "prop_barrel_small": { "shape": "cylinder", "radius": 0.345, "height": 0.7 },
   "prop_crate_big": { "shape": "box" },
   "ani_cat": { "shape": "none" },
+  "yui_pet": { "shape": "none" },
   "catgirl": { "shape": "none" },
   "bld_market_stand": { "shape": "box" },
   "bld_market_stalls": { "shape": "box" },

@@ -179,3 +179,5 @@ Modified: scaled and re-exported for Nekotabi.
 ## 轻巧猫爪界面素材
 
 ui/icons/tabler/ 的标准线图标来自 Tabler Icons 官方仓库，MIT，保留同目录 LICENSE；每项已登记主清单。ui/cozy/cat-ear.png 为项目原创透明装饰，Apache-2.0。家具预览由现有已登记模型运行时生成，无新增第三方家具图片或字体依赖。
+
+- **外出宠物 Yui**：项目所有者提供的 Tripo AI 模型，生成日期和提示词未记录。调整爪子和腿部贴图、减面、合并材质，添加 12 根骨骼和 13 段动画。

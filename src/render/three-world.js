@@ -4,7 +4,6 @@ import { mapCapture } from './world-map-capture.js';
 import { marketView } from './world-market.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { BroomFX } from './broom-fx.js';
 import { BroomAirTrail } from './broom-air-trail.js';
 import { prepareCabinShell } from './cabin-shell.js';
@@ -59,7 +58,7 @@ const MODEL_IDS = {
   barrel: 'prop_barrel_small',
   crate: 'prop_crate_big',
   broom: 'prop_broom',
-  cat: 'ani_cat',
+  pet: 'yui_pet',
   pine: 'tree_pine_1',
   broadleaf: 'tree_broadleaf_1',
   maple: 'tree_maple_1',
@@ -101,7 +100,7 @@ const MODELS = {
   barrel: 'assets/models/refined/prop_barrel_small.glb',
   crate: 'assets/models/refined/prop_crate_big.glb',
   broom: 'assets/models/props/prop_broom.glb',
-  cat: 'assets/models/refined/ani_cat.glb',
+  pet: 'assets/models/characters/yui_pet.glb',
   pine: 'assets/models/nature/trees/tree_pine_1.glb',
   broadleaf: 'assets/models/nature/trees/tree_broadleaf_1.glb',
   maple: 'assets/models/nature/trees/tree_maple_1.glb',
@@ -634,7 +633,7 @@ export const world3dSystem = {
     this.catgirl = makeCatgirl();
     this.scene.add(this.owner, this.catgirl);
     this.qpet = null;
-    this.qpetMixer = null;
+    this.petRig = null;
   },
 
   buildRain() {
@@ -719,15 +718,14 @@ export const world3dSystem = {
       });
       this.models[key] = { scene: gltf.scene, animations: gltf.animations, scale: meta.scale || 1 };
     }
-    if (this.models.cat) {
-      this.qpet = cloneSkeleton(this.models.cat.scene);
-      this.qpet.scale.setScalar(2.1);
-      this.qpet.visible = false;
-      this.qpet.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      this.scene.add(this.qpet);
-      this.qpetMixer = new THREE.AnimationMixer(this.qpet);
-      const idle = this.models.cat.animations.find((a) => /Idle/i.test(a.name));
-      if (idle) this.qpetMixer.clipAction(idle).play();
+    const pet = new THREE.Group();
+    this.petRig = attachCharacter(pet, this.models.pet, this.models.pet?.scale, true);
+    if (this.petRig) {
+      this.qpet = pet;
+      pet.visible = false;
+      this.scene.add(pet);
+      G.events?.on('catgirl:pet', () => { if (pet.visible) this.petRig.trigger('happy'); });
+      G.events?.on('catgirl:feed', () => { if (pet.visible) this.petRig.trigger('eat'); });
     }
     this.yuiRig = attachCharacter(this.catgirl, this.models.yui, 1.32);
     this.ownerRig = attachCharacter(this.owner, this.models.owner, 1.35);
@@ -1373,7 +1371,6 @@ export const world3dSystem = {
     }
     if (!G.photo?.drives?.()) this.magic?.update(dt);
     this.updateBursts(dt);
-    this.qpetMixer?.update(dt);
   },
 
   render(G) {
@@ -1502,7 +1499,9 @@ export const world3dSystem = {
       this.catgirl.userData.tail.rotation.z = Math.sin(this.elapsed * 2.2) * 0.18;
       if (!this.yuiRig) this.catgirl.position.y += Math.sin(this.elapsed * 2.4) * 0.025;
       if (this.qpet) {
+        if (this.qpet.visible && !(q && shown)) this.petRig.reset();
         this.qpet.visible = q && shown;
+        if (this.qpet.visible) this.petRig.updatePet(dt, G.player, catSpeed, G.companion.command);
         this.qpet.position.set(c.x, cgY + 0.02, c.z);
         this.qpet.rotation.y = face;
       }

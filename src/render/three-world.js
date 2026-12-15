@@ -454,6 +454,8 @@ export const world3dSystem = {
       camera: this.camera,
       focus: this.camTarget,
       reserved: this.referenceReserved(G),
+      t: (key, params) => G.t(key, params),
+      locale: G.locale,
     });
     const refG = this.ref.G;
     this.cabinLighting?.connectReference?.(refG.sky?.hookMaterial);

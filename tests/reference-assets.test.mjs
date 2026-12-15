@@ -84,3 +84,22 @@ test('reference post-processing addons are vendored', () => {
     assert.ok(existsSync(path.join(root, rel)), rel);
   }
 });
+
+test('reference bundle text comes from game locales instead of raw keys', async () => {
+  const { referenceStrings } = await import('../src/render/reference-world.js');
+  const core = readFileSync(path.join(root, 'vendor/majo-world/core.js'), 'utf8');
+  assert.match(core, /export \{[^}]*\bsetStrings\b[^}]*\buseLocale\b/);
+  const used = new Set([...core.matchAll(/\bt\("((?:world\.sign|core)\.[\w.]+)"\)/g)].map((m) => m[1]));
+  for (const k of ['fontTitle', 'fontBody', 'fontSign', 'fontDisplay']) used.add(`core.meta.${k}`);
+  for (const k of ['showers', 'overcast', 'cloudy', 'clear']) used.add(`world.weather.${k}`);
+  for (const lang of ['zh-CN', 'en']) {
+    const dict = JSON.parse(readFileSync(path.join(root, `locales/${lang}.json`), 'utf8'));
+    const missing = [];
+    const strings = referenceStrings((key) => { if (!(key in dict)) missing.push(key); return dict[key] ?? key; });
+    assert.deepEqual(missing, [], `${lang} has every key the reference layer asks for`);
+    for (const key of used) assert.ok(strings[key] && strings[key] !== key, `${lang}: ${key} is supplied`);
+    for (const step of ['assets', 'sky', 'terrain', 'flora', 'landforms', 'life', 'structures']) assert.ok(dict[`boot.ref.${step}`], `${lang}: boot.ref.${step}`);
+  }
+  const adapter = readFileSync(path.join(root, 'src/render/reference-world.js'), 'utf8');
+  assert.doesNotMatch(adapter.replace(/\/\/.*$/gm, ''), /tell\('[^']*[一-鿿]/, 'boot status text is localized');
+});

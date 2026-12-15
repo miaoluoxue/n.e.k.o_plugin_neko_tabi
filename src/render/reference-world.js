@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {
   G as R, world as refWorld, skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem,
+  setStrings, useLocale,
 } from '../../vendor/majo-world/core.js';
 import { createReferenceAssets } from './reference-assets.js';
 
@@ -76,7 +77,28 @@ function createElementRegistry() {
   };
 }
 
-export async function initReferenceWorld({ renderer, scene, camera, focus, reserved = [] }) {
+const SERIF = '"Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif';
+const SANS = '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+
+// The bundle has no locale files of its own: hand it sign text, weather names and font stacks from the game.
+export function referenceStrings(t) {
+  return {
+    'core.title': t('title.cn'),
+    'core.meta.fontTitle': SERIF,
+    'core.meta.fontSign': SERIF,
+    'core.meta.fontDisplay': SERIF,
+    'core.meta.fontBody': SANS,
+    'world.sign.inn': t('ref.sign.inn'),
+    'world.weather.showers': t('weather.rain'),
+    'world.weather.overcast': t('weather.overcast'),
+    'world.weather.cloudy': t('weather.cloudy'),
+    'world.weather.clear': t('weather.sunny'),
+  };
+}
+
+export async function initReferenceWorld({ renderer, scene, camera, focus, reserved = [], t = (key) => key, locale = 'zh-CN' }) {
+  setStrings(locale, referenceStrings(t));
+  useLocale(locale);
   R.canvas = renderer.domElement;
   R.renderer = renderer;
   R.scene = scene;
@@ -106,25 +128,25 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
     if (el) el.textContent = text;
   };
 
-  tell('读取参考世界素材…');
+  tell(t('boot.ref.assets'));
   const { assets, sculpt } = await createReferenceAssets();
   R.assets = assets;
   R.sculpt = sculpt;
   const elements = createElementRegistry();
   R.elements = elements;
 
-  tell('加载参考世界天空…');
+  tell(t('boot.ref.sky'));
   await skySystem.init(R);
   raiseCloudCeiling();
-  tell('读取 2560² 地形采样…');
+  tell(t('boot.ref.terrain'));
   await terrainSystem.init(R);
-  tell('散布整张地图的植被…');
+  tell(t('boot.ref.flora'));
   await floraSystem.init(R);
-  tell('搭建原版岩石与地标…');
+  tell(t('boot.ref.landforms'));
   try { await landformsSystem.init(R); } catch (err) { R.reportError('ref:landforms', err); }
-  tell('唤醒田野与林间的生灵…');
+  tell(t('boot.ref.life'));
   try { await lifeSystem.init(R); } catch (err) { R.reportError('ref:life', err); }
-  tell('搭建城镇、村落与建筑…');
+  tell(t('boot.ref.structures'));
   await structuresSystem.init(R);
   for (const system of [skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem]) system.start?.();
 

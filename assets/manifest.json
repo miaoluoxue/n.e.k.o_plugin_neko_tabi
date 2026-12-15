@@ -9,15 +9,15 @@
       "tool": "Tripo AI (VAST)",
       "date": "not recorded",
       "prompt": "not recorded",
-      "edits": "Independent eyelids and four gaze targets, added fitted navy shorts, softened paw and leg edges, simplified mesh with extra face and eye detail, packed texture, 12 joints and 13 clips"
+      "edits": "Removed overhead ring and stem, independent eyelids and four gaze targets, added fitted navy shorts, softened paw and leg edges, simplified mesh with extra face and eye detail, packed texture, 12 joints and 13 clips"
     },
     "scale": 0.62,
     "size": [
       0.56,
-      0.62,
+      0.60,
       0.28
     ],
-    "tris": 20904,
+    "tris": 20248,
     "materials": [
       "yui_pet"
     ],

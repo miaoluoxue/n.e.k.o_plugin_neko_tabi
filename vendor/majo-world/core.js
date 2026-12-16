@@ -206,7 +206,8 @@ for (const [id, p] of Object.entries(JOURNEY_POI)) {
   p.id = id;
   p.major = "sun";
 }
-var FIELD_LIMIT = 2450;
+var nekoRealms = new URLSearchParams(globalThis.location?.search || '').get('world') === 'realms';
+var FIELD_LIMIT = nekoRealms ? 7350 : 2450;
 function journeyIndoor(x, z, pad2 = 0) {
   return Math.abs(x - 2220) < 10 + pad2 && Math.abs(z - 48) < 9 + pad2 || Math.abs(x - 2055) < 10 + pad2 && Math.abs(z + 35) < 10 + pad2;
 }
@@ -4887,7 +4888,7 @@ var skySystem = {
 import * as THREE31 from "three";
 
 // majo-no-tabitabi-main/src/data/atlas.js
-var ATLAS_HALF = 2560;
+var ATLAS_HALF = nekoRealms ? 7680 : 2560;
 var ATLAS_SAMPLES = 2560;
 
 // majo-no-tabitabi-main/src/world/terrain/lod.js
@@ -5029,7 +5030,7 @@ function roadDist(x, z) {
 function mountainMask(x, z) {
   return Math.exp(-(((x - MOUNTAIN.x) / MOUNTAIN.rx) ** 2 + ((z - MOUNTAIN.z) / MOUNTAIN.rz) ** 2));
 }
-var DG = 2;
+var DG = nekoRealms ? 6 : 2;
 var DHALF = WORLD.half;
 var DN = 1 + 2 * DHALF / DG;
 var deformGrid = null;
@@ -5259,6 +5260,7 @@ function setTrialLake(on) {
   return true;
 }
 function baseHeightAt(x, z) {
+  if (G.realmField) return G.realmField.rawHeightAt(x, z);
   return poolBed(x, z, naturalHeightAt(x, z));
 }
 var poolBeds = null;
@@ -5637,7 +5639,7 @@ var VPC = GV + 4 * (Q + 1);
 var IPC = Q * Q * 6 + 4 * Q * 6;
 var W = Q + 3;
 var ROOT = ATLAS_HALF * 2;
-var LEVELS = 7;
+var LEVELS = nekoRealms ? 9 : 7;
 var LEAF = LEVELS - 1;
 var Node = class {
   constructor(level, x0, z0, size, parent) {
@@ -6099,6 +6101,21 @@ function createDataTexture(arr0 = null) {
   return tex;
 }
 async function createDataTextureAsync() {
+  if (G.realmField) {
+    const pixels = new Uint16Array(DATA_N * DATA_N * 4);
+    const road = toHalf(ROAD_CAP), river = toHalf(RIVER_CAP);
+    for (let j = 0; j < DATA_N; j++) {
+      const z = wx(j);
+      for (let i = 0; i < DATA_N; i++) {
+        const o = (j * DATA_N + i) * 4;
+        pixels[o] = toHalf(heightAt(wx(i), z));
+        pixels[o+1] = road;
+        pixels[o+2] = river;
+      }
+      if ((j & 255) === 255) await slice();
+    }
+    return createDataTexture(pixels);
+  }
   const N2 = DATA_N;
   if (typeof __JOURNEY_FIELD__ !== "undefined" && __JOURNEY_FIELD__) {
     try {
@@ -7347,7 +7364,7 @@ function waterDetailTexture(noise) {
 }
 function flowTexture() {
   if (_flow) return _flow;
-  const N2 = DATA_HALF / 4, cell2 = DATA_HALF * 2 / N2, data = new Uint8Array(N2 * N2 * 4);
+  const N2 = DATA_HALF / (nekoRealms ? 12 : 4), cell2 = DATA_HALF * 2 / N2, data = new Uint8Array(N2 * N2 * 4);
   const segs = [];
   for (const r of RIVERS) for (let i = 0; i + 1 < r.pts.length; i++) segs.push([r.pts[i], r.pts[i + 1]]);
   const lake = POI.lake;
@@ -17264,7 +17281,7 @@ function scatter(world2, density = 1) {
     return true;
   }
   const plan = countryPlan(world2), zw = [0, 0, 0, 0];
-  const pitch2 = 15;
+  const pitch2 = nekoRealms ? 39 : 15;
   for (let iz = -FIELD_LIMIT; iz < FIELD_LIMIT; iz += pitch2) {
     for (let ix = -FIELD_LIMIT; ix < FIELD_LIMIT; ix += pitch2) {
       const x = ix + random2() * pitch2, z = iz + random2() * pitch2;

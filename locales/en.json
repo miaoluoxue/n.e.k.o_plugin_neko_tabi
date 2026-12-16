@@ -1,4 +1,11 @@
 {
+  "realms.landOnShore": "Fly to shore before dismounting over water.",
+  "data.region.twin_falls.name": "Twin Falls",
+  "data.region.white_spine.name": "White Ridge",
+  "data.region.south_reef.name": "Coral Cay",
+  "data.gate.twin_falls.name": "Twin Falls",
+  "data.gate.white_spine.name": "White Ridge",
+  "data.gate.south_reef.name": "Coral Cay",
   "dessert.berry_pudding": "Berry milk pudding",
   "dessert.milk_toast": "Milk toast",
   "dessert.berry_tart": "Berry tart",

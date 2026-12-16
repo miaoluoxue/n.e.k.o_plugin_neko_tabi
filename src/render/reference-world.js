@@ -77,26 +77,7 @@ function createElementRegistry() {
   };
 }
 
-const SERIF = '"Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif';
-const SANS = '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
-
-// The bundle has no locale files of its own: hand it sign text, weather names and font stacks from the game.
-export function referenceStrings(t) {
-  return {
-    'core.title': t('title.cn'),
-    'core.meta.fontTitle': SERIF,
-    'core.meta.fontSign': SERIF,
-    'core.meta.fontDisplay': SERIF,
-    'core.meta.fontBody': SANS,
-    'world.sign.inn': t('ref.sign.inn'),
-    'world.weather.showers': t('weather.rain'),
-    'world.weather.overcast': t('weather.overcast'),
-    'world.weather.cloudy': t('weather.cloudy'),
-    'world.weather.clear': t('weather.sunny'),
-  };
-}
-
-export async function initReferenceWorld({ renderer, scene, camera, focus, reserved = [], t = (key) => key, locale = 'zh-CN' }) {
+export async function initReferenceWorld({ field, renderer, scene, camera, focus, reserved = [], t = (key) => key, locale = 'zh-CN' }) {
   setStrings(locale, referenceStrings(t));
   useLocale(locale);
   R.canvas = renderer.domElement;
@@ -111,11 +92,13 @@ export async function initReferenceWorld({ renderer, scene, camera, focus, reser
   R.mode = 'play';
   R.started = true;
   R.state = { playTime: 0, flags: {}, discovered: {} };
+  R.realmField = field;
   R.world = refWorld;
   R.player = { pos: new THREE.Vector3().copy(focus || camera.position), hidden: false };
 
   const baseReserved = refWorld.isReserved.bind(refWorld);
   refWorld.isReserved = (x, z, pad = 0) => {
+    if (field && x > -580 && x < -220 && z < -991 && z > -1360) return true;
     if (baseReserved(x, z, pad)) return true;
     for (const site of reserved) {
       if (Math.hypot(x - site.x, z - site.z) < site.r + pad) return true;

@@ -10,6 +10,7 @@ import { prepareCabinShell } from './cabin-shell.js';
 import { loadCabinGrain } from './cabin-materials.js';
 import { createCabinLighting } from './cabin-lighting.js';
 import { createCabinGarden } from './cabin-garden.js';
+import { createFalls } from './realms.js';
 import { createHomeTerrain } from './home-terrain.js';
 import { createCabinAccents, createCozyLantern } from './cabin-accents.js';
 import { createRoomLighting } from './interior-finish.js';
@@ -370,6 +371,7 @@ export const world3dSystem = {
     } else {
       this.updateSky(G);
     }
+    if (G.world.expanded) this.falls = createFalls(this.scene);
     G.log?.(G.t(this.refMode ? 'log.mapReference' : 'log.mapFlat'));
   },
 
@@ -453,6 +455,7 @@ export const world3dSystem = {
   async setupReferenceWorld(G) {
     const { initReferenceWorld } = await import('./reference-world.js');
     this.ref = await initReferenceWorld({
+      field: G.world.expanded ? G.world : null,
       renderer: this.renderer,
       scene: this.scene,
       camera: this.camera,
@@ -1332,6 +1335,7 @@ export const world3dSystem = {
     if (!this.ready) return;
     if (G.titleOpen) { this.updateSky(G); return; }
     this.elapsed += dt;
+    this.falls?.update(this.elapsed);
     if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && !G.journalOpen && !G.radialOpen && !G.photo?.drives?.() && !G.buildOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
     if (G.mode === 'avatar') G.player.moveYaw = this.yaw;
 
@@ -1610,7 +1614,7 @@ export const world3dSystem = {
 
     const ground = G.world.heightAt(p.x, p.z);
     const water = G.world.isWater?.(p.x, p.z) ?? ground < 0.35;
-    const surfaceY = water ? 0 : ground;
+    const surfaceY = water ? (G.world.waterAt?.(p.x, p.z) ?? 0) : ground;
     broom.airTrail = this.airTrail;
     if (flying) {
       const t = this.ref?.G?.time?.t ?? this.elapsed;
@@ -1638,7 +1642,7 @@ export const world3dSystem = {
   surfaceAt(G, x, z) {
     const h = G.world?.heightAt?.(x, z);
     if (!Number.isFinite(h)) return 0;
-    return G.world?.isWater?.(x, z) ? 0 : h;
+    return G.world?.isWater?.(x, z) ? (G.world.waterAt?.(x, z) ?? 0) : h;
   },
 
   castSpell(G, id, form = 'small', onImpact) {

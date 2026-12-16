@@ -1,4 +1,5 @@
 // World slice data, terrain height sampling and surface queries.
+import { expanded, loadRealms, waterLevel } from './realms.js';
 import { localizeRecords } from '../core/i18n.js';
 import { locationOf as anchorFor } from './locations.js';
 
@@ -17,10 +18,12 @@ export const worldSystem = {
     const metaRes = await fetch('data/world/world-slice.json');
     if (!metaRes.ok) throw new Error(`world-slice.json: ${metaRes.status}`);
     this.data = await metaRes.json();
-    localizeRecords(G, this.data.regions, 'region');
-    const binRes = await fetch('data/world/terrain.bin');
+    this.expanded = expanded;
+    const binRes = await fetch(expanded ? 'data/world/realms.i16' : 'data/world/terrain.bin');
     if (!binRes.ok) throw new Error(`terrain.bin: ${binRes.status}`);
-    this.heights = new Float32Array(await binRes.arrayBuffer());
+    const bytes = await binRes.arrayBuffer();
+    this.heights = expanded ? loadRealms(this.data, bytes) : new Float32Array(bytes);
+    localizeRecords(G, this.data.regions, 'region');
     try {
       const res = await fetch('data/world/discoveries.json');
       this.discoveries = localizeRecords(G, res.ok ? await res.json() : [], 'region');
@@ -94,8 +97,10 @@ export const worldSystem = {
     return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + e * tx) * tz;
   },
 
+  waterAt(x, z) { return this.expanded ? waterLevel(x, z) : 0; },
+
   isWater(x, z) {
-    return this.heightAt(x, z) < 0.35;
+    return this.heightAt(x, z) < this.waterAt(x, z) + 0.35;
   },
 
   regionAt(x, z) {

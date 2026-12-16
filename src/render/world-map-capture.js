@@ -1,4 +1,5 @@
 // mapCapture methods for the shared world renderer.
+import { realmMap } from './realms.js';
 import * as THREE from 'three';
 
 export const mapCapture = {
@@ -38,6 +39,7 @@ export const mapCapture = {
 
   captureWorldMap(size = 1536) {
     if (this.mapBase) return this.mapBase;
+    if (this.G?.world?.expanded) return this.mapBase = realmMap(this.G.world);
     if (!this.renderer || !this.scene) return null;
     const b = this.G?.world?.data?.bounds || { x0: -2450, z0: -2450, x1: 2450, z1: 2450 };
     const cx = (b.x0 + b.x1) / 2;

@@ -1,5 +1,6 @@
 // Teleport nodes, unlock and fast travel.
 import { localizeRecords } from '../core/i18n.js';
+import { realmGates } from '../world/realms.js';
 import { getActor } from '../core/actors.js';
 const HOME_GATE_OFFSET = { dx: 12, dz: 20 };
 
@@ -10,7 +11,9 @@ export const teleportSystem = {
   async init(G) {
     const res = await fetch('data/world/teleports.json');
     if (!res.ok) throw new Error(`teleports.json: ${res.status}`);
-    this.nodes = localizeRecords(G, await res.json(), 'gate');
+    const nodes = await res.json();
+    if (G.world?.expanded) nodes.push(...realmGates.map(g => ({ ...g, region:g.id, unlocked:true })));
+    this.nodes = localizeRecords(G, nodes, 'gate');
     const unlocked = new Set(G.state?.teleport?.unlocked || []);
     for (const n of this.nodes) n.unlocked = n.unlocked || unlocked.has(n.id);
     this.restoreHomeGate(G);

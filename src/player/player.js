@@ -116,8 +116,8 @@ export const playerSystem = {
       if (sprint && moving) state = 'boost';
       this.flightState = state;
       const flightGround = G.collision?.groundAt?.(this.pos.x, this.pos.z, this.pos.y, 0.25) ?? baseGround;
-      const floor = G.world?.isWater?.(this.pos.x, this.pos.z) ? Math.max(0, flightGround) : flightGround;
-      this.pos.y = Math.max(floor + 0.9, Math.min(MAX_ALT, this.pos.y));
+      const floor = G.world?.isWater?.(this.pos.x, this.pos.z) ? Math.max(G.world.waterAt?.(this.pos.x, this.pos.z) ?? 0, flightGround) : flightGround;
+      this.pos.y = Math.max(floor + 0.9, Math.min(G.world?.expanded ? 1200 : MAX_ALT, this.pos.y));
       const ceiling = G.collision?.ceilingAt?.(this.pos.x, this.pos.z, this.pos.y + 0.1) ?? Infinity;
       if (ceiling < Infinity && this.pos.y + 1.6 > ceiling) this.pos.y = ceiling - 1.6;
       return;
@@ -163,6 +163,10 @@ export const playerSystem = {
 
   toggleBroom(G) {
     const ground = G.world?.heightAt(this.pos.x, this.pos.z) ?? 0;
+    if (this.flying && G.world?.expanded && G.world.isWater(this.pos.x, this.pos.z)) {
+      G.log(G.t('realms.landOnShore'));
+      return;
+    }
     this.flying = !this.flying;
     this.input?.pressed?.('jump');
     if (this.flying) {

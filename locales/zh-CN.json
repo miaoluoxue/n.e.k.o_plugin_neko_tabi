@@ -1,4 +1,11 @@
 {
+  "realms.landOnShore": "下方是深水，请飞到岸边再降落。",
+  "data.region.twin_falls.name": "双瀑谷",
+  "data.region.white_spine.name": "白脊雪峰",
+  "data.region.south_reef.name": "南海珊瑚洲",
+  "data.gate.twin_falls.name": "双瀑谷",
+  "data.gate.white_spine.name": "白脊雪峰",
+  "data.gate.south_reef.name": "南海珊瑚洲",
   "dessert.berry_pudding": "莓果奶冻",
   "dessert.milk_toast": "牛奶吐司",
   "dessert.berry_tart": "莓果塔",

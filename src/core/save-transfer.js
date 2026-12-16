@@ -5,7 +5,8 @@ export const MAX_BYTES = 2 * 1024 * 1024;
 const VERSION = defaultSave().version;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const count = value => Number.isSafeInteger(value) && value >= 0;
-const key = slot => `nekotabi.save.transfer.${slot}`;
+import { expanded } from '../world/realms.js';
+const key = slot => expanded ? `nekotabi.realms.transfer.${slot}` : `nekotabi.save.transfer.${slot}`;
 
 export class TransferError extends Error {}
 

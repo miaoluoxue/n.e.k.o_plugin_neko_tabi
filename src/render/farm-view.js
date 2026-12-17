@@ -17,9 +17,47 @@ const TWINE = 0xe8dcc0;
 const CHECK_MS = 300;            // real milliseconds between signature checks
 const PLANTS = [[-0.45, -0.25], [0, -0.25], [0.45, -0.25], [-0.45, 0.25], [0, 0.25], [0.45, 0.25]];
 
+const STALK = 0x6b5a2e;
+const CALYX = 0x3f7f35;
+const PETAL = 0xfbf6ee;
+const POLLEN = 0xf2c84b;
+
+const bare = (g) => { const n = g.toNonIndexed(); n.deleteAttribute('uv'); n.computeVertexNormals(); return n; };
 const unitBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 const cone = new THREE.ConeGeometry(1, 1, 5).toNonIndexed();
 const ball = new THREE.IcosahedronGeometry(1, 0).toNonIndexed();
+// Smoother pieces for the crops: a round fruit, a soft leaf blade (long axis +Z, base at the origin) and a stem.
+const fruitBall = bare(new THREE.IcosahedronGeometry(1, 2));
+const leafBlade = bare(new THREE.SphereGeometry(1, 8, 4).translate(0, 0, 1));
+const berryCone = bare(new THREE.ConeGeometry(1, 1, 8).rotateX(Math.PI));
+const stem = bare(new THREE.CylinderGeometry(1, 1, 1, 5).translate(0, 0.5, 0));
+const PUMPKIN_COLORS = { stalk: STALK, scar: 0xf5b866 };
+
+// The sculpted pumpkin (reference world asset): lowest LOD, node transforms baked, one geometry per material.
+export function pumpkinParts(scene) {
+  if (!scene) return null;
+  const lod = scene.getObjectByName('pumpkin_a_LOD1') || scene.getObjectByName('pumpkin_a_LOD0') || scene;
+  scene.updateMatrixWorld(true);
+  const parts = [];
+  const box = new THREE.Box3();
+  lod.traverse((o) => {
+    if (!o.isMesh) return;
+    let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    if (g.index) g = g.toNonIndexed();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.computeBoundingBox();
+    box.union(g.boundingBox);
+    parts.push({ geometry: g, role: PUMPKIN_COLORS[o.material?.name] ? o.material.name : 'fruit' });
+  });
+  if (!parts.length) return null;
+  // Normalise to a 1 m wide fruit sitting on y = 0, centred on its footprint.
+  const size = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) || 1;
+  const m = new THREE.Matrix4().makeScale(1 / size, 1 / size, 1 / size)
+    .multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
+  for (const p of parts) p.geometry.applyMatrix4(m);
+  return parts;
+}
 
 export function createFarmView(world3d) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -39,9 +77,9 @@ export function createFarmView(world3d) {
   let sig = '';
   let checkedAt = -Infinity;
 
-  function add(base, x, y, z, sx, sy, sz, color, rx = 0, ry = 0, rz = 0) {
+  function add(base, x, y, z, sx, sy, sz, color, rx = 0, ry = 0, rz = 0, order = 'XYZ') {
     const g = base.clone();
-    e.set(rx, ry, rz);
+    e.set(rx, ry, rz, order);
     q.setFromEuler(e);
     m.compose(v.set(x, y, z), q, sc.set(sx, sy, sz));
     g.applyMatrix4(m);
@@ -52,6 +90,33 @@ export function createFarmView(world3d) {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     if (g.attributes.uv) g.deleteAttribute('uv');
     parts.push(g);
+  }
+
+  // A blade rising from (x, y, z) towards yaw, `rise` radians above the ground.
+  function leaf(x, y, z, len, wid, yaw, rise, color) {
+    add(leafBlade, x, y, z, wid, 0.012, len / 2, color, -rise, yaw, 0, 'YXZ');
+  }
+
+  // Ripe pumpkin: the sculpted model when it loaded, else a ribbed stack of balls.
+  function pumpkin(x, y, z, size, turn, color) {
+    const model = pumpkinModel();
+    if (model) {
+      for (const p of model) add(p.geometry, x, y, z, size, size * 0.95, size, p.role === 'fruit' ? color : PUMPKIN_COLORS[p.role], 0, turn, 0);
+      return;
+    }
+    for (let j = 0; j < 6; j++) {
+      const a = turn + j * Math.PI / 3;
+      add(fruitBall, x + Math.cos(a) * size * 0.18, y + size * 0.32, z + Math.sin(a) * size * 0.18, size * 0.32, size * 0.3, size * 0.32, color);
+    }
+    add(stem, x, y + size * 0.58, z, 0.012, 0.06, 0.012, STALK);
+  }
+
+  let pumpkinCache;
+  function pumpkinModel() {
+    if (pumpkinCache === undefined || (pumpkinCache === null && world3d.models?.cropPumpkin)) {
+      pumpkinCache = pumpkinParts(world3d.models?.cropPumpkin?.scene);
+    }
+    return pumpkinCache;
   }
 
   function planter(box, f, baseY) {
@@ -80,28 +145,81 @@ export function createFarmView(world3d) {
     return top + h - 0.06;
   }
 
+  // Six plants per planter; each crop grows from mound to sprout to a full plant with its own shape.
   function crops(crop, stage, wet, resting, x, soil, z) {
-    const leaf = resting ? WINTER_LEAF : new THREE.Color(crop.leaf || '#6fbf5a').getHex();
+    const leafC = resting ? WINTER_LEAF : new THREE.Color(crop.leaf || '#6fbf5a').getHex();
+    const dark = new THREE.Color(leafC).multiplyScalar(0.78).getHex();
     const fruit = new THREE.Color(crop.fruit || '#ffffff').getHex();
-    const gourd = crop.shape === 'gourd';
+    const shape = crop.shape;
     for (let i = 0; i < PLANTS.length; i++) {
-      if (gourd && stage >= 3 && i % 3 === 1) continue;
       const px = x + PLANTS[i][0];
       const pz = z + PLANTS[i][1];
       const turn = i * 1.7;
       if (stage === 0) { add(unitBox, px, soil + 0.02, pz, 0.12, 0.04, 0.12, MOUND, 0, turn, 0); continue; }
-      if (stage === 1) { add(cone, px, soil + 0.05, pz, 0.035, 0.1, 0.035, leaf, 0, turn, 0); continue; }
-      const k = stage === 2 ? 0.65 : 1;
-      add(cone, px - 0.04 * k, soil + 0.1 * k, pz, 0.07 * k, 0.2 * k, 0.05 * k, leaf, 0, turn, 0.45);
-      add(cone, px + 0.04 * k, soil + 0.1 * k, pz, 0.07 * k, 0.2 * k, 0.05 * k, leaf, 0, turn, -0.45);
-      if (stage >= 3) add(ball, px, soil + 0.2, pz, 0.08, 0.07, 0.08, leaf, 0, turn, 0);
-      if (stage < 4) continue;
-      if (crop.shape === 'bulb') add(ball, px, soil + 0.04, pz, 0.075, 0.07, 0.075, fruit, 0, turn, 0);
-      else if (crop.shape === 'berry') {
-        for (let j = 0; j < 3; j++) add(ball, px + Math.cos(turn + j * 2.1) * 0.11, soil + 0.1, pz + Math.sin(turn + j * 2.1) * 0.11, 0.05, 0.055, 0.05, fruit);
-      } else if (crop.shape === 'flower') {
-        for (let j = 0; j < 3; j++) add(ball, px + Math.cos(turn + j * 2.1) * 0.05, soil + 0.28, pz + Math.sin(turn + j * 2.1) * 0.05, 0.04, 0.04, 0.04, fruit);
-      } else if (gourd) add(ball, px, soil + 0.13, pz, 0.17, 0.14, 0.17, fruit, 0, turn, 0);
+      if (stage === 1) {
+        for (let j = 0; j < 2; j++) leaf(px, soil, pz, 0.07, 0.025, turn + j * Math.PI, 0.7, leafC);
+        continue;
+      }
+      const k = stage === 2 ? 0.6 : 1;
+      if (shape === 'bulb') {
+        // Turnip: a tuft of long upright leaves; the white bulb with a purple shoulder shows once ripe.
+        for (let j = 0; j < 6; j++) leaf(px, soil + 0.02, pz, 0.3 * k, 0.05 * k, turn + j * 1.05, 1.05 + (j % 2) * 0.2, j % 2 ? dark : leafC);
+        if (stage >= 4) {
+          add(fruitBall, px, soil + 0.03, pz, 0.085, 0.075, 0.085, fruit);
+          add(fruitBall, px, soil + 0.075, pz, 0.07, 0.04, 0.07, 0x9a5ab8);
+        }
+      } else if (shape === 'berry') {
+        // Strawberry: a low rosette of round leaves, white flowers, then red berries hanging at the rim.
+        for (let j = 0; j < 7; j++) leaf(px, soil + 0.03, pz, 0.16 * k, 0.1 * k, turn + j * 0.9, 0.3 + (j % 3) * 0.12, j % 2 ? dark : leafC);
+        if (stage === 3) {
+          for (let j = 0; j < 2; j++) {
+            const a = turn + 0.6 + j * 3;
+            const fx = px + Math.cos(a) * 0.08, fz = pz + Math.sin(a) * 0.08;
+            for (let q2 = 0; q2 < 5; q2++) add(fruitBall, fx + Math.cos(q2 * 1.26) * 0.017, soil + 0.11, fz + Math.sin(q2 * 1.26) * 0.017, 0.016, 0.005, 0.016, PETAL);
+            add(fruitBall, fx, soil + 0.113, fz, 0.008, 0.005, 0.008, POLLEN);
+          }
+        }
+        if (stage >= 4) {
+          for (let j = 0; j < 4; j++) {
+            const a = turn + 0.4 + j * 1.57;
+            const bx = px + Math.cos(a) * 0.15, bz = pz + Math.sin(a) * 0.15;
+            // Round shoulders, a pointed tip and a flat green calyx on top.
+            add(fruitBall, bx, soil + 0.075, bz, 0.04, 0.032, 0.04, fruit);
+            add(berryCone, bx, soil + 0.045, bz, 0.038, 0.06, 0.038, fruit);
+            add(fruitBall, bx, soil + 0.105, bz, 0.034, 0.008, 0.034, CALYX);
+            add(stem, bx, soil + 0.108, bz, 0.004, 0.025, 0.004, CALYX);
+          }
+        }
+      } else if (shape === 'flower') {
+        // Catnip: three square stems with paired soft leaves and lavender flower spikes on top.
+        for (let j = 0; j < 3; j++) {
+          const a = turn + j * 2.1;
+          const sx = px + Math.cos(a) * 0.04, sz = pz + Math.sin(a) * 0.04;
+          const h = (0.34 + (j % 2) * 0.06) * k;
+          add(stem, sx, soil, sz, 0.008, h, 0.008, dark);
+          for (let l = 0; l < 3; l++) {
+            const ly = soil + h * (0.25 + l * 0.25);
+            const s2 = (1 - l * 0.22) * k;
+            leaf(sx, ly, sz, 0.09 * s2, 0.055 * s2, a + l * 1.57, 0.35, leafC);
+            leaf(sx, ly, sz, 0.09 * s2, 0.055 * s2, a + l * 1.57 + Math.PI, 0.35, leafC);
+          }
+          if (stage >= 4) add(fruitBall, sx, soil + h + 0.04, sz, 0.022, 0.06, 0.022, fruit);
+        }
+      } else if (shape === 'gourd') {
+        // Pumpkin: wide round leaves on a sprawling vine; ripe plots carry fewer, larger fruit.
+        for (let j = 0; j < 4; j++) {
+          const a = turn + j * 1.57;
+          leaf(px, soil + 0.02, pz, 0.2 * k, 0.15 * k, a, 0.5, j % 2 ? dark : leafC);
+          add(stem, px, soil + 0.02, pz, 0.006, 0.12 * k, 0.006, dark, 0.9, a, 0, 'YXZ');
+        }
+        if (stage >= 3 && i % 3 !== 1) {
+          const ripe = stage >= 4;
+          pumpkin(px + 0.05, soil, pz, ripe ? 0.3 : 0.16, turn, ripe ? fruit : 0x9cbf5a);
+        }
+      } else {
+        for (let j = 0; j < 5; j++) leaf(px, soil + 0.02, pz, 0.2 * k, 0.06 * k, turn + j * 1.26, 0.8, leafC);
+        if (stage >= 4) add(fruitBall, px, soil + 0.25, pz, 0.05, 0.05, 0.05, fruit);
+      }
     }
   }
 

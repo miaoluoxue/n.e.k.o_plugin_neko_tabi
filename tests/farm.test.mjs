@@ -644,3 +644,52 @@ test('café shifts and shopping exclude farm help even after a switch to avatar 
     G.catgirl[task] = null;
   }
 });
+
+test('ripe crops are real plants: each shape is visibly taller than a sprout and the yard stays light', async () => {
+  const [THREE, { createFarmView }] = await Promise.all([import('three'), import('../src/render/farm-view.js')]);
+  const G = game();
+  G.farm = farm;
+  G.world3d = { refMode: true, ready: true, ref: { G: { world: { heightAt: () => 0 } } }, homeGroup: new THREE.Group() };
+  const view = createFarmView(G.world3d);
+  const crops = farm.crops.map((c) => c.id);
+  const heightOf = (stageK) => {
+    const now = farm.now(G);
+    homestead.property.farm = crops.map((id, slot) => ({ slot, crop: id, growth: farm.crop(id).hours * stageK, wetUntil: 0, at: now, plantedAt: now, mulch: false }));
+    view.sync(G, true);
+    const g = view.mesh.geometry;
+    g.computeBoundingBox();
+    return { top: g.boundingBox.max.y, tris: g.attributes.position.count / 3 };
+  };
+  try {
+    const sprout = heightOf(0.1);
+    const ripe = heightOf(1);
+    assert.ok(ripe.top - sprout.top > 0.15, `ripe plants stand well above sprouts (${(ripe.top - sprout.top).toFixed(2)} m)`);
+    assert.ok(ripe.tris / crops.length < 9000, `a ripe planter stays under 9k triangles (${Math.round(ripe.tris / crops.length)})`);
+  } finally {
+    homestead.property.farm = [];
+    view.mesh.geometry.dispose();
+    view.mesh.material.dispose();
+  }
+});
+
+test('the sculpted pumpkin is normalised to a 1 m fruit on the ground with its material roles', async () => {
+  const [THREE, { pumpkinParts }] = await Promise.all([import('three'), import('../src/render/farm-view.js')]);
+  const scene = new THREE.Group();
+  const lod = new THREE.Group();
+  lod.name = 'pumpkin_a_LOD1';
+  lod.position.set(3, 2, 1);
+  lod.scale.setScalar(0.5);
+  scene.add(lod);
+  lod.add(new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), Object.assign(new THREE.MeshStandardMaterial(), { name: 'fruit' })));
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2), Object.assign(new THREE.MeshStandardMaterial(), { name: 'stalk' }));
+  stalk.position.y = 0.45;
+  lod.add(stalk);
+  const parts = pumpkinParts(scene);
+  assert.deepEqual(parts.map((p) => p.role).sort(), ['fruit', 'stalk']);
+  const box = new THREE.Box3();
+  for (const p of parts) { p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox); assert.equal(p.geometry.index, null); assert.ok(!p.geometry.attributes.uv); }
+  assert.ok(Math.abs(box.min.y) < 1e-6, 'sits on y = 0');
+  assert.ok(Math.abs(box.max.x - box.min.x - 1) < 1e-6, '1 m wide');
+  assert.ok(Math.abs(box.max.x + box.min.x) < 1e-6 && Math.abs(box.max.z + box.min.z) < 1e-6, 'centred on its footprint');
+  assert.equal(pumpkinParts(null), null);
+});

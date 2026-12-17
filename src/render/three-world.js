@@ -77,6 +77,7 @@ const MODEL_IDS = {
   patioTable: 'furn_coffee_table',
   patioDining: 'furn_dining_table',
   patioChair: 'furn_chair',
+  cropPumpkin: 'sculpt_pumpkin_a',
 };
 
 const MODELS = {
@@ -119,6 +120,7 @@ const MODELS = {
   patioTable: 'assets/models/furniture/furn_coffee_table.glb',
   patioDining: 'assets/models/furniture/furn_dining_table.glb',
   patioChair: 'assets/models/furniture/furn_chair.glb',
+  cropPumpkin: 'assets/majo/models/sculpt/pumpkin_a.glb',
 };
 
 // Paw arch: 1 m model scaled to a ~5 m gate, disc sunk so it sits flush with the ground. The GLB keeps its

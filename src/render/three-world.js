@@ -11,6 +11,7 @@ import { loadCabinGrain } from './cabin-materials.js';
 import { createCabinLighting } from './cabin-lighting.js';
 import { createCabinGarden } from './cabin-garden.js';
 import { createFalls } from './realms.js';
+import { reserveSites, addRealmSites } from './realm-sites.js';
 import { createHomeTerrain } from './home-terrain.js';
 import { createCabinAccents, createCozyLantern } from './cabin-accents.js';
 import { createRoomLighting } from './interior-finish.js';
@@ -371,7 +372,10 @@ export const world3dSystem = {
     } else {
       this.updateSky(G);
     }
-    if (G.world.expanded) this.falls = createFalls(this.scene);
+    if (G.world.expanded) {
+      this.falls = createFalls(this.scene);
+      this.realmSites = addRealmSites(G, this.scene);
+    }
     G.log?.(G.t(this.refMode ? 'log.mapReference' : 'log.mapFlat'));
   },
 
@@ -500,6 +504,7 @@ export const world3dSystem = {
 
   referenceReserved(G) {
     const sites = [];
+    if (G.world.expanded) reserveSites(sites);
     const home = G.homestead?.site || G.world?.data?.home;
     if (home) sites.push({ x: home.x, z: home.z, r: 26 });
     const town = (G.world?.data?.regions || []).find((r) => r.kind === 'town');
@@ -1340,6 +1345,7 @@ export const world3dSystem = {
     if (G.mode === 'avatar') G.player.moveYaw = this.yaw;
 
     this.updateCamera(G, dt);
+    this.realmSites?.update(this.camera, this.elapsed);
     this.updateAvatars(G, dt);
     if (this.keepers) for (const k of this.keepers) {
       const phase = G.city.keeperPhase(k.shop, G);

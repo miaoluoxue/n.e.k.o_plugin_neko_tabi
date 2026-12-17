@@ -55,3 +55,35 @@ test('regional gates land on distinct biomes even in clear summer weather', asyn
   assert.equal(biomeAt(300, 292, 38), 'temperate');
   assert.equal(biomeAt(-2480, -4630, -1), 'water');
 });
+
+test('realm landmarks batch their geometry, preserve the arch opening and support pier landings', async () => {
+  const { addRealmSites } = await import('../src/render/realm-sites.js');
+  const { collisionSystem } = await import('../src/physics/collision.js');
+  const { playerSystem } = await import('../src/player/player.js');
+  const G = { world, log() {}, t: k => k, events: { emit() {} } };
+  const col = G.collision = { ...collisionSystem, G };
+  col.reset();
+  const view = addRealmSites(G, new Scene());
+  assert.equal(view.groups.length, 6);
+  assert.equal(view.groups.flatMap(g => g.children).length, 7);
+  for (const group of view.groups) for (const mesh of group.children) {
+    assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+  }
+  const arch = view.groups.find(g => g.name === 'site:red_gorge');
+  const { x,z } = arch.position;
+  const floor = world.heightAt(x,z);
+  assert.ok(col.ceilingAt(x,z,floor) - floor > 8);
+  for (let dz=-4;dz<=4;dz+=.25) assert.equal(col.resolve({x,y:floor+5,z:z+dz}),false);
+  const rider = { ...playerSystem, pos:{x:770,y:10,z:190}, flying:true };
+  assert.ok(world.isWater(770,190));
+  rider.toggleBroom(G);
+  assert.equal(rider.flying,false);
+  const top = rider.pos.y;
+  assert.ok(top>0);
+  for (let i=750;i<779;i+=.25) assert.equal(col.groundAt(i,190,top),top);
+  Object.assign(rider.pos,{x:790,y:10});rider.flying=true;
+  rider.toggleBroom(G);
+  assert.equal(rider.flying,true);
+  view.update({position:arch.position},1);
+  assert.equal(view.groups.filter(g=>g.visible).length,1);
+});

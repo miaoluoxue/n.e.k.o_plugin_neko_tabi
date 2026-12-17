@@ -162,8 +162,12 @@ export const playerSystem = {
   },
 
   toggleBroom(G) {
-    const ground = G.world?.heightAt(this.pos.x, this.pos.z) ?? 0;
-    if (this.flying && G.world?.expanded && G.world.isWater(this.pos.x, this.pos.z)) {
+    let ground = G.world?.heightAt(this.pos.x, this.pos.z) ?? 0;
+    if (this.flying && G.world?.expanded) {
+      ground = G.collision?.groundAt?.(this.pos.x, this.pos.z, this.pos.y, 0.25) ?? ground;
+    }
+    if (this.flying && G.world?.expanded && G.world.isWater(this.pos.x, this.pos.z)
+      && ground <= G.world.waterAt(this.pos.x, this.pos.z) + 0.35) {
       G.log(G.t('realms.landOnShore'));
       return;
     }

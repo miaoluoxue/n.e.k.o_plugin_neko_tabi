@@ -5021,7 +5021,7 @@ for (const [x, z, angle, length, width, height] of ROUTE_RELIEF) {
 function riverDist(x, z) {
   let d = Infinity;
   for (const r of RIVERS) d = Math.min(d, distToPolyline(x, z, r.pts));
-  return d;
+  return Math.min(d, G.realmField?.riverDist?.(x, z) ?? Infinity);
 }
 function roadDist(x, z) {
   let d = Infinity;

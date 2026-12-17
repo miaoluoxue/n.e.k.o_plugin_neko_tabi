@@ -1,5 +1,5 @@
 // World slice data, terrain height sampling and surface queries.
-import { expanded, loadRealms, waterLevel } from './realms.js';
+import { expanded, loadRealms, riverDist as realmRiverDist, waterLevel } from './realms.js';
 import { localizeRecords } from '../core/i18n.js';
 import { locationOf as anchorFor } from './locations.js';
 
@@ -98,6 +98,7 @@ export const worldSystem = {
   },
 
   waterAt(x, z) { return this.expanded ? waterLevel(x, z) : 0; },
+  riverDist(x,z) { return this.expanded ? realmRiverDist(x,z) : Infinity; },
 
   isWater(x, z) {
     return this.heightAt(x, z) < this.waterAt(x, z) + 0.35;

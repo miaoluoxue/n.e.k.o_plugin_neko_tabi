@@ -13,6 +13,6 @@ The repository's own gameplay, catgirl, UI and plugin backend stay in `src/` and
 
 Local edit: the bundle ships without the reference project's locale files, so it exports `setStrings(locale, flat)` and `useLocale(locale)`. `src/render/reference-world.js` passes in the inn sign, weather names and font stacks from the game's `locales/`. Re-add these two exports if the bundle is regenerated.
 
-Nekotabi extension: only `?world=realms` selects the enlarged atlas and injected height sampler. Use an isolated elevation texture instead of the original baked map. Keep these hooks when regenerating.
+Nekotabi extension: the main game injects the enlarged terrain field into this renderer. Terrain height, water channels and the Four Realms biome masks share the same world coordinates; preserve these hooks when rebuilding the bundle.
 
 Four Realms uses the local biome module to adapt the terrain colour, grass field, flower density and static scatter. Preserve these injection points when rebuilding. The original world keeps its own shaders and placement rules.

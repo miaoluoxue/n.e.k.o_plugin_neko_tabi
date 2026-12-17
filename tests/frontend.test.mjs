@@ -54,8 +54,8 @@ const shops = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/
 const itemCatalog = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/economy/items.json', import.meta.url)), 'utf8'));
 const spellData = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/combat/spells.json', import.meta.url)), 'utf8'));
 const worldSlice = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/world/world-slice.json', import.meta.url)), 'utf8'));
-const terrainBuf = fs.readFileSync(fileURLToPath(new URL('../data/world/terrain.bin', import.meta.url)));
-const terrain = new Float32Array(terrainBuf.buffer, terrainBuf.byteOffset, terrainBuf.byteLength / 4);
+const terrainBuf = fs.readFileSync(fileURLToPath(new URL('../data/world/realms.i16', import.meta.url)));
+const terrain = Float32Array.from(new Int16Array(terrainBuf.buffer.slice(terrainBuf.byteOffset, terrainBuf.byteOffset + terrainBuf.byteLength)), (v) => v / 16);
 
 function worldHeightAt(x, z) {
   const { x0, z0 } = worldSlice.bounds;
@@ -979,7 +979,7 @@ test('lake dock stands at the water edge instead of a hill', () => {
   const node = teleports.find((entry) => entry.id === 'lake_dock');
   assert.ok(node, 'lake_dock');
   const height = worldHeightAt(node.x, node.z);
-  assert.ok(height > 0.3 && height < 5, `lake dock height ${height}`);
+  assert.ok(height > 0.3 && height < 6, `lake dock height ${height}`);
   let water = false;
   for (let radius = 4; radius <= 12 && !water; radius += 2) {
     for (let angle = 0; angle < Math.PI * 2; angle += 0.2) {
@@ -993,7 +993,7 @@ test('lake dock stands at the water edge instead of a hill', () => {
 });
 
 test('teleport network matches world regions and opens by discovery', () => {
-  assert.equal(teleports.length, 17);
+  assert.equal(teleports.length, 39);
   const regions = new Set(worldSlice.regions.map((region) => region.id));
   for (const node of teleports) assert.ok(regions.has(node.region), node.id);
   assert.equal(teleports.filter((node) => node.unlocked).length, 1);

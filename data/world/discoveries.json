@@ -1,19 +1,197 @@
 [
-  { "id": "home", "name": "镜湖小屋", "reward": 5 },
-  { "id": "meadow", "name": "花甸", "reward": 8 },
-  { "id": "lake", "name": "镜湖", "reward": 8 },
-  { "id": "glowwood", "name": "萤木林", "reward": 10 },
-  { "id": "town", "name": "灯镇", "reward": 12 },
-  { "id": "spring", "name": "月泉", "reward": 10 },
-  { "id": "shrine", "name": "山丘神社", "reward": 12 },
-  { "id": "village", "name": "麦香村", "reward": 12 },
-  { "id": "foxvillage", "name": "铃火村", "reward": 12 },
-  { "id": "crystal", "name": "星晶原", "reward": 12 },
-  { "id": "east_shore", "name": "东岸", "reward": 15 },
-  { "id": "south_cape", "name": "南岬", "reward": 15 },
-  { "id": "north_ridge", "name": "北岭", "reward": 15 },
-  { "id": "highpass", "name": "高隘", "reward": 15 },
-  { "id": "eastmoor", "name": "东泽", "reward": 15 },
-  { "id": "bellcrown", "name": "钟城", "reward": 20 },
-  { "id": "hometown", "name": "海风镇", "reward": 20 }
+  {
+    "id": "home",
+    "name": "镜湖小屋",
+    "reward": 5
+  },
+  {
+    "id": "meadow",
+    "name": "花甸",
+    "reward": 8
+  },
+  {
+    "id": "lake",
+    "name": "镜湖",
+    "reward": 8
+  },
+  {
+    "id": "glowwood",
+    "name": "萤木林",
+    "reward": 10
+  },
+  {
+    "id": "town",
+    "name": "灯镇",
+    "reward": 12
+  },
+  {
+    "id": "spring",
+    "name": "月泉",
+    "reward": 10
+  },
+  {
+    "id": "shrine",
+    "name": "山丘神社",
+    "reward": 12
+  },
+  {
+    "id": "village",
+    "name": "麦香村",
+    "reward": 12
+  },
+  {
+    "id": "foxvillage",
+    "name": "铃火村",
+    "reward": 12
+  },
+  {
+    "id": "crystal",
+    "name": "星晶原",
+    "reward": 12
+  },
+  {
+    "id": "east_shore",
+    "name": "东岸",
+    "reward": 15
+  },
+  {
+    "id": "south_cape",
+    "name": "南岬",
+    "reward": 15
+  },
+  {
+    "id": "north_ridge",
+    "name": "北岭",
+    "reward": 15
+  },
+  {
+    "id": "highpass",
+    "name": "高隘",
+    "reward": 15
+  },
+  {
+    "id": "eastmoor",
+    "name": "东泽",
+    "reward": 15
+  },
+  {
+    "id": "bellcrown",
+    "name": "钟城",
+    "reward": 20
+  },
+  {
+    "id": "hometown",
+    "name": "海风镇",
+    "reward": 20
+  },
+  {
+    "id": "twin_falls",
+    "name": "双瀑谷",
+    "reward": 12
+  },
+  {
+    "id": "white_spine",
+    "name": "白脊雪峰",
+    "reward": 15
+  },
+  {
+    "id": "south_reef",
+    "name": "南海珊瑚洲",
+    "reward": 15
+  },
+  {
+    "id": "red_gorge",
+    "name": "赤壁峡谷",
+    "reward": 12
+  },
+  {
+    "id": "reed_bank",
+    "name": "芦花水岸",
+    "reward": 12
+  },
+  {
+    "id": "mist_fir",
+    "name": "雾杉大岭",
+    "reward": 12
+  },
+  {
+    "id": "gold_plain",
+    "name": "金风草原",
+    "reward": 12
+  },
+  {
+    "id": "shell_beach",
+    "name": "贝壳沙滩",
+    "reward": 12
+  },
+  {
+    "id": "frost_field",
+    "name": "星霜雪原",
+    "reward": 12
+  },
+  {
+    "id": "ice_bowl_lake",
+    "name": "冰斗湖",
+    "reward": 12
+  },
+  {
+    "id": "white_spine_range",
+    "name": "白脊山脉",
+    "reward": 12
+  },
+  {
+    "id": "starfrost_field",
+    "name": "星霜雪原",
+    "reward": 12
+  },
+  {
+    "id": "cloud_court_isle",
+    "name": "云庭主岛",
+    "reward": 12
+  },
+  {
+    "id": "emerald_terrace",
+    "name": "翠峰台地",
+    "reward": 12
+  },
+  {
+    "id": "tidal_inner_bay",
+    "name": "潮汐内湾",
+    "reward": 12
+  },
+  {
+    "id": "longwind_hills",
+    "name": "长风丘陵",
+    "reward": 12
+  },
+  {
+    "id": "fir_sea",
+    "name": "雾杉林海",
+    "reward": 12
+  },
+  {
+    "id": "velvet_grassland",
+    "name": "绒花草原",
+    "reward": 12
+  },
+  {
+    "id": "coral_shallows",
+    "name": "珊瑚浅海",
+    "reward": 12
+  },
+  {
+    "id": "atoll_lagoon",
+    "name": "环礁潟湖",
+    "reward": 12
+  },
+  {
+    "id": "crescent_sandbar",
+    "name": "月牙长沙滩",
+    "reward": 12
+  },
+  {
+    "id": "reed_town",
+    "name": "芦苇水乡",
+    "reward": 18
+  }
 ]

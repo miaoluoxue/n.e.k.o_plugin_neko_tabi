@@ -3,11 +3,10 @@ import { SETTINGS_DEFAULTS } from './settings.js';
 import { normalizeProperty } from '../homestead/property.js';
 import { cleanPicked } from '../gather/spots.js';
 
-import { expanded } from '../world/realms.js';
-const SAVE_KEY = expanded ? 'nekotabi.realms.v1' : 'nekotabi.save.v3';
+const SAVE_KEY = 'nekotabi.save.v3';
 const PREVIOUS = `${SAVE_KEY}.previous`;
-const LEGACY_KEYS = expanded ? [PREVIOUS] : [PREVIOUS, 'nekotabi.save.v2'];
-const BACKUP_PREFIX = expanded ? 'nekotabi.realms.corrupt.' : 'nekotabi.save.corrupt.';
+const LEGACY_KEYS = [PREVIOUS, 'nekotabi.save.v2'];
+const BACKUP_PREFIX = 'nekotabi.save.corrupt.';
 const VERSION = 4;
 const providers = new Map();
 let corruptOnLoad = false;

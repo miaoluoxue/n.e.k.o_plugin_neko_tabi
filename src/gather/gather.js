@@ -53,8 +53,9 @@ export const gatherSystem = {
     if (this.cfg && G) localizeRecords(G, this.cfg.kinds, 'gather');
     this.kinds = new Map((this.cfg?.kinds || []).map((k) => [k.id, k]));
     const w = G?.world;
-    this.spots = this.cfg && w?.data
-      ? buildSpots(this.cfg, w.data.regions, (x, z) => w.regionAt(x, z), (x, z) => w.heightAt(x, z))
+    const source = this.cfg && w?.expanded ? { ...this.cfg, cell: Math.max(64, Number(this.cfg.cell) || 14) } : this.cfg;
+    this.spots = source && w?.data
+      ? buildSpots(source, w.data.regions, (x, z) => w.regionAt(x, z), (x, z) => w.heightAt(x, z))
       : [];
     this.byId = new Map(this.spots.map((s) => [s.id, s]));
     this._near.length = 0;

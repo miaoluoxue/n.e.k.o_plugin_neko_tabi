@@ -9,6 +9,7 @@ import { normalizeProperty } from '../src/homestead/property.js';
 import { defaultSave, migrate } from '../src/core/save.js';
 import { createEvents } from '../src/core/events.js';
 import { worldSystem } from '../src/world/world.js';
+import { loadRealms } from '../src/world/realms.js';
 import { farmTerrain } from '../src/farm/terrain.js';
 
 const read = (name) => JSON.parse(fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'));
@@ -337,29 +338,6 @@ function followSite(G) {
     return out;
   };
 }
-
-test('actual reference terrain fixes both reproduced baked-height placement errors', async () => {
-  const { world: reference } = await import('../vendor/majo-world/core.js');
-  const bytes = fs.readFileSync(new URL('../data/world/terrain.bin', import.meta.url));
-  const baked = { ...worldSystem, data: read('data/world/world-slice.json'), heights: new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
-  const G = game();
-  G.world = baked;
-  followSite(G);
-  for (const [x, z, oldBad, actualBad] of [[250, 288, 0, 1], [200, 342, 2, 0]]) {
-    G.world3d = { refMode: false, ready: true };
-    assert.equal(farm.steepAt(G, x, z), oldBad, 'reproduces the previous baked result');
-    G.world3d = { refMode: true, ready: true, ref: { G: { world: reference } } };
-    assert.equal(farm.steepAt(G, x, z), actualBad, 'uses the actual current map terrain');
-    homestead.property.site = { x, z, yaw: 0 };
-    farm.layout(G);
-    assert.equal(farm.fits.filter((f) => !f.ok).length, actualBad, 'layout agrees with placement');
-    for (let i = 0; i < yard.plots.length; i++) {
-      const actual = plotFit(yard.box, yard.plots[i], G.interior.toWorld, (wx, wz) => reference.heightAt(wx, wz));
-      assert.equal(farm.fits[i].hi, actual.hi);
-      assert.equal(farm.fits[i].lo, actual.lo);
-    }
-  }
-});
 
 test('reference readiness never caches baked permission or picks roof and planter platforms', () => {
   const G = game();

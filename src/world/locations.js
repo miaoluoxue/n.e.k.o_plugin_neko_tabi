@@ -1,4 +1,4 @@
-// Shared anchors on the reference map: cabin and yard at the lake hill, shop at the lantern town.
+// Shared anchors on the integrated Four Realms map: cabin and yard at the central river valley, shop in Reedwater Town.
 export const LOCATIONS = {
   home_kitchen: { x: 305, z: 292 },
   home_living: { x: 300, z: 298 },
@@ -6,7 +6,7 @@ export const LOCATIONS = {
   home_bath: { x: 308, z: 286 },
   yard: { x: 300, z: 306 },
   meadow: { x: 210, z: 280 },
-  lake: { x: 180, z: 376 },
+  lake: { x: 235, z: 450 },
   shop: { x: 186, z: -110 },
 };
 

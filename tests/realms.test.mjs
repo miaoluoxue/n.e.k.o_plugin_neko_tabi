@@ -43,3 +43,15 @@ test('the two waterfall strips are finite and scroll without rebuilding', () => 
     }
   } finally { globalThis.document = original; }
 });
+
+test('regional gates land on distinct biomes even in clear summer weather', async () => {
+  const { biomeAt, biomeInk } = await import('../src/world/biomes.js');
+  const expected = { white_spine:'snow', frost_field:'snow', red_gorge:'canyon', shell_beach:'sand', reed_bank:'marsh', mist_fir:'fir', gold_plain:'prairie' };
+  for (const [id, zone] of Object.entries(expected)) {
+    const { x, z } = realmGates.find(g => g.id === id);
+    assert.equal(biomeAt(x, z, world.heightAt(x, z)), zone, id);
+    assert.ok(biomeInk[zone]);
+  }
+  assert.equal(biomeAt(300, 292, 38), 'temperate');
+  assert.equal(biomeAt(-2480, -4630, -1), 'water');
+});

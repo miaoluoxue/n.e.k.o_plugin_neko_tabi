@@ -1,4 +1,5 @@
 // Wild gathering: grass, flowers, bushes, rocks and deadwood in the big world that give seeds and materials.
+import { biomeAt } from '../world/biomes.js';
 import { getActor } from '../core/actors.js';
 import { localizeRecords } from '../core/i18n.js';
 import { buildSpots, flatEnough, rollDrops, cleanPicked } from './spots.js';
@@ -87,6 +88,10 @@ export const gatherSystem = {
   // Only terrain slope is cached; movable collisions and platforms are always live.
   valid(G, s) {
     if (this.nearCabin(G, s)) return false;
+    if (G.world?.expanded && s.kind !== 'rocks') {
+      const zone = biomeAt(s.x,s.z,s.y);
+      if (zone === 'snow' || zone === 'canyon' || zone === 'sand' || G.world.isWater(s.x,s.z)) return false;
+    }
     if (G?.world3d && !G.world3d.ready) return false;
     if (s.ok === null) {
       const heightAt = (x, z) => G.world?.heightAt?.(x, z) ?? 0;

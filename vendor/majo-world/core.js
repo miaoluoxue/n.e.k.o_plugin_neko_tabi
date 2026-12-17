@@ -206,6 +206,7 @@ for (const [id, p] of Object.entries(JOURNEY_POI)) {
   p.id = id;
   p.major = "sun";
 }
+import { biomeAt, snowMask, groundTint, fieldTint, flowerMask } from '../../src/world/biomes.js';
 var nekoRealms = new URLSearchParams(globalThis.location?.search || '').get('world') === 'realms';
 var FIELD_LIMIT = nekoRealms ? 7350 : 2450;
 function journeyIndoor(x, z, pad2 = 0) {
@@ -6864,6 +6865,7 @@ trCol = mix(trCol, sandC, sand);
 // ---- snow line of the frost peak (rock needs it for ledge snow)
 float snowL = 104.0 + (n1 - 0.5) * 36.0 + (n3 - 0.5) * 5.0;
 float snowZ = smoothstep(snowL, snowL + 9.0, trH) * smoothstep(0.12, 0.3, mm);
+${nekoRealms ? snowMask : ""}
 
 // ---- steep ground (> ~35\xB0): slope-aware stratified rock. Everything is laid out in (along-the-contour, height)
 // coordinates, so nothing stretches on any face: horizontal strata with a regional dip, a lit up-facing ledge at the top
@@ -7176,6 +7178,7 @@ float grassy = (1.0 - pathM) * (1.0 - bank) * (1.0 - sand) * (1.0 - rock) * (1.0
 vec2 dn = (dAcc.xy * 2.0 - 1.0) * 0.55 * trNK * (1.0 - uw);
 trNW = normalize(trNW + vec3(dn.x, 0.0, dn.y));
 
+${nekoRealms ? groundTint : ""}
 diffuseColor.rgb *= trCol;
 
 // ---- emission: night glow veins, embers of fresh burns, moonlit sheen, snow sparkle
@@ -17281,11 +17284,40 @@ function scatter(world2, density = 1) {
     return true;
   }
   const plan = countryPlan(world2), zw = [0, 0, 0, 0];
+  const frostPine = palette([0x487178, 0x5d8480, 0x9bb5ba]);
+  const redStone = palette([0xb45832, 0xdd9157, 0x8b3e2c]);
+  const sedge = palette([0x657e4d, 0x989752, 0x9baa7e]);
   const pitch2 = nekoRealms ? 39 : 15;
   for (let iz = -FIELD_LIMIT; iz < FIELD_LIMIT; iz += pitch2) {
     for (let ix = -FIELD_LIMIT; ix < FIELD_LIMIT; ix += pitch2) {
       const x = ix + random2() * pitch2, z = iz + random2() * pitch2;
       const h = world2.heightAt(x, z);
+      if (nekoRealms && h > 0.1) {
+        const zone = biomeAt(x,z,h);
+        if (zone === 'snow') {
+          if (h < 285 && random2() < .41) plant2(choose(keys.pine),x,z,1.15+random2(),frostPine,.04);
+          else if (random2()<.09) plant2(choose(outcrops),x,z,1+random2()*2,stone,.12,true);
+          continue;
+        }
+        if (zone === 'canyon') {
+          if (random2()<.38) plant2(choose(outcrops),x,z,1.6+random2()*4,redStone,.18,true);
+          continue;
+        }
+        if (zone === 'sand') {
+          if (random2()<.1) plant2('boulder2',x,z,.6+random2(),stone,.17,true);
+          continue;
+        }
+        if (zone === 'marsh') {
+          for (let j=0;j<12;j++) plant2(choose(['reed1','reed2']),x+random2()*6-3,z+random2()*5-2,1+random2(),sedge);
+          continue;
+        }
+        if (zone === 'fir') {
+          for (let j=0;j<5;j++) plant2(choose(keys.pine),x+random2()*28-14,z+random2()*28-14,1.05+random2()*1.5,crowns.pine,.04);
+          plant2('fern2',x,z,1.7,undergrowth);
+          continue;
+        }
+        if (zone === 'prairie' && random2()<.85) continue;
+      }
       if (h < 0.1 || h > 260 || journeyIndoor(x, z, 3) || bellPaving(x, z, 3)) continue;
       const road = world2.roadDist(x, z);
       if (road < 4) continue;
@@ -17875,6 +17907,7 @@ vec3 gPos=vec3(0.0,-1.e4,0.0),gNrm=vec3(0.,1.,0.);
   float islands=gN(root/15.+.74).r;
   float bloomCover=smoothstep(.10,.73,.14+ .70*ribbon +.31*islands+.18*wet-.10*forest);
   float grow=gAerial*fade*smoothstep(.19,.73,amount)*smoothstep(tile*.44+.035,tile*.44+.25,bloomCover);
+${nekoRealms ? flowerMask : ""}
   if(grow>.015) {
     float spike=max(wet*.84,forest*(1.-.70*dusk))*(1.-night*.55);
     float stature=mix(.94,1.18,wet)+.10*dusk-.035*forest;
@@ -18621,6 +18654,7 @@ GG gGround(vec2 root, bool flower) {
   vec2 homeEdge=abs(root-vec2(2220.,48.))-vec2(9.,9.);
   vec2 cabinEdge=abs(root-vec2(2055.,-35.))-vec2(9.,9.);
   amt*=smoothstep(0.,1.,max(homeEdge.x,homeEdge.y))*smoothstep(0.,1.,max(cabinEdge.x,cabinEdge.y));
+${nekoRealms ? fieldTint : ""}
   o.col = col; o.amt = amt; o.h = h; o.hgt = hgt; o.land = vec3(wSun, wDusk, wNight); o.hill = hillW;
   o.crop = crop; o.cropK = cropK; o.tn = tn; o.sc = sc; o.n = vec4(n1, n2, n3, n4); o.litter = litter;
   return o;

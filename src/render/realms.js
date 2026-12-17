@@ -1,5 +1,6 @@
 // Lake, falling ribbons, foam and a height-derived map independent of camera LOD.
 import * as T from 'three';
+import { biomeAt, biomeInk } from '../world/biomes.js';
 import { waterLevel } from '../world/realms.js';
 
 export function createFalls(scene) {
@@ -68,7 +69,7 @@ export function realmMap(world) {
   for(let j=0;j<size;j++) for(let i=0;i<size;i++) {
     const k=j*size+i, y=h[k], z=bounds.z0+j*step, level=waterLevel(bounds.x0+i*step,z);
     const slope=(i?h[k-1]-y:0)+(j?h[k-size]-y:0);
-    const rgb=y<level?(y<level-32?0x214d70:0x489fb0):y<level+5?0xeed59e:y>400||z<-3800+Math.sin(i*.03)*155-y*2?0xdceaf3:y>210?0x978779:y>80?0x537d58:0x97b769;
+    const rgb=y<level?(y<level-32?0x214d70:0x489fb0):biomeInk[biomeAt(bounds.x0+i*step,z,y)] ?? (y<level+5?0xeed59e:y>210?0x978779:y>80?0x537d58:0x97b769);
     const shade=y<level?1:Math.max(.56,Math.min(1.36,1-slope*.025));
     img.data[k*4]=(rgb>>16)*shade;img.data[k*4+1]=((rgb>>8)&255)*shade;img.data[k*4+2]=(rgb&255)*shade;img.data[k*4+3]=255;
   }

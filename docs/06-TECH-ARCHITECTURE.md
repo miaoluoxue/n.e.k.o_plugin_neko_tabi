@@ -16,11 +16,11 @@
 
 大世界整层接入参考项目的天空、地形、水面、植被与程序化城镇，不再自己重绘大地图。参考模块由 esbuild 打成浏览器包 `vendor/majo-world/core.js`（`skySystem`、`terrainSystem`、`floraSystem`、`structuresSystem`、`world` 与参考项目自带的 `G`），Three.js 与 addons 由页面 import map 解析，许可证仍为 MIT。
 
-参考地形采样缓存在 `assets/_terrain_cache/neko.gz`，是 2560 × 2560 RGBA half-float 的高度 / 道路 / 河流数据；启动时解压成 `DataTexture`，不再依赖参考项目源码目录。后处理所需的 Three.js addons 一并放进 `vendor/three/addons/`。
+参考 bundle 的 `assets/_terrain_cache/neko.gz` 是未注入 Nekotabi 地形场时的 majo 参考高度缓存（2560 × 2560 RGBA half-float，高度/道路/河流通道）。游戏启动时读取 `data/world/realms.i16` 并注入 `R.realmField`，renderer 用这个共享场烘焙自身地形纹理，不以 `neko.gz` 覆盖默认四境主地图。后处理所需 Three.js addons 一并放进 `vendor/three/addons/`。
 
 `ref-world.html` + `src/ref-world/main.js` 是独立验证页：只初始化参考世界层，提供环绕相机、加载状态与区域/日照信息，用来先确认地形、天空、水面、植被与建筑都能正常渲染。游戏自身的猫娘、UI、商店、小屋和插件后端仍由 `src/` 与 `backend/` 负责；两套 `G` 通过适配层对接，不把宿主逻辑写进参考包。
 
-14.7 km × 14.7 km 的 `data/world/realms.i16` 是默认主地图地形，替换旧 4.9 km 采样而不替换参考 renderer。四境 biomes 同时驱动地形着色、草花和采集；四境地标与坐标确定性的 5×5 近景分块按镜头更新。主地图沿用原存档 key、房屋与所有原版 POI / structures 建筑、碰撞和交互，只在需要时为总图地貌增加区域注记、河溪和新地标。`tools/bake-realms.py` 是地形重烘焙入口；`ref-world.html` 仍作为 renderer 验证页，不提供平行试玩世界。
+14.7 km × 14.7 km 的 `data/world/realms.i16` 是默认主地图地形，替换旧 4.9 km 默认场而不替换参考 renderer。`world-slice.json`、`teleports.json` 与 `discoveries.json` 各维护 39 个有效区域/节点/记录；河网和高湖水位由 `src/world/realms.js` 提供。四境 biomes 同时驱动地形着色、草花和采集；区域地标与坐标确定性的装饰按镜头更新。主地图沿用原存档 key、家园与原 POI/`structuresSystem` 建筑、碰撞和交互；不提供独立试玩存档。`tools/bake-realms.py` 是地形重烘焙入口；`ref-world.html` 仍作为 renderer 验证页。
 
 ## 2. 工程基础接口
 
@@ -199,8 +199,8 @@ backend/
   state_store.py 插件数据目录 JSON 存储
   session.py    每用户存储 id
 data/
-  world/world-slice.json, world/terrain.bin, world/teleports.json, world/discoveries.json,
-  world/landmarks.json, world/seasons.json
+  world/world-slice.json, world/realms.i16, world/terrain.bin, world/teleports.json,
+  world/discoveries.json, world/landmarks.json, world/seasons.json, world/gather.json
   catgirl/activities.json
   economy/items.json, economy/shops.json
   home/parts.json, home/furniture.json

@@ -4,6 +4,8 @@
 
 每份契约按 `14-SYSTEM-MAP.md` 第 7 节的切片模板写。
 
+**当前状态（2026-12-18）**：Actor 的单一位置权威、`getActor` 读取、空间/楼层推算、`interact` 注册与目标查询、`homestead` 持有唯一 `Property` 均已落地；室内房间、家具摆放/使用及碰撞按本契约工作。该文件其余章节保留接口设计、历史迁移背景和验收要求；当前存档 schema 是 v4，主 localStorage key 仍为 `nekotabi.save.v3`。
+
 ---
 
 ## A. Actor 契约：角色位置只有一份

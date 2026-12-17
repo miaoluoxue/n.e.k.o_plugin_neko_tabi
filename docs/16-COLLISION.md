@@ -2,7 +2,7 @@
 
 本文件记录“模型看起来在哪、物理上挡在哪”的统一规则。目标不是给每个三角面做碰撞，而是让每个摆放出来的模型都有可解释、可调、可随搬迁更新的碰撞代理。
 
-**当前状态（2026-12-09）**：玩家、参考世界静态物、小屋与院子道具已经接入；家具动态碰撞还没有对象可接，等 H4 家具实例落地后再调用 `collision.addModel()` / `group.setItems()`。
+**当前状态（2026-12-18）**：玩家、原 majo 世界建筑/地貌、小屋、院子道具、区域特色建筑与室内家具碰撞已接入；静态世界碰撞由参考 world API 查询，Nekotabi 自有模型碰撞按组维护。四境扩图不将参考碰撞表复制到本项目数组。
 
 ## 1. 参考项目的结论
 
@@ -87,10 +87,10 @@ addModel(modelId, x, y, z, scale, rot)
 
 参考模式不再另造一套世界碰撞：
 
-- `G.world3d.ref.G.world` 提供约 69,000 个静态碰撞体和 3,400 个平台。
-- `collision.resolve()` 直接调用参考 `resolveCollisions()`，所以原版树木、岩石、城镇建筑都能挡住玩家。
-- `groundAt()` 使用参考地形与平台，再叠加小屋自己的地板和楼梯。
-- 轻量地图 `?world=flat` 下没有参考世界，使用 Nekotabi 自己注册的地面、树木、房屋和地标。
+- 参考 world API 提供 majo 原城镇/地貌和区域模型的静态碰撞；其具体数量随地图注入和 renderer 版本变化，不作为稳定契约。
+- `collision.resolve()` 调用参考 `resolveCollisions()`，并解 Nekotabi 自己的 home/furniture/farm/landmark 模型。
+- `groundAt()` 使用参考世界地形与平台，再叠加 Nekotabi 家园平台、台阶与家具可站立面。
+- 默认四境主地图与 `?world=flat` / `?world=light` 轻量 renderer 共用同一扩展地形场；轻量 renderer 注册自己的植物和地标碰撞。
 
 ## 6. 玩家接入
 

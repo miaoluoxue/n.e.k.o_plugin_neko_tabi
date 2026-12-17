@@ -16,10 +16,12 @@ data/
     events.json
   world/
     world-slice.json
-    terrain.bin
+    realms.i16
+    terrain.bin                 # retained legacy terrain; not loaded by default
     teleports.json
     discoveries.json
     landmarks.json
+    gather.json
     seasons.json
   catgirl/
     activities.json
@@ -39,17 +41,17 @@ data/
     title-lines.zh-CN.json
 ```
 
-- `world/`：地形、切片元数据、传送节点、地点发现、建筑地标、季节天气与野外采集规则；`terrain.bin` 由 `tools/bake-terrain.mjs` 生成，不手改。
+- `world/`：主地图高程 `realms.i16`（由 `tools/bake-realms.py` 生成，不手改）、切片元数据、39 个传送节点/发现记录、地标、四季天气和野外采集规则；`terrain.bin` 是旧轻量地形数据，不作为默认世界输入。
 - `core/`：跨系统契约数据；`events.json` 登记所有前端事件名，新增事件必须同步登记，测试会检查。
 - `assets/majo/`：从参考项目裁出的原版世界素材（雕塑岩石、灯笼、地标件、风车、小船、神社贴图）与精简 `manifest.json`，只给 `src/render/reference-assets.js` 读取；角色模型、角色贴图与音频不在此目录。
 - `catgirl/`：猫娘活动目录与后续行为数据。
 - `economy/`：商品、商店与价格数据；`items.json` 是食物/礼物/材料统一目录，字段为 `id/name/kind/price/sell/desc`，食物与礼物另有 `needs/relationship`。
 - `combat/`：灵诀定义；`spells.json` 的 `elements` 固定八系顺序，`spells.<id>` 含 `element/color/glyph` 与 `small/big` 两套 `cost/cooldown/power/damage/radius`，蓄力时间与魔力上限也在同一文件；`src/combat/combat.js` 读取数值，`src/render/magic-fx.js` 负责表现。
-- `home/`：房屋模块（`parts.json` 4 条）与家具目录（`furniture.json` 16 条）。目前只有目录，没有家具实例、房间分区或摆放校验；H2–H6 落地后要补 `rooms` / `furniture instances` / `footprint` 字段。
-  - `furniture.json`：家具目录。`id`、`name`、`model`（`assets/manifest.json` 的 key）、`category`、`size` [宽, 高, 深]（m）、`place`（`floor` 或 `rug`，地毯可垫在家具下）、`wall`（靠墙摆放的家具）、`use`（`type` + `slots[]`：`at` [x, y, z]、`yaw`、`pose`、`approach` [x, z]，均为家具本地坐标、正面 `+Z`；`catgirlOnly` 只给猫娘）、`light`（`at`、`color`、`intensity`、`range`）。
-  - `wallpapers.json`：壁纸目录。`id`（同 `items.json` 里 `kind: "wallpaper"` 的条目）、`pattern`（`plain / stripe / dot / check / diamond / wainscot`）、`base` / `ink`（底色、花色，`#rrggbb`）、`scale`（图案一次重复的长度，m）、`cozy`（贴一间加的温馨度）。
-  - `garden.json`：非存档的庭院表现布局。`version` 为配置版本；`ground` 含平整范围与过渡范围的归一半径 `inner/outer`、最大允许地形高差 `maxRelief`、额外抬高余量 `lift`；`fence` 含椭圆半径 `rx/rz`、纵向圆心 `cz`、单段目标长度 `panelLength`、四向开口宽度 `gate` 和模型竖直比例 `heightScale`；`path` 含台阶前的 `start/end/step`；`branch` 是菜地支路的 `[x,z]` 控制点；`beds` 为花丛中心 `x/z` 与椭圆半径 `rx/rz`；`lanterns` 为庭院石灯数组，每项含 `x/z/scale`；`flowersPerBed` 是高画质目标密度。距离单位为米，坐标与小屋局部坐标一致，不改变 `yard.json` 的农作物和浇水数据。
-  - `garden.json.accents`：固定外观陈设，`pots/patio` 每项含 `model`（渲染模型别名，`flowerPlanter` 为程序方盆）、`x/y/z`、`scale`、可选 `yaw`、楼层标记 `floor` 与可选 `collide`；`windowBoxes` 每项含中心 `x/z`、底高 `y`、`width/depth/height` 与 `floor`。这些条目不写玩家家具 Property，位置都在家园局部坐标中。
+- `home/`：21 件家具/室内构件目录（`furniture.json`）、4 条外观部件定义、房间/隔墙（`interior.json`）、花园布局、花箱和作物配置；玩家摆放、库存、壁纸与农田实例保存在 `Property`。模块化外观建造仍未实现。
+  - `furniture.json`：`id/name/model/category/size/place/wall/use/light`；`use.slots` 使用家具局部坐标定义站位、朝向、姿势和接近点。
+  - `wallpapers.json`：壁纸 id 对应 `items.json` 的 `kind: "wallpaper"`，记录 pattern、颜色、图案尺度和 cozy；玩家贴纸记录保存在 Property。
+  - `garden.json`：小屋局部坐标中的院子平整、围栏、路径、花坛、灯、固定装饰与窗箱配置，不替代农作物/浇水存档。
+  - `yard.json` / `crops.json`：花箱位置、starter 数、扩建材料、作物、季节与生长时间；运行实例保存在 `Property.farm` / `Property.planters`。
 - `physics/`：每个模型的碰撞形状、尺寸与可站立面；新增模型必须同时登记 `model-colliders.json`。
 - `text/`：可轮换的内容文案；后续可以加 `loading-lines.*.json`、`catgirl-lines.*.json`。
 
@@ -57,12 +59,12 @@ data/
 
 | 目录 | 现状 | 缺口 |
 |---|---|---|
-| `world/` | 17 区域、17 传送、22 地标、10 天气、四季权重 | 区域内容仍偏背景 |
-| `catgirl/` | 13 个活动 | 无家具/房间/对话数据 |
-| `economy/` | 11 件商品、2 家商店、每日库存 | 无家具商品、无房产、无摊位经营 |
+| `world/` | 39 区域、39 传送、39 发现、23 地标、10 种天气和 4 条四境河溪 | 仍需目标设备验收全图视觉与性能 |
+| `catgirl/` | 18 个活动 | 室外全图寻路与更多活动内容仍缺 |
+| `economy/` | 51 项物品、2 家商店、每日库存、购物与兼职 | 无房产、无摊位经营 |
 | `combat/` | 8 系灵诀，small/big 数值、蓄力与魔力 | 无敌人/掉落表；`damage` 暂无生物消费 |
-| `home/` | 5 家具、4 部件 | `rooms`、家具实例、footprint、交互锚点都缺 |
-| `physics/` | 47 个模型碰撞规格（含 16 件家具） | 家具摆放后接动态碰撞 |
+| `home/` | 21 件家具、4 部件、房间、花箱、作物；家具摆放/使用已接入 | 模块化外观建造与泳池仍缺 |
+| `physics/` | 模型碰撞规格、平台、家园及区域建筑碰撞 | 继续验收极端地形与动态世界边界 |
 
 `data/world/discoveries.json` 每项字段：
 
@@ -89,7 +91,7 @@ data/
 - `model`：渲染器里注册的建筑模型键，如 `bellTower`、`windmill`、`dock`。
 - `x` / `z`：世界坐标；`y` 可选，默认按地形高度落地。
 - `scale` / `rot`：相对模型原始比例的倍率与朝向。
-- `ref`：对应参考项目 `LANDMARKS` 的 id；参考世界层已经建好这些地标，`placeLandmarks` 在参考模式下会跳过带 `ref` 的项，只在轻量地图里补建，避免重影。
+- `ref`：保留参考 `LANDMARKS` 的来源标识；参考 renderer 自带建筑不由 `landmarks.json` 重复生成。四境区域补充建筑与地标使用 `src/render/realm-sites.js` 的定义，原 majo 建筑系统继续渲染。
 
 ## 3. 标题轮换文案
 

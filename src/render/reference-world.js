@@ -77,6 +77,25 @@ function createElementRegistry() {
   };
 }
 
+const SERIF = '"Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif';
+const SANS = '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+
+// The bundle has no locale files of its own: hand it sign text, weather names and font stacks from the game.
+export function referenceStrings(t) {
+  return {
+    'core.title': t('title.cn'),
+    'core.meta.fontTitle': SERIF,
+    'core.meta.fontSign': SERIF,
+    'core.meta.fontDisplay': SERIF,
+    'core.meta.fontBody': SANS,
+    'world.sign.inn': t('ref.sign.inn'),
+    'world.weather.showers': t('weather.rain'),
+    'world.weather.overcast': t('weather.overcast'),
+    'world.weather.cloudy': t('weather.cloudy'),
+    'world.weather.clear': t('weather.sunny'),
+  };
+}
+
 export async function initReferenceWorld({ field, renderer, scene, camera, focus, reserved = [], t = (key) => key, locale = 'zh-CN' }) {
   setStrings(locale, referenceStrings(t));
   useLocale(locale);

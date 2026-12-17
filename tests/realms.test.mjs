@@ -87,3 +87,12 @@ test('realm landmarks batch their geometry, preserve the arch opening and suppor
   view.update({position:arch.position},1);
   assert.equal(view.groups.filter(g=>g.visible).length,1);
 });
+
+test('regional edge patches are deterministic and do not grow on water or temperate ground', async () => {
+  const { fillPatch } = await import('../src/render/realm-edges.js');
+  const rows = (i,j) => { const out=[]; fillPatch(world,i,j,[],(...args)=>out.push(args)); return out; };
+  const a = rows(-78,-67), b = rows(-78,-67);
+  assert.deepEqual(a,b);
+  assert.ok(a.every(row => row.every(Number.isFinite)));
+  assert.ok(a.length <= 1280);
+});

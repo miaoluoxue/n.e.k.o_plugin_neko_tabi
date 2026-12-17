@@ -12,6 +12,7 @@ import { createCabinLighting } from './cabin-lighting.js';
 import { createCabinGarden } from './cabin-garden.js';
 import { createFalls } from './realms.js';
 import { reserveSites, addRealmSites } from './realm-sites.js';
+import { createEdges } from './realm-edges.js';
 import { createHomeTerrain } from './home-terrain.js';
 import { createCabinAccents, createCozyLantern } from './cabin-accents.js';
 import { createRoomLighting } from './interior-finish.js';
@@ -375,6 +376,7 @@ export const world3dSystem = {
     if (G.world.expanded) {
       this.falls = createFalls(this.scene);
       this.realmSites = addRealmSites(G, this.scene);
+      this.realmEdges = createEdges(G, this.scene, this.referenceReserved(G));
     }
     G.log?.(G.t(this.refMode ? 'log.mapReference' : 'log.mapFlat'));
   },
@@ -1346,6 +1348,7 @@ export const world3dSystem = {
 
     this.updateCamera(G, dt);
     this.realmSites?.update(this.camera, this.elapsed);
+    this.realmEdges?.update(this.camera);
     this.updateAvatars(G, dt);
     if (this.keepers) for (const k of this.keepers) {
       const phase = G.city.keeperPhase(k.shop, G);

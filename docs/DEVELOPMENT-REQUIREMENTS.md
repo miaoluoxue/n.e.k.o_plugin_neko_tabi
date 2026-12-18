@@ -104,8 +104,8 @@
 - 端到端目标：启动 → 观察 → 化身 → 出门 → 回家 → 建造 → 传送 → 重载。当前建造/家具/室内未实现，端到端脚本先用“灵诀施放 + 昼夜切换 + 传送”覆盖已落地链路。
 - 静态：`node --check`、`ruff`、素材清单、IP 关键词。
 - 所有测试用一次性存档，不碰玩家存档。
-- 当前自动化：完整 `npm test`（2026-12-18 为 369 项，后续以实际测试输出为准），覆盖前端逻辑、参考资源、地图/河网/区域建筑、存档、家具/庭院/采集等；后端按 `python -m unittest discover -s tests -v` 执行。提交前至少跑语法、单测、存档往返、素材审计与 `npm run build`。
-- GitHub Actions 的 Nekotabi CI 在 PR、main 推送及手动运行时检查 Node 22/24、Python 3.11/3.13、构建产物、素材与 Chromium 双地图启动；SwiftShader 不代替硬件性能、视觉或实体手柄验收。分支保护可选 CI gate。
+- 当前自动化：完整 `npm test`（当前 399 项，以实际测试输出为准），覆盖前端逻辑、参考资源、地图/河网/区域建筑、存档、家具/庭院/采集等；后端按 `python -m unittest discover -s tests -v` 执行。提交前至少跑语法、单测、存档往返、素材审计与 `npm run build`。
+- GitHub Actions 的 Nekotabi CI 在 PR、main 推送及手动运行时检查 Node 22/24、Python 3.11/3.13、构建产物、四境地形试烘焙、素材与 Chromium 双地图启动；SwiftShader 不代替硬件性能、视觉或实体手柄验收。分支保护可选 CI gate。
 - 提交前至少跑：语法、单测、存档往返、素材审计、`npm run build`。
 
 ## 11. 性能

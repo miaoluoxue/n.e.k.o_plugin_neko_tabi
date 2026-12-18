@@ -117,7 +117,7 @@ class NekoTabiPlugin(NekoPluginBase):
                 self.register_static_ui(
                     "dist",
                     index_file="index.html",
-                    cache_control="no-cache, no-store, must-revalidate",
+                    cache_control="no-cache",
                 )
             else:
                 self.logger.warning("neko_tabi: dist/index.html missing; run node build.mjs before packaging")

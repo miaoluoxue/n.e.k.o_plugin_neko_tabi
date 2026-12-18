@@ -1,4 +1,4 @@
-"""Exercise private diary storage and the existing entry without a host."""
+"""Exercise private diary storage and plugin hooks without a host."""
 
 import asyncio
 import json
@@ -64,7 +64,13 @@ class DiaryTest(unittest.TestCase):
                 self.diary.record('a', ROW)
             self.assertEqual(path.read_text(encoding='utf-8'), text)
 
-    def test_entry_bypasses_companion_even_with_announce(self):
+
+class PluginTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
         def decorator(**kwargs):
             return lambda fn: fn
 
@@ -75,16 +81,31 @@ class DiaryTest(unittest.TestCase):
         module = module_from_spec(spec)
         with patch.dict(sys.modules, {'plugin.sdk.plugin': sdk}):
             spec.loader.exec_module(module)
-        plugin = object.__new__(module.NekoTabiPlugin)
-        plugin.ctx = SimpleNamespace()
-        plugin._diary = self.diary
-        plugin.logger = Mock()
+        self.plugin = object.__new__(module.NekoTabiPlugin)
+        self.plugin.ctx = SimpleNamespace()
+        self.plugin.logger = Mock()
+
+    def test_static_ui_revalidates_cached_assets(self):
+        (self.root / 'dist').mkdir()
+        (self.root / 'dist/index.html').touch()
+        self.plugin.config_dir = self.root
+        self.plugin.data_path = self.root.joinpath
+        self.plugin.register_static_ui = Mock()
+        result = asyncio.run(self.plugin.startup())
+        self.assertEqual(result['status'], 'ready')
+        self.plugin.register_static_ui.assert_called_once_with(
+            'dist', index_file='index.html', cache_control='no-cache')
+
+    def test_entry_bypasses_companion_even_with_announce(self):
+        plugin = self.plugin
+        plugin._diary = LifeDiary(self.root)
+        store = JsonStateStore(self.root / 'life_diary')
 
         def send(text):
             return asyncio.run(plugin.entry_event('life_diary', text, announce=True, _ctx={'user_id': 'a'}))
 
         self.assertEqual(send(json.dumps(ROW)), {'recorded': True, 'count': 1})
-        self.assertEqual(self.store.load('local:a')['entries'], [ROW])
+        self.assertEqual(store.load('local:a')['entries'], [ROW])
         self.assertEqual(send('not json'), 'invalid_life_diary_event')
         with patch.object(JsonStateStore, 'save', side_effect=OSError):
             self.assertEqual(send(json.dumps(dict(ROW, day=2))), 'life_diary_save_failed')

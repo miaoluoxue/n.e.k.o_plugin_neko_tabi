@@ -153,7 +153,7 @@ reason = "只写插件自己的 data_path(\"memory\") 每用户 JSON 存档。"
 - 接入宿主后，前端把重要事件通过 `/runs` 调用 `neko_tabi_event`；面板状态通过 `state:read` / `context_dashboard` 读取。
 - 事件桥在 `src/plugin/host-events.js`：只在路径包含 `/plugin/neko_tabi/ui` 时发送，开发服务器和 `file://` 自动跳过；写入请求按宿主文档携带 CSRF token。
 - 当前上报：抚摸、喂食、送礼、地点发现、离线归来、购买、传送、小屋打包/展开、关系阶段变化。普通移动和每帧状态不上报，避免刷接口。
-- 插件面板入口为 `dist/index.html`。发布前先 `node build.mjs`；启动时 `register_static_ui("dist", ...)`。
+- 插件面板入口为 `dist/index.html`。发布前先 `node build.mjs`；启动时用 `register_static_ui` 注册 `dist/`。宿主单独处理入口页，其余静态资源统一用 `Cache-Control: no-cache`，允许浏览器保存副本，每次复用前向宿主确认是否有更新。
 - 前端“离线摘要”是本地体验层；后端 `last_seen_at` 的 7 天推进是插件持久层。两者最终由后端状态作为权威，再回流到前端。
 
 ## 7. 测试
@@ -166,3 +166,5 @@ node --test tests/life-diary.test.mjs
 ```
 
 测试覆盖：记忆衰减与 7 天上限、关系阶段、人设只读解析与回退、事实上下文、每用户 JSON 隔离、`push_message` 形状与冷却。
+
+宿主验收：重启插件，打开开发者工具的「网络」面板，取消勾选「停用缓存」。连续两次打开面板，对比同一 GLB 的请求。首次响应应含 `ETag` 或 `Last-Modified`；文件未变时，第二次应返回 `304`，不重传模型正文。更新文件后再打开，应返回 `200` 和新版内容。

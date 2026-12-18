@@ -30,12 +30,14 @@ export const playerSystem = {
 
   init(G) {
     const o = G.state?.owner || {};
-    this.pos.x = o.x ?? 300;
-    this.pos.z = o.z ?? 314;
-    this.pos.y = o.y ?? G.world?.heightAt(this.pos.x, this.pos.z) ?? 0;
+    const spawn = G.world?.data?.spawn ?? { x: 300, z: 314 };
+    const valid = Number.isFinite(o.x) && Number.isFinite(o.z) && G.world?.inBounds?.(o.x, o.z) !== false;
+    this.pos.x = valid ? o.x : spawn.x;
+    this.pos.z = valid ? o.z : spawn.z;
+    this.pos.y = valid && Number.isFinite(o.y) ? o.y : (G.world?.heightAt(this.pos.x, this.pos.z) ?? 0);
     this.yaw = o.yaw ?? 0;
     this.moveYaw = this.yaw;
-    this.flying = !!o.flying;
+    this.flying = valid && !!o.flying;
     this.sprinting = false;
     this.grounded = !this.flying;
     this.vy = 0;
@@ -45,6 +47,23 @@ export const playerSystem = {
     this.input = G.input || createInput();
     G.input = this.input;
     G.player = this;
+  },
+
+  restoreGround(G) {
+    const world = G.world;
+    const { x, y, z } = this.pos;
+    const ground = G.collision?.groundAt?.(x, z, y, .25) ?? world.heightAt(x, z);
+    const water = world.waterAt(x, z);
+    if (this.flying) {
+      this.pos.y = Math.max(y, Math.max(ground, water) + .9);
+    } else if (world.isWater(x, z) && ground <= water + .35) {
+      const spawn = world.data.spawn;
+      this.pos.x = spawn.x;
+      this.pos.z = spawn.z;
+      this.pos.y = world.heightAt(spawn.x, spawn.z);
+    } else {
+      this.pos.y = ground;
+    }
   },
 
   update(G, dt) {

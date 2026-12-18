@@ -44,6 +44,11 @@ export const homesteadSystem = {
     }
     this.data = propertyLayout(current, property);
     this.property = completeProperty(property, this.data);
+    const home = this.G?.world?.data?.home;
+    if (home && !this.packed && !this.canPlace(this.G, this.site.x, this.site.z)) {
+      this.property.site = { x: home.x, z: home.z, yaw: this.site.yaw };
+      this.syncHomeSite(this.G);
+    }
     return this.property;
   },
 
@@ -100,13 +105,18 @@ export const homesteadSystem = {
       p.site = { x, z, yaw: p.site.yaw || 0 };
       p.packed = false;
     }, 'unpack');
-    if (G.world) G.world.homeSite = { x, z };
-    G.teleport?.moveHomeGate?.(G, x, z);
-    G.catgirl?.moveHome?.(G, this.site);
+    this.syncHomeSite(G);
     G.log(G.t('log.unpackAt', { name: G.world?.regionAt?.(x, z)?.name || G.t('hud.wilds') }));
     if (moved) G.events.emit('home:moved', { x, z });
     G.events.emit('home:unpacked', { x, z });
     return { ok: true, site: this.site };
+  },
+
+  syncHomeSite(G) {
+    const { x, z } = this.site;
+    if (G.world) G.world.homeSite = { x, z };
+    G.teleport?.moveHomeGate?.(G, x, z);
+    G.catgirl?.moveHome?.(G, this.site);
   },
 
   canPlace(G, x, z) {
@@ -116,7 +126,7 @@ export const homesteadSystem = {
     if (world.isWater?.(x, z)) return false;
     const base = world.heightAt(x, z);
     for (const [dx, dz] of [[8, 0], [-8, 0], [0, 8], [0, -8]]) {
-      if (world.isWater?.(x + dx, z + dz)) return false;
+      if (!world.inBounds(x + dx, z + dz) || world.isWater?.(x + dx, z + dz)) return false;
       if (Math.abs(world.heightAt(x + dx, z + dz) - base) > 3) return false;
     }
     return true;

@@ -254,6 +254,7 @@ export const world3dSystem = {
     G.world3d = this;
     try {
       await this.setup(G);
+      G.player?.restoreGround?.(G);
       this.applySettings(G);
       this.ready = true;
     } catch (err) {

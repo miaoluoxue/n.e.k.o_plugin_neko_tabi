@@ -2,5 +2,6 @@
 vendor/** -whitespace
 assets/** -whitespace
 data/world/terrain.bin binary
+data/world/realms.i16 binary
 assets/_terrain_cache/*.gz binary
 *.bat text eol=crlf

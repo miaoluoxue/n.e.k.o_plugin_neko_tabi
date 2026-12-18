@@ -37,7 +37,9 @@
 
 授权记录不替代素材清单；每个进入仓库的文件仍必须在 `assets/manifest.json` 有 `id/path/author/license/source`。
 
-参考世界渲染层已打包为 `vendor/majo-world/core.js`，该目录内保留 majo 原项目的 MIT 许可文本 `vendor/majo-world/LICENSE`（Copyright (c) 2026 shoal-rat and contributors）。上面的授权来自对话中的明确同意；正式书面确认仍在补充中，公开发布前应再次确认，并在本文与 `CREDITS.md` 同步更新状态。`assets/_terrain_cache/neko.gz` 是 majo 原参考 terrain DataTexture；当前四境主地图 `data/world/realms.i16` 是在授权地图范围内生成的扩展高程缓存，沿用 MIT 来源记录。旧 `data/world/terrain.bin` 仍保留在 manifest，非默认地图输入。
+参考世界渲染层已打包为 `vendor/majo-world/core.js`，该目录内保留 majo 原项目的 MIT 许可文本 `vendor/majo-world/LICENSE`（Copyright (c) 2026 shoal-rat and contributors）。上面的授权来自对话中的明确同意；正式书面确认仍在补充中，公开发布前应再次确认，并在本文与 `CREDITS.md` 同步更新状态。`assets/_terrain_cache/neko.gz` 是 majo 原参考 terrain DataTexture；当前四境主地图 `data/world/realms.i16` 是在授权地图范围内生成的扩展高程缓存，沿用 MIT 来源记录。主清单的 `world_terrain` 登记 `data/world/realms.i16`。历史文件 `data/world/terrain.bin` 保留原参考地图的 MIT 来源记录，仅在源码仓库保留，不进入发布包。
+
+庭院南瓜复用 `assets/majo/models/sculpt/pumpkin_a.glb`。主清单与参考清单均以 `sculpt_pumpkin_a` 登记，保留原 CC0 许可和来源，不复制模型。
 
 参考世界用到的原版雕塑素材（岩石、石灯笼、大灯笼、地标件、湖上风车、小船）与神社表面贴图已裁剪到 `assets/majo/`，共约 30 MB；参考项目 `assets/models/nature/` 下 87 个树木、灌木、花草、岩石模型也复制到 `assets/majo/models/nature/`（约 2.6 MB），用于参考植被的包围盒与近距离模型。每条的 `license` / `author` / `source` 原样保留在 `assets/majo/manifest.json`；其中 `plant_flower_1`、`plant_sunflower_1`、`tree_cherry_1`、`tree_maple_1` 为 Poly by Google 的 CC-BY 3.0，已在 `CREDITS.md` 逐项署名。角色模型、立绘、衣装卡、音频与字体不进入 `assets/majo/`；本批音频单独放到 `assets/audio/` 并逐条登记。
 

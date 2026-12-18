@@ -12,6 +12,9 @@ for (const item of ['index.html', 'ui-preview.html', 'ref-world.html', 'styles.c
   fs.copyFileSync(path.join(root, item), path.join(out, item));
 }
 for (const item of ['src', 'data', 'locales', 'assets', 'vendor']) {
-  fs.cpSync(path.join(root, item), path.join(out, item), { recursive: true });
+  fs.cpSync(path.join(root, item), path.join(out, item), {
+    recursive: true,
+    filter: source => source !== path.join(root, 'data', 'world', 'terrain.bin'),
+  });
 }
 console.log('built -> dist/');

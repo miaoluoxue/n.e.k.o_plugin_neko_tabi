@@ -1129,12 +1129,12 @@
     "source": "tools/sculpt/assets/pumpkin_a.mjs (node tools/sculpt/assets/_smallprops.mjs)"
   },
   "world_terrain": {
-    "file": "../data/world/terrain.bin",
+    "file": "../data/world/realms.i16",
     "type": "data",
-    "author": "majo-no-tabitabi contributors",
+    "author": "majo-no-tabitabi contributors and Nekotabi contributors",
     "license": "MIT",
-    "source": "Baked from the reference world terrain sampler (majo-no-tabitabi 2.1.0, MIT)",
-    "notes": "614 x 614 float32 height grid, 8 m step, covers the 4900 m world; runtime terrain heights"
+    "source": "Four Realms extension of majo-no-tabitabi 2.1.0 world coordinates, baked with tools/bake-realms.py",
+    "notes": "1471 x 1471 signed little-endian int16 samples, 1/16 m height units, 10 m grid spacing"
   },
   "world_terrain_cache": {
     "file": "_terrain_cache/neko.gz",

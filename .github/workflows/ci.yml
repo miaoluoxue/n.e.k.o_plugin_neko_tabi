@@ -70,6 +70,20 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: tools/requirements-terrain.txt
+      - name: Smoke-test the terrain baker outside the checkout
+        run: |
+          python -m pip install -r tools/requirements-terrain.txt
+          terrain=$(mktemp -d)
+          mkdir -p "$terrain/tools" "$terrain/data/world"
+          cp tools/bake-realms.py "$terrain/tools/"
+          cp data/world/teleports.json data/world/lakes.json "$terrain/data/world/"
+          python "$terrain/tools/bake-realms.py"
+          test "$(stat -c %s "$terrain/data/world/realms.i16")" -eq 4327682
       - name: Audit JSON, systems, assets and distribution
         run: |
           python3 - <<'PY'
@@ -92,7 +106,12 @@ jobs:
           for id, asset in json.loads(check('assets/manifest.json').read_text()).items():
               if not all(asset.get(k) for k in ('file','author','license','source')): raise ValueError(id)
               check('assets/' + asset['file'])
-          for name in ['index.html','styles.css','src/app/main.js','vendor/three/three.module.js','data/world/terrain.bin']: check(name)
+          for name in ['index.html','styles.css','src/app/main.js','vendor/three/three.module.js']: check(name)
+          terrain = check('data/world/realms.i16')
+          grid = json.loads(check('data/world/world-slice.json').read_text())
+          if terrain.stat().st_size != grid['width'] * grid['height'] * 2: raise ValueError('invalid terrain dimensions')
+          if terrain.read_bytes() != pathlib.Path('data/world/realms.i16').read_bytes(): raise ValueError('terrain changed during build')
+          if (root / 'data/world/terrain.bin').exists(): raise ValueError('legacy terrain in build')
           with gzip.open(check('assets/_terrain_cache/neko.gz')) as f:
               if not f.read(): raise ValueError('empty terrain')
           PY

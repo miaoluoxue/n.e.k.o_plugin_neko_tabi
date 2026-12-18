@@ -46,35 +46,39 @@ channel([(1056,161),(1168,341),(1190,599),(1400,976),(1510,1300)],18,8,360)
 channel([(-392,-1110),(-213,-881),(-347,-564),(-301,-107)],14,6,370)
 for X,Z,W,H in [(143,612,347,145),(23,734,145,175),(976,172,240,142),(-1600,-820,124,121)]:h=np.minimum(h,1100-1124*g(X,Z,W*6.3,H*6.3))
 # Twin Falls: a raised cirque drains south over a 10 m wide cliff lip.
-dx=x+400
-r=np.hypot(dx/152,(z+1200)/126)
-edge=np.maximum(abs(dx)-205,np.maximum(-1380-z,z+1000))
+lakes = json.loads((root / 'lakes.json').read_text(encoding='utf-8'))
+lake = lakes['twin_falls']
+lip = lake['z'] + lake['hd']
+level = lake['level']
+dx = x - lake['x']
+r=np.hypot(dx/152,(z-lake['z']+20)/126)
+edge=np.maximum(abs(dx)-lake['hw']-30,np.maximum(lake['z']-lake['hd']-30-z,z-lip-10))
 k=np.clip(1-edge/105,0,1)
-crest=134+q*8+np.maximum(0,r-1)*24
-basin=108+np.clip((r-.72)*72,-10,90)
-outlet=104+np.maximum(0,abs(dx)-19)*1.8
+crest=level+18+q*8+np.maximum(0,r-1)*24
+basin=level-8+np.clip((r-.72)*72,-10,90)
+outlet=level-12+np.maximum(0,abs(dx)-19)*1.8
 upper=np.minimum(crest,basin)
-upper=np.where(z>=-1200,np.minimum(upper,outlet),upper)
-lower=np.minimum(h,np.hypot(dx,z+983)*.46-36)
+upper=np.where(z>=lake['z']-20,np.minimum(upper,outlet),upper)
+lower=np.minimum(h,np.hypot(dx,z-lip-27)*.46-36)
 # Break up the cliff beyond the central spillway.
 shoulder=np.clip((abs(dx)-32)/75,0,1)
 ledge=shoulder*(27*np.sin(dx/24)+10*np.cos(dx/11)+19*q)
-wall=np.clip((-z-1000+ledge)/(10+shoulder*24),0,1)
-upper+=shoulder*np.maximum(0,1-abs(z+1010)/150)*(29*np.sin(dx/32)+15*q)
+wall=np.clip((lip+10-z+ledge)/(10+shoulder*24),0,1)
+upper+=shoulder*np.maximum(0,1-abs(z-lip)/150)*(29*np.sin(dx/32)+15*q)
 h+=(lower+(upper-lower)*wall-h)*k
 # Terrace the house and existing gates without flattening the wider landscape.
 def terrace(X,Z,Y,R):
     t=np.clip((np.hypot(x-X,z-Z)-R)/(R+14),0,1)
     h[:]=Y+(h-Y)*t*t*(3-2*t)
-for node in json.loads((root/'teleports.json').read_text()):
+for node in json.loads((root/'teleports.json').read_text(encoding='utf-8')):
     X,Z=node['x'],node['z']
     height=h[round((Z+7350)/10),round((X+7350)/10)]
     terrace(X,Z,max(4,float(height)),16)
-for p in [(300,292,38,44),(205,-125,43,49),(40,252,28,17),(-333,-942,14,19),(-2480,-4630,852,18),(3520,2510,49,18)]:
+for p in [(300,292,38,44),(205,-125,43,49),(40,252,28,17),(-333,-942,14,19),(-2480,-4630,852,18)]:
     terrace(*p)
-upstream=h[z<=-1010].copy()
+upstream=h[z<=lip].copy()
 channel([(-400,-980),(-314,-978),(-250,-935),(-213,-881),(-347,-564),(-301,-107)],18,7,160)
-h[z<=-1010]=upstream
+h[z<=lip]=upstream
 terrace(-333,-942,14,12)
 # Check the actual quantized wet cells, not just the drawn river centre lines.
 _,labels=cv2.connectedComponents((h < -0.04).astype('uint8'), connectivity=4)

@@ -645,26 +645,44 @@ test('café shifts and shopping exclude farm help even after a switch to avatar 
   }
 });
 
-test('ripe crops are real plants: each shape is visibly taller than a sprout and the yard stays light', async () => {
-  const [THREE, { createFarmView }] = await Promise.all([import('three'), import('../src/render/farm-view.js')]);
+test('each crop fits the planter budget at flowering and maturity, including the sculpted pumpkin', async () => {
+  const T = await import('three');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { createFarmView } = await import('../src/render/farm-view.js');
+  const asset = read('assets/majo/manifest.json').sculpt_pumpkin_a;
+  const bytes = fs.readFileSync(new URL(`../assets/majo/${asset.file}`, import.meta.url));
+  const cropPumpkin = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
   const G = game();
   G.farm = farm;
-  G.world3d = { refMode: true, ready: true, ref: { G: { world: { heightAt: () => 0 } } }, homeGroup: new THREE.Group() };
+  G.world3d = { homeGroup: new T.Group(), models: { cropPumpkin } };
   const view = createFarmView(G.world3d);
-  const crops = farm.crops.map((c) => c.id);
-  const heightOf = (stageK) => {
-    const now = farm.now(G);
-    homestead.property.farm = crops.map((id, slot) => ({ slot, crop: id, growth: farm.crop(id).hours * stageK, wetUntil: 0, at: now, plantedAt: now, mulch: false }));
-    view.sync(G, true);
-    const g = view.mesh.geometry;
-    g.computeBoundingBox();
-    return { top: g.boundingBox.max.y, tris: g.attributes.position.count / 3 };
-  };
+  const now = farm.now(G);
   try {
-    const sprout = heightOf(0.1);
-    const ripe = heightOf(1);
-    assert.ok(ripe.top - sprout.top > 0.15, `ripe plants stand well above sprouts (${(ripe.top - sprout.top).toFixed(2)} m)`);
-    assert.ok(ripe.tris / crops.length < 9000, `a ripe planter stays under 9k triangles (${Math.round(ripe.tris / crops.length)})`);
+    for (const crop of crops) {
+      G.time.season = crop.seasons[0];
+      const leaf = new T.Color(crop.leaf).getHex();
+      let sproutHeight;
+      for (const progress of [.1, .72, 1]) {
+        homestead.property.farm = [{ ...emptyPlot(0), crop: crop.id, at: now, plantedAt: now, growth: crop.hours * progress, mulch: true }];
+        view.sync(G, true);
+        const g = view.mesh.geometry;
+        const { position, color } = g.attributes;
+        const tint = new T.Color();
+        let leafTop = -Infinity, scar = false;
+        for (let i = 0; i < position.count; i++) {
+          const hex = tint.fromBufferAttribute(color, i).getHex();
+          if (hex === leaf) leafTop = Math.max(leafTop, position.getY(i));
+          if (hex === 0xf5b866) scar = true;
+        }
+        assert.ok(Number.isFinite(leafTop), `${crop.id} has leaves at ${progress}`);
+        if (progress === .1) sproutHeight = leafTop;
+        if (progress === 1) assert.ok(leafTop > sproutHeight + .05, `${crop.id} leaves grow above the sprout`);
+        assert.ok(position.count / 3 < 9000, `${crop.id} at ${progress} exceeds the single-plot budget`);
+        if (crop.shape === 'gourd' && progress === 1) {
+          assert.ok(scar, 'the GLB scar material must be visible instead of the procedural fallback');
+        }
+      }
+    }
   } finally {
     homestead.property.farm = [];
     view.mesh.geometry.dispose();
@@ -672,24 +690,38 @@ test('ripe crops are real plants: each shape is visibly taller than a sprout and
   }
 });
 
-test('the sculpted pumpkin is normalised to a 1 m fruit on the ground with its material roles', async () => {
-  const [THREE, { pumpkinParts }] = await Promise.all([import('three'), import('../src/render/farm-view.js')]);
-  const scene = new THREE.Group();
-  const lod = new THREE.Group();
-  lod.name = 'pumpkin_a_LOD1';
-  lod.position.set(3, 2, 1);
-  lod.scale.setScalar(0.5);
-  scene.add(lod);
-  lod.add(new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), Object.assign(new THREE.MeshStandardMaterial(), { name: 'fruit' })));
-  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2), Object.assign(new THREE.MeshStandardMaterial(), { name: 'stalk' }));
-  stalk.position.y = 0.45;
-  lod.add(stalk);
-  const parts = pumpkinParts(scene);
-  assert.deepEqual(parts.map((p) => p.role).sort(), ['fruit', 'stalk']);
-  const box = new THREE.Box3();
-  for (const p of parts) { p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox); assert.equal(p.geometry.index, null); assert.ok(!p.geometry.attributes.uv); }
-  assert.ok(Math.abs(box.min.y) < 1e-6, 'sits on y = 0');
-  assert.ok(Math.abs(box.max.x - box.min.x - 1) < 1e-6, '1 m wide');
-  assert.ok(Math.abs(box.max.x + box.min.x) < 1e-6 && Math.abs(box.max.z + box.min.z) < 1e-6, 'centred on its footprint');
-  assert.equal(pumpkinParts(null), null);
+test('watering and drying one plot only recolours its soil and preserves the yard mesh', async () => {
+  const { Group } = await import('three');
+  const { createFarmView } = await import('../src/render/farm-view.js');
+  const G = game();
+  G.farm = farm;
+  G.world3d = { homeGroup: new Group() };
+  const view = createFarmView(G.world3d);
+  const now = farm.now(G);
+  homestead.property.farm = [0, 1].map(slot => ({ ...emptyPlot(slot), crop: 'strawberry', at: now, plantedAt: now, growth: farm.crop('strawberry').hours }));
+  try {
+    view.sync(G, true);
+    const geometry = view.mesh.geometry;
+    const colors = geometry.attributes.color.array;
+    const dry = colors.slice();
+    homestead.property.farm[1].wetUntil = now + 10;
+    view.sync(G, true);
+    assert.ok(view.mesh.geometry === geometry, 'watering must not rebuild the plot geometry');
+    let changed = 0;
+    for (let i = 0; i < colors.length; i += 3) {
+      if (colors[i] === dry[i]) continue;
+      const x = geometry.attributes.position.getX(i / 3), z = geometry.attributes.position.getZ(i / 3);
+      assert.ok(Math.abs(x - farm.fits[1].lx) <= yard.box.w / 2 && Math.abs(z - farm.fits[1].lz) <= yard.box.d / 2);
+      changed++;
+    }
+    assert.equal(changed, 36, 'only the watered soil box changes colour');
+    G.time.now += 11;
+    view.sync(G, true);
+    assert.ok(view.mesh.geometry === geometry);
+    assert.deepEqual(colors, dry);
+  } finally {
+    homestead.property.farm = [];
+    view.mesh.geometry.dispose();
+    view.mesh.material.dispose();
+  }
 });

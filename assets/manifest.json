@@ -1120,6 +1120,14 @@
     ],
     "notes": "4x4 atlas: row 0 front, row 1 back, row 2 left walk, row 3 right walk; each frame cropped and bottom-centred; used as a camera-facing billboard in game"
   },
+  "sculpt_pumpkin_a": {
+    "file": "majo/models/sculpt/pumpkin_a.glb",
+    "type": "model",
+    "scale": 1,
+    "license": "CC0 (original work)",
+    "author": "sculpted for this project",
+    "source": "tools/sculpt/assets/pumpkin_a.mjs (node tools/sculpt/assets/_smallprops.mjs)"
+  },
   "world_terrain": {
     "file": "../data/world/terrain.bin",
     "type": "data",

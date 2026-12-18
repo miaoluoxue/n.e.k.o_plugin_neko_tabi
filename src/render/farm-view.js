@@ -1,5 +1,4 @@
-// Draws the yard planters (frame, skirt, soil, mulch, crops) and the stakes of the next build site as one
-// vertex-coloured mesh, rebuilt only when a plot changes.
+// Draw the yard in one mesh, reusing crop stages and recolouring wet soil in place.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stageOf, inSeason } from '../farm/grow.js';
@@ -22,19 +21,17 @@ const CALYX = 0x3f7f35;
 const PETAL = 0xfbf6ee;
 const POLLEN = 0xf2c84b;
 
-const bare = (g) => { const n = g.toNonIndexed(); n.deleteAttribute('uv'); n.computeVertexNormals(); return n; };
+const bare = (g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); n.computeVertexNormals(); return n; };
 const unitBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
-const cone = new THREE.ConeGeometry(1, 1, 5).toNonIndexed();
-const ball = new THREE.IcosahedronGeometry(1, 0).toNonIndexed();
 // Smoother pieces for the crops: a round fruit, a soft leaf blade (long axis +Z, base at the origin) and a stem.
-const fruitBall = bare(new THREE.IcosahedronGeometry(1, 2));
+const fruitBall = bare(new THREE.IcosahedronGeometry(1, 1));
 const leafBlade = bare(new THREE.SphereGeometry(1, 8, 4).translate(0, 0, 1));
 const berryCone = bare(new THREE.ConeGeometry(1, 1, 8).rotateX(Math.PI));
 const stem = bare(new THREE.CylinderGeometry(1, 1, 1, 5).translate(0, 0.5, 0));
 const PUMPKIN_COLORS = { stalk: STALK, scar: 0xf5b866 };
 
-// The sculpted pumpkin (reference world asset): lowest LOD, node transforms baked, one geometry per material.
-export function pumpkinParts(scene) {
+// The sculpted pumpkin (reference world asset): mid LOD, node transforms baked, one geometry per material.
+function pumpkinParts(scene) {
   if (!scene) return null;
   const lod = scene.getObjectByName('pumpkin_a_LOD1') || scene.getObjectByName('pumpkin_a_LOD0') || scene;
   scene.updateMatrixWorld(true);
@@ -73,7 +70,9 @@ export function createFarmView(world3d) {
   const v = new THREE.Vector3();
   const sc = new THREE.Vector3();
   const col = new THREE.Color();
-  let parts = [];
+  const templates = new Map();
+  const soils = [];
+  const parts = [];
   let sig = '';
   let checkedAt = -Infinity;
 
@@ -99,9 +98,8 @@ export function createFarmView(world3d) {
 
   // Ripe pumpkin: the sculpted model when it loaded, else a ribbed stack of balls.
   function pumpkin(x, y, z, size, turn, color) {
-    const model = pumpkinModel();
-    if (model) {
-      for (const p of model) add(p.geometry, x, y, z, size, size * 0.95, size, p.role === 'fruit' ? color : PUMPKIN_COLORS[p.role], 0, turn, 0);
+    if (pumpkinModel) {
+      for (const p of pumpkinModel) add(p.geometry, x, y, z, size, size * 0.95, size, p.role === 'fruit' ? color : PUMPKIN_COLORS[p.role], 0, turn, 0);
       return;
     }
     for (let j = 0; j < 6; j++) {
@@ -111,13 +109,7 @@ export function createFarmView(world3d) {
     add(stem, x, y + size * 0.58, z, 0.012, 0.06, 0.012, STALK);
   }
 
-  let pumpkinCache;
-  function pumpkinModel() {
-    if (pumpkinCache === undefined || (pumpkinCache === null && world3d.models?.cropPumpkin)) {
-      pumpkinCache = pumpkinParts(world3d.models?.cropPumpkin?.scene);
-    }
-    return pumpkinCache;
-  }
+  const pumpkinModel = pumpkinParts(world3d.models?.cropPumpkin?.scene);
 
   function planter(box, f, baseY) {
     const top = f.hi - baseY;
@@ -146,7 +138,7 @@ export function createFarmView(world3d) {
   }
 
   // Six plants per planter; each crop grows from mound to sprout to a full plant with its own shape.
-  function crops(crop, stage, wet, resting, x, soil, z) {
+  function crops(crop, stage, resting, x, soil, z) {
     const leafC = resting ? WINTER_LEAF : new THREE.Color(crop.leaf || '#6fbf5a').getHex();
     const dark = new THREE.Color(leafC).multiplyScalar(0.78).getHex();
     const fruit = new THREE.Color(crop.fruit || '#ffffff').getHex();
@@ -223,6 +215,34 @@ export function createFarmView(world3d) {
     }
   }
 
+  function addPlants(crop, stage, resting, x, y, z) {
+    const key = `${crop.id}:${stage}:${resting}`;
+    let template = templates.get(key);
+    if (!template) {
+      const start = parts.length;
+      crops(crop, stage, resting, 0, 0, 0);
+      const pieces = parts.splice(start);
+      template = mergeGeometries(pieces, false);
+      for (const piece of pieces) piece.dispose();
+      templates.set(key, template);
+    }
+    parts.push(template.clone().translate(x, y, z));
+  }
+
+  function updateSoil(G, F) {
+    const color = mesh.geometry.attributes.color;
+    for (const soil of soils) {
+      const wet = F.view(G, soil.slot).wetUntil > (G.time?.now ?? 0);
+      if (wet === soil.wet) continue;
+      soil.wet = wet;
+      col.setHex(wet ? SOIL_WET : SOIL_DRY);
+      const end = soil.start + unitBox.attributes.position.count;
+      for (let j = soil.start; j < end; j++) color.setXYZ(j, col.r, col.g, col.b);
+      color.addUpdateRange(soil.start * 3, (end - soil.start) * 3);
+      color.needsUpdate = true;
+    }
+  }
+
   // Leaf-mould flecks scattered over the soil (fixed pattern, so rebuilds do not shimmer).
   function mulch(x, soil, z, box) {
     const hw = box.w / 2 - box.board - 0.06;
@@ -256,13 +276,13 @@ export function createFarmView(world3d) {
       if (!F.fits[i].ok || !F.usable(G, i)) { s += '|x'; continue; }
       const p = F.view(G, i);
       const crop = F.crop(p.crop);
-      s += `|${p.crop || '-'}${stageOf(p, crop)}${p.wetUntil > (G.time?.now ?? 0) ? 'w' : 'd'}${p.mulch ? 'm' : ''}`;
+      s += `|${p.crop || '-'}${stageOf(p, crop)}${p.mulch ? 'm' : ''}`;
     }
     return s;
   }
 
   function rebuild(G, F) {
-    parts = [];
+    soils.length = 0;
     const baseY = world3d.homeGroup.position.y;
     const box = F.yard.box;
     for (let i = 0; i < F.fits.length; i++) {
@@ -273,15 +293,21 @@ export function createFarmView(world3d) {
       const crop = F.crop(p.crop);
       const wet = !!crop && p.wetUntil > (G.time?.now ?? 0);
       add(unitBox, f.lx, (soil + f.hi - baseY) / 2, f.lz, box.w - 2 * box.board, Math.max(0.02, soil - (f.hi - baseY)), box.d - 2 * box.board, wet ? SOIL_WET : SOIL_DRY);
+      if (crop) parts.at(-1).userData = { soil: { slot: i, wet } };
       if (crop && p.mulch) mulch(f.lx, soil, f.lz, box);
-      if (crop) crops(crop, stageOf(p, crop), wet, !inSeason(crop, G.time?.season), f.lx, soil, f.lz);
+      if (crop) addPlants(crop, stageOf(p, crop), !inSeason(crop, G.time?.season), f.lx, soil, f.lz);
     }
     const next = F.nextSite?.(G) ?? -1;
     if (next >= 0) stakes(box, F.fits[next], baseY);
     mesh.geometry.dispose();
     mesh.geometry = parts.length ? mergeGeometries(parts, false) : new THREE.BufferGeometry();
-    for (const g of parts) g.dispose();
-    parts = [];
+    let start = 0;
+    for (const g of parts) {
+      if (g.userData.soil) soils.push({ ...g.userData.soil, start });
+      start += g.attributes.position.count;
+      g.dispose();
+    }
+    parts.length = 0;
     mesh.visible = !!mesh.geometry.attributes.position;
   }
 
@@ -295,7 +321,7 @@ export function createFarmView(world3d) {
       checkedAt = now;
       F.layout(G);
       const next = `${signature(G, F)}|${world3d.homeGroup.position.y.toFixed(3)}`;
-      if (next === sig) return;
+      if (next === sig) return updateSoil(G, F);
       sig = next;
       rebuild(G, F);
     },

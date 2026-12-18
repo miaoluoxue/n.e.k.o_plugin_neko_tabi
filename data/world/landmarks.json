@@ -35,19 +35,18 @@
   {
     "id": "lake_dock",
     "model": "dock",
-    "x": 260,
-    "z": 440,
+    "x": 250,
+    "z": 447,
     "scale": 1,
-    "rot": 0.5
+    "rot": 1.1781
   },
   {
     "id": "lake_boat",
     "model": "boat",
-    "x": 252,
-    "z": 448,
+    "x": 248.47,
+    "z": 450.7,
     "scale": 1,
-    "rot": 1.2,
-    "y": 0.15
+    "rot": 1.1781
   },
   {
     "id": "meadow_gazebo",
@@ -94,8 +93,8 @@
   {
     "id": "east_windmill",
     "model": "windmill",
-    "x": 2220,
-    "z": -440,
+    "x": 2188,
+    "z": -274,
     "scale": 1,
     "rot": 0.9,
     "ref": "windmill_hill"
@@ -112,8 +111,8 @@
   {
     "id": "south_farm",
     "model": "house",
-    "x": 1150,
-    "z": 250,
+    "x": 1204,
+    "z": 272,
     "scale": 1.2,
     "rot": -0.4,
     "ref": "farm_south"
@@ -148,8 +147,8 @@
   {
     "id": "sawmill",
     "model": "sawmill",
-    "x": 1890,
-    "z": -470,
+    "x": 1958,
+    "z": -238,
     "scale": 1,
     "rot": 2.9,
     "ref": "old_quarry"
@@ -166,41 +165,37 @@
   {
     "id": "east_pier",
     "model": "dock",
-    "x": 2360,
-    "z": 350,
+    "x": 2579.5,
+    "z": 709,
     "scale": 1,
-    "rot": 0,
-    "y": 0.2,
+    "rot": 1.9635,
     "ref": "sea_pier"
   },
   {
     "id": "east_boat",
     "model": "boat",
-    "x": 2355,
-    "z": 355,
+    "x": 2581.03,
+    "z": 712.7,
     "scale": 1,
-    "rot": 1.4,
-    "y": 0.15,
+    "rot": 1.9635,
     "ref": "sea_pier"
   },
   {
     "id": "south_pier",
     "model": "dock",
-    "x": -1200,
-    "z": 590,
+    "x": -1725.25,
+    "z": 398.5,
     "scale": 1,
-    "rot": 3.14,
-    "y": 0.2,
+    "rot": 0,
     "ref": "south_cove"
   },
   {
     "id": "south_boat",
     "model": "boat",
-    "x": -1195,
-    "z": 595,
+    "x": -1729.25,
+    "z": 398.5,
     "scale": 1,
-    "rot": 0.2,
-    "y": 0.15,
+    "rot": 0,
     "ref": "south_cove"
   }
 ]

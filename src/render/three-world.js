@@ -1,6 +1,5 @@
 // Three.js world slice: terrain, water, sky, props, avatars and wake particles.
 import { presentationTime } from '../photo/photo.js';
-import { mapCapture } from './world-map-capture.js';
 import { marketView } from './world-market.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -10,8 +9,9 @@ import { prepareCabinShell } from './cabin-shell.js';
 import { loadCabinGrain } from './cabin-materials.js';
 import { createCabinLighting } from './cabin-lighting.js';
 import { createCabinGarden } from './cabin-garden.js';
-import { createFalls } from './realms.js';
-import { reserveSites, addRealmSites } from './realm-sites.js';
+import { createFalls, realmMap } from './realms.js';
+import { reserveSites, addRealmSites, shorelineHeight } from './realm-sites.js';
+import { onRoute, routeAtlas, routeShader } from './route-atlas.js';
 import { createEdges } from './realm-edges.js';
 import { createHomeTerrain } from './home-terrain.js';
 import { createCabinAccents, createCozyLantern } from './cabin-accents.js';
@@ -267,6 +267,7 @@ export const world3dSystem = {
 
   async setup(G) {
     this.homeTerrain = null;
+    this.mapBase = null;
     this.canvas = document.getElementById('view');
     if (!this.canvas) throw new Error('missing canvas');
     const worldMode = new URLSearchParams(location.search).get('world');
@@ -344,7 +345,6 @@ export const world3dSystem = {
     if (!this.yuiRig) await this.loadCatgirlSprite(G);
     this.homeTerrain = createHomeTerrain(G, this.gardenLayout);
     this.homeTerrain?.sync(G.homestead?.site || G.world.data.home, !G.homestead?.packed);
-    this.homeTerrain?.attachMesh(this.terrain);
     this.placeHome(G);
     this.placeMarket(G);
     if (!this.refMode) {
@@ -375,6 +375,15 @@ export const world3dSystem = {
       }
     } else {
       this.updateSky(G);
+    }
+    if (this.homeTerrain && this.terrainTiles) {
+      const { maxRelief, lift } = this.gardenLayout.ground;
+      for (const tile of this.terrainTiles) {
+        this.homeTerrain.attachMesh(tile);
+        const { boundingBox, boundingSphere } = tile.geometry;
+        boundingBox.max.y += maxRelief + lift;
+        boundingBox.getBoundingSphere(boundingSphere);
+      }
     }
     if (G.world.expanded) {
       this.falls = createFalls(this.scene);
@@ -412,6 +421,8 @@ export const world3dSystem = {
         ? { pixelRatio: 1.25, shadowSize: 2048, bloom: true, viewDist: 1600 }
         : { pixelRatio: 1.5, shadowSize: 2048, bloom: true, viewDist: 2400 };
     this.broomFx?.setQuality(quality);
+    this.realmEdges?.setQuality(quality);
+    this.realmSites?.setQuality(quality);
     this.cabinLighting?.setQuality?.(quality);
     this.roomLighting?.setQuality?.(quality);
     this.cabinGarden?.setQuality?.(quality);
@@ -505,7 +516,10 @@ export const world3dSystem = {
     console.info('[world3d] reference world layer ready');
   },
 
-  ...mapCapture,
+  captureWorldMap() {
+    if (!this.G?.world?.heights) return null;
+    return this.mapBase ??= realmMap(this.G.world);
+  },
 
   referenceReserved(G) {
     const sites = [];
@@ -557,15 +571,23 @@ export const world3dSystem = {
       }
     }
     const idx = new Uint32Array((w - 1) * (h - 1) * 6);
+    const tiles = [], point = new THREE.Vector3();
+    const tileSize = 128;
     let k = 0;
-    for (let j = 0; j < h - 1; j++) {
-      for (let i = 0; i < w - 1; i++) {
-        const a = j * w + i;
-        const b = a + 1;
-        const c2 = a + w;
-        const d2 = c2 + 1;
-        idx[k++] = a; idx[k++] = c2; idx[k++] = b;
-        idx[k++] = b; idx[k++] = c2; idx[k++] = d2;
+    for (let z = 0; z < h - 1; z += tileSize) {
+      for (let x = 0; x < w - 1; x += tileSize) {
+        const endX = Math.min(x + tileSize, w - 1), endZ = Math.min(z + tileSize, h - 1);
+        const bounds = new THREE.Box3(), start = k;
+        for (let j = z; j <= endZ; j++) {
+          for (let i = x; i <= endX; i++) {
+            const a = j * w + i;
+            bounds.expandByPoint(point.fromArray(pos, a * 3));
+            if (i === endX || j === endZ) continue;
+            idx[k++] = a; idx[k++] = a + w; idx[k++] = a + 1;
+            idx[k++] = a + 1; idx[k++] = a + w; idx[k++] = a + w + 1;
+          }
+        }
+        tiles.push({ start, count: k - start, bounds });
       }
     }
     const geo = new THREE.BufferGeometry();
@@ -574,22 +596,47 @@ export const world3dSystem = {
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.terrain = new THREE.Mesh(geo, mat);
-    this.terrain.receiveShadow = true;
-    this.homeTerrain?.attachMesh(this.terrain);
-    this.scene.add(this.terrain);
+    if (G.world.expanded) {
+      this.routeClock = { value: 0 };
+      mat.onBeforeCompile = shader => {
+        shader.uniforms.rrAtlas = { value: routeAtlas() };
+        shader.uniforms.rrTime = this.routeClock;
+        shader.vertexShader = 'varying vec2 rrPosition;\n' + shader.vertexShader.replace(
+          '#include <begin_vertex>', '#include <begin_vertex>\nrrPosition = position.xz;');
+        shader.fragmentShader = routeShader + '\nuniform float rrTime;\nvarying vec2 rrPosition;\n' + shader.fragmentShader.replace(
+          '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = rrTint(diffuseColor.rgb, rrPosition, rrTime);');
+      };
+    }
+    this.terrainForward = new THREE.Vector3();
+    this.terrainMaterial = mat;
+    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    this.terrainTiles = tiles.map(({ start, count, bounds }) => {
+      const part = new THREE.BufferGeometry();
+      for (const key of ['position', 'normal', 'color']) part.setAttribute(key, geo.attributes[key]);
+      part.setIndex(geo.index);
+      part.setDrawRange(start, count);
+      part.boundingBox = bounds;
+      part.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+      const tile = new THREE.Mesh(part, mat);
+      tile.receiveShadow = true;
+      tile.customDepthMaterial = depth;
+      this.scene.add(tile);
+      return tile;
+    });
   },
 
   buildWater(G) {
-    const d = G.world.data;
-    const geo = new THREE.PlaneGeometry(d.bounds.x1 - d.bounds.x0, d.bounds.z1 - d.bounds.z0);
+    const { x0, x1, z0, z1 } = G.world.data.bounds;
+    const width = x1 - x0, depth = z1 - z0;
+    // World-sized triangles can leak water through the boat floor after depth interpolation.
+    const geo = new THREE.PlaneGeometry(width, depth, Math.ceil(width / 256), Math.ceil(depth / 256));
     geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshPhongMaterial({
       color: 0x5ea9c7, transparent: true, opacity: 0.78, shininess: 90,
       specular: 0xd7f4ff, depthWrite: false,
     });
     this.water = new THREE.Mesh(geo, mat);
-    this.water.position.set((d.bounds.x0 + d.bounds.x1) / 2, 0.08, (d.bounds.z0 + d.bounds.z1) / 2);
+    this.water.position.set((x0 + x1) / 2, 0.08, (z0 + z1) / 2);
     this.water.receiveShadow = true;
     this.scene.add(this.water);
   },
@@ -729,7 +776,7 @@ export const world3dSystem = {
       gltf.scene.traverse((o) => {
         if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true; }
       });
-      this.models[key] = { scene: gltf.scene, animations: gltf.animations, scale: meta.scale || 1 };
+      this.models[key] = { scene: gltf.scene, animations: gltf.animations, scale: meta.scale || 1, size: meta.size };
     }
     const pet = new THREE.Group();
     this.petRig = attachCharacter(pet, this.models.pet, this.models.pet?.scale, true);
@@ -775,7 +822,7 @@ export const world3dSystem = {
       const world = new THREE.Vector3(x, y, z);
       parent.localToWorld(world);
       const yaw = (parent.rotation?.y || 0) + rot;
-      this.G?.collision?.addModel(MODEL_IDS[key], world.x, world.y, world.z, scale, yaw);
+      this.G?.collision?.addModel(MODEL_IDS[key], world.x, world.y, world.z, scale / (src.scale || 1), yaw);
     }
     return obj;
   },
@@ -1134,8 +1181,9 @@ export const world3dSystem = {
     for (const item of items) {
       const src = this.models[item.model];
       if (!src) continue;
-      const y = Number.isFinite(item.y) ? item.y : G.world.heightAt(item.x, item.z);
-      const scale = (src.scale || 1) * (Number(item.scale) || 1);
+      const factor = Number(item.scale) || 1;
+      const y = shorelineHeight(G, item.model, item.x, item.z, factor) ?? G.world.heightAt(item.x, item.z);
+      const scale = (src.scale || 1) * factor;
       const obj = this.addClone(this.landmarksGroup, item.model, item.x, y, item.z, scale, Number(item.rot) || 0);
       if (obj) obj.userData.landmark = item.id;
     }
@@ -1150,8 +1198,11 @@ export const world3dSystem = {
     const nodes = G.teleport?.nodes || [];
     const landmarks = G.world?.landmarks || [];
     const scatter = {};
+    const sites = [];
+    if (G.world.expanded) reserveSites(sites);
     const isFree = (x, z, r = 0) => {
       if (G.world.isWater(x, z)) return false;
+      if (G.world.expanded && (onRoute(x, z, r) || sites.some(p => Math.hypot(p.x-x, p.z-z) < p.r+r))) return false;
       if (Math.hypot(x - homes.x, z - homes.z) < 28 + r) return false;
       if (town && Math.hypot(x - town.x, z - town.z) < 34 + r) return false;
       if (landmarks.some((item) => Math.hypot(x - item.x, z - item.z) < 9 + r)) return false;
@@ -1346,6 +1397,7 @@ export const world3dSystem = {
     if (G.titleOpen) { this.updateSky(G); return; }
     this.elapsed += dt;
     this.falls?.update(this.elapsed);
+    if (this.routeClock) this.routeClock.value = this.elapsed;
     if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && !G.journalOpen && !G.radialOpen && !G.photo?.drives?.() && !G.buildOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
     if (G.mode === 'avatar') G.player.moveYaw = this.yaw;
 
@@ -1353,15 +1405,7 @@ export const world3dSystem = {
     this.realmSites?.update(this.camera, this.elapsed);
     this.realmEdges?.update(this.camera);
     this.updateAvatars(G, dt);
-    if (this.keepers) for (const k of this.keepers) {
-      const phase = G.city.keeperPhase(k.shop, G);
-      k.figure.visible = phase !== 'rest';
-      const hour = G.time.secondsOfDay / 3600;
-      const offset = phase === 'setup' ? 2 * (hour - k.shop.hours[0]) : phase === 'closing' ? 2 * (hour - k.shop.hours[1]) : 0;
-      k.figure.position.x = offset * 2.5;
-      k.figure.position.z = -0.83 - Math.abs(offset) * 0.7;
-      k.figure.rotation.y = offset ? 1.1 : 0;
-    }
+    this.updateMarket(G);
     this.updateNodes(G, dt);
     this.updateHome(G);
     if (!this.gatherView) this.gatherView = createGatherView(this);
@@ -1388,6 +1432,15 @@ export const world3dSystem = {
 
   render(G) {
     if (!this.ready) return;
+    if (this.terrainTiles && this.scene.fog?.isFog) {
+      // Three.js linear fog uses view depth, not radial distance.
+      const forward = this.camera.getWorldDirection(this.terrainForward);
+      const limit = forward.dot(this.camera.position) + this.scene.fog.far;
+      for (const tile of this.terrainTiles) {
+        const { center, radius } = tile.geometry.boundingSphere;
+        tile.visible = forward.dot(center) - radius <= limit;
+      }
+    }
     const culling = !!this.cutaway?.active;
     const scenePass = this.ref?.G?.post?.pipe?.scenePass;
     const ao = scenePass?.ao;

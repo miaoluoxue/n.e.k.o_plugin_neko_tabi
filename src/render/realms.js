@@ -1,15 +1,20 @@
 // Lake, falling ribbons, foam and a height-derived map independent of camera LOD.
 import * as T from 'three';
 import { biomeAt, biomeInk } from '../world/biomes.js';
-import { waterLevel } from '../world/realms.js';
+import { lakes, waterLevel } from '../world/realms.js';
 
 export function createFalls(scene) {
   const group = new T.Group();
   group.name = 'twin-falls';
-  group.position.set(-400,0,-1010);
-  const lake = new T.Mesh(new T.PlaneGeometry(350,340).rotateX(-Math.PI/2),new T.MeshPhongMaterial({color:0x43b4bb,shininess:95,specular:0xb3ffff,side:T.DoubleSide}));
-  lake.position.set(0,116,-170);
-  group.add(lake);
+  const source = lakes.twin_falls;
+  group.position.set(source.x, 0, source.z + source.hd);
+  const water = new T.MeshPhongMaterial({color:0x43b4bb,shininess:95,specular:0xb3ffff,side:T.DoubleSide});
+  for (const [id, lake] of Object.entries(lakes)) {
+    const surface = new T.Mesh(new T.PlaneGeometry(lake.hw * 2, lake.hd * 2).rotateX(-Math.PI / 2), water);
+    surface.name = `lake:${id}`;
+    surface.position.set(lake.x - group.position.x, lake.level, lake.z - group.position.z);
+    group.add(surface);
+  }
   const texture = document.createElement('canvas');
   texture.width = texture.height = 256;
   const ctx = texture.getContext('2d');
@@ -25,13 +30,14 @@ export function createFalls(scene) {
   map.wrapT=T.RepeatWrapping;map.repeat.y=3;
   const flow=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide});
   const body=new T.MeshBasicMaterial({color:0x85d8e2,side:T.DoubleSide});
+  const drop = source.level + 2;
   for (const [center,width] of [[-13,27],[16,22]]) {
-    const geo=new T.PlaneGeometry(width,118,12,36);
+    const geo=new T.PlaneGeometry(width,drop,12,36);
     const p=geo.attributes.position;
     for(let i=0;i<p.count;i++) {
-      const t=Math.max(0,Math.min(1,(59-p.getY(i))/118));
+      const t=Math.max(0,Math.min(1,(drop/2-p.getY(i))/drop));
       const x=p.getX(i);
-      p.setXYZ(i,center+x*(1+0.18*t),116-118*t,17*Math.sqrt(t)+Math.sin(x*1.8)*t);
+      p.setXYZ(i,center+x*(1+0.18*t),source.level-drop*t,17*Math.sqrt(t)+Math.sin(x*1.8)*t);
     }
     geo.computeBoundingSphere();
     const curtain=new T.Mesh(geo,flow);curtain.position.z=0.25;
@@ -59,7 +65,7 @@ export function createFalls(scene) {
     o.scale.set(2+i%4,1+i%3,2+i%4);o.updateMatrix();foam.setMatrixAt(i,o.matrix);
   }
   group.add(foam);scene.add(group);
-  return { group, update(t) { map.offset.y=(t*0.66)%1;foam.position.y=0.5*Math.sin(t*3);lake.material.shininess=80+20*Math.sin(t*1.5); } };
+  return { group, update(t) { map.offset.y=(t*0.66)%1;foam.position.y=0.5*Math.sin(t*3);water.shininess=80+20*Math.sin(t*1.5); } };
 }
 
 export function realmMap(world) {

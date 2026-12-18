@@ -1,4 +1,11 @@
 // Four Realms surface zones shared by scatter, gathering and the relief map.
+import { lakes } from './realms.js';
+
+const prairie = { west: -1800, east: 1750, north: 2320 };
+const lakeMask = Object.values(lakes).map(({ x, z, hw, hd, level }) =>
+  `step(abs(rp.x - (${x}.0)),${hw}.0)*step(abs(rp.y - (${z}.0)),${hd}.0)*(1.-step(${level}.0,rh))`
+).join(' + ');
+
 export function biomeAt(x, z, h) {
   if (h <= 0) return 'water';
   if (h > 418 + 26*Math.sin(x/180) || z < -3620 + Math.min(h,350)*1.45 + 90*Math.sin(x/390)) return 'snow';
@@ -6,7 +13,7 @@ export function biomeAt(x, z, h) {
   if (x > 570 && x < 1510 && z > -120 && z < 670 && h < 30) return 'marsh';
   if (h < 14 && (z > 1850 || x > 2800)) return 'sand';
   if (x < -1930 && z > 1780 && z < 5300) return 'fir';
-  if (z > 2320 && x > -1800 && x < 1750) return 'prairie';
+  if (z > prairie.north && x > prairie.west && x < prairie.east) return 'prairie';
   return 'temperate';
 }
 
@@ -23,8 +30,10 @@ function masks(p, height) {
   float wetland = (1.-smoothstep(.76,1.12,length((rp-vec2(1030.,240.))/vec2(535.,485.))))*(1.-smoothstep(12.,37.,rh));
   float coast = max(smoothstep(1720.,2070.,rp.y),smoothstep(2550.,3040.,rp.x))*(1.-smoothstep(9.,19.,rh));
   float firs = (1.-smoothstep(-2240.,-1780.,rp.x))*smoothstep(1500.,2100.,rp.y)*(1.-smoothstep(5000.,5600.,rp.y));
-  float plain = smoothstep(2100.,2600.,rp.y)*(1.-smoothstep(1450.,1920.,abs(rp.x)));
-  float lakeBed = step(abs(rp.x+400.),175.)*step(abs(rp.y+1180.),170.)*(1.-step(116.,rh));
+  float plain = smoothstep(${prairie.north-250}.,${prairie.north+250}.,rp.y)
+    *smoothstep(${prairie.west-235}.,${prairie.west+235}.,rp.x)
+    *(1.-smoothstep(${prairie.east-235}.,${prairie.east+235}.,rp.x));
+  float lakeBed = ${lakeMask};
   `;
 }
 

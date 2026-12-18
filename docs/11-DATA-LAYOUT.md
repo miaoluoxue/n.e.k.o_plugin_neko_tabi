@@ -17,6 +17,7 @@ data/
   world/
     world-slice.json
     realms.i16
+    lakes.json                  # shared lake footprints and water levels
     terrain.bin                 # retained legacy terrain; not loaded by default
     teleports.json
     discoveries.json
@@ -41,6 +42,7 @@ data/
     title-lines.zh-CN.json
 ```
 
+- 发布包只携带主游戏高程 `realms.i16`，旧 `terrain.bin` 仅在源码仓库保留。区域和地图范围来自 `world-slice.json`，传送点只从 `teleports.json` 读取。修改传送坐标时须复核平台整平范围及已发布地形。用 `python -m pip install -r tools/requirements-terrain.txt` 安装离线烘焙依赖；CI 在临时目录试烘焙，独立核对发布包内正式地形的尺寸和内容，避免试烘焙覆盖已发布采样。
 - `world/`：主地图高程 `realms.i16`（由 `tools/bake-realms.py` 生成，不手改）、切片元数据、39 个传送节点/发现记录、地标、四季天气和野外采集规则；`terrain.bin` 是旧轻量地形数据，不作为默认世界输入。
 - `core/`：跨系统契约数据；`events.json` 登记所有前端事件名，新增事件必须同步登记，测试会检查。
 - `assets/majo/`：从参考项目裁出的原版世界素材（雕塑岩石、灯笼、地标件、风车、小船、神社贴图）与精简 `manifest.json`，只给 `src/render/reference-assets.js` 读取；角色模型、角色贴图与音频不在此目录。
@@ -75,7 +77,7 @@ data/
 `data/world/world-slice.json` 的区域与传送节点：
 
 - `regions[]`：`id`、显示名、圆心 `x/z`、半径 `r` 与地表类型 `kind`；`ref` 记录它对应的参考项目 `POI` 或 `custom`（Nekotabi 自建锚点）。
-- `teleports[]` 与 `teleports.json` 必须同名同位；每个节点都要落在自己的 `region` 圆内，`ref` 记录对应的参考 `ANCHORS` id。
+- `teleports.json` 是传送节点的唯一名录，`world-slice.json` 不再保存副本。每个节点都要落在自己的 `region` 圆内，落点可与区域中心不同；`ref` 记录对应的参考 `ANCHORS` id。
 - `data/economy/shops.json` 的 `region` / `x` / `z` 同样要落在区域圆内，测试会检查三份数据是否一致。
 
 `data/world/seasons.json`：

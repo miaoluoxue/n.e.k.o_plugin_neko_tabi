@@ -1,7 +1,7 @@
 // Full-screen world map: cached top-down base, markers, fog and pan/zoom.
 import { panelBlocked } from './panels.js';
 import { getActor } from '../core/actors.js';
-const DEFAULT_BOUNDS = { x0: -2450, z0: -2450, x1: 2450, z1: 2450 };
+import { realmBounds } from '../world/realms.js';
 
 const REGION_TINT = {
   water: 'rgba(112, 164, 190, .55)',
@@ -21,7 +21,7 @@ const TYPE_KEY = {
 export function boundsOf(G) {
   const b = G?.world?.data?.bounds;
   if (b && Number.isFinite(b.x0) && Number.isFinite(b.x1)) return b;
-  return DEFAULT_BOUNDS;
+  return realmBounds;
 }
 
 export function worldToMap(x, z, bounds, size) {
@@ -244,7 +244,7 @@ export function createWorldMap(G, { onClose } = {}) {
   function ensureBase() {
     if (base) return;
     if (title) title.textContent = G.t('map.drawing');
-    const captured = G.world3d?.captureWorldMap?.(1536);
+    const captured = G.world3d?.captureWorldMap?.();
     base = captured || fallbackBase(G, boundsOf(G), 768);
     refreshMarkers(true);
     if (title) title.textContent = G.t(titleKey());

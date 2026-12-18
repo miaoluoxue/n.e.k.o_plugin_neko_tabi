@@ -1045,9 +1045,9 @@ test('regions, teleports, shops and discoveries share one anchor layout', () => 
     const region = regions.get(id);
     return !!region && Math.hypot(x - region.x, z - region.z) <= region.r;
   };
+  assert.equal(new Set(teleports.map(node => node.id)).size, teleports.length);
+  assert.equal(teleports.length, regions.size);
   for (const node of teleports) {
-    assert.equal(worldSlice.teleports.find((n) => n.id === node.id)?.x, node.x, node.id);
-    assert.equal(worldSlice.teleports.find((n) => n.id === node.id)?.z, node.z, node.id);
     assert.ok(inside(node.region, node.x, node.z), `${node.id} sits inside ${node.region}`);
   }
   for (const shop of shops) assert.ok(inside(shop.region, shop.x, shop.z), shop.id);
@@ -1560,7 +1560,7 @@ test('world map projects world coordinates into the cached base and back', () =>
   const p = worldToMap(37, -12, b, 1024);
   const w = mapToWorld(p.x, p.y, b, 1024);
   assert.ok(Math.abs(w.x - 37) < 1e-9 && Math.abs(w.z + 12) < 1e-9);
-  assert.deepEqual(boundsOf({}), { x0: -2450, z0: -2450, x1: 2450, z1: 2450 });
+  assert.deepEqual(boundsOf({}), worldSlice.bounds);
   assert.deepEqual(boundsOf({ world: { data: { bounds: b } } }), b);
 });
 

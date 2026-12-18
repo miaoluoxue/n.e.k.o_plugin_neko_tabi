@@ -1,5 +1,6 @@
 // Adapter: reference majo world layer on the game's renderer, scene and camera.
 import * as THREE from 'three';
+import { lakes } from '../world/realms.js';
 import {
   G as R, world as refWorld, skySystem, terrainSystem, floraSystem, landformsSystem, lifeSystem, structuresSystem,
   setStrings, useLocale,
@@ -115,9 +116,13 @@ export async function initReferenceWorld({ field, renderer, scene, camera, focus
   R.world = refWorld;
   R.player = { pos: new THREE.Vector3().copy(focus || camera.position), hidden: false };
 
+  const waterBodies = Object.values(lakes);
   const baseReserved = refWorld.isReserved.bind(refWorld);
   refWorld.isReserved = (x, z, pad = 0) => {
-    if (field && x > -580 && x < -220 && z < -991 && z > -1360) return true;
+    if (field) for (const lake of waterBodies) {
+      const spill = lake === lakes.twin_falls ? 19 : 5;
+      if (Math.abs(x - lake.x) < lake.hw + 5 && z > lake.z - lake.hd - 10 && z < lake.z + lake.hd + spill) return true;
+    }
     if (baseReserved(x, z, pad)) return true;
     for (const site of reserved) {
       if (Math.hypot(x - site.x, z - site.z) < site.r + pad) return true;

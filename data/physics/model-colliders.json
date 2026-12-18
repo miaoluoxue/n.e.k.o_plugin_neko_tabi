@@ -40,7 +40,7 @@
   "catgirl": { "shape": "none" },
   "bld_market_stand": { "shape": "box" },
   "bld_market_stalls": { "shape": "box" },
-  "bld_dock": { "shape": "platform", "top": 0.36, "thick": 0.3 },
+  "bld_dock": { "shape": "platform", "hw": 1.15, "hd": 1.31, "top": 3.303, "thick": 0.16 },
   "bld_windmill": { "shape": "box" },
   "bld_gazebo": { "shape": "posts", "radius": 0.22, "height": 3.5 },
   "bld_bell_tower": { "shape": "box" },

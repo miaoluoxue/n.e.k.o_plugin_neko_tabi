@@ -1,8 +1,10 @@
 // Recycle deterministic patches of small scenery around the camera.
 import * as T from 'three';
 import { biomeAt } from '../world/biomes.js';
+import { onRoute } from './route-atlas.js';
+import { creeks } from '../world/realm-routes.js';
 
-const SIZE = 64, R = 2, SIDE = 2 * R + 1, LIMIT = 1280;
+const SIZE = 64, SIDE = 5, LIMIT = 1280;
 const tones = {
   ice: [0x7ac9e4, 0x459ec6, 0xb7ebf8], shale: [0x484d64, 0x60748e],
   ochre: [0xb35633, 0xd67844, 0x924531, 0xe39a63],
@@ -19,21 +21,62 @@ function stream(i, j) {
   };
 }
 
-export function fillPatch(world, i, j, reserved, emit) {
+const creekBanks = new Map();
+for(const line of Object.values(creeks)) {
+  const random=stream(line[0][0],line[0][1]);
+  for(let k=1;k<line.length;k++) {
+    const [ax,az]=line[k-1], [bx,bz]=line[k];
+    const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+    for(let d=random()*1.8;d<length;d+=.7+random()*2.2) {
+      const side=random()<.5?-1:1,across=side*(1.34+random()*.94);
+      const x=ax+(dx*d-dz*across)/length,z=az+(dz*d+dx*across)/length;
+      const key=Math.floor(x/SIZE)*256+Math.floor(z/SIZE);
+      if(!creekBanks.has(key)) creekBanks.set(key,[]);
+      creekBanks.get(key).push({x,z,turn:Math.atan2(-dz,dx),seed:Math.floor(random()*4294967296)});
+    }
+  }
+}
+
+export function fillPatch(world, i, j, reserved, emit, low = false) {
+  const limit = low ? LIMIT / 2 : LIMIT;
+  const candidates = low ? 38 : 76;
   const position = stream(i, j);
   let rand;
   const pick = colors => colors[Math.floor(rand() * colors.length)];
   const at = (x,z) => world.heightAt(x,z);
   let count = 0;
   function add(x,y,z,w,h,d,tilt,turn,color) {
-    if (count >= LIMIT) return;
+    if (count >= limit) return;
     emit(count++, x,y,z,w,h,d,tilt,turn,color);
   }
-  for (let k = 0; k < 76; k++) {
+  const bank=creekBanks.get(i*256+j);
+  if(bank) for(const {x,z,turn,seed} of bank) {
+    if(reserved.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+1)) continue;
+    const y=at(x,z);
+    if(y<world.waterAt(x,z)+.16) continue;
+    rand=stream(seed,j);
+    const sand=biomeAt(x,z,y)==='sand';
+    const stones=1+Math.floor(rand()*4);
+    for(let a=0;a<stones;a++) {
+      const offset=(rand()-.5)*1.45;
+      const X=x+Math.cos(turn)*offset,Z=z-Math.sin(turn)*offset;
+      const Y=at(X,Z),r=.085+rand()**2*.37;
+      if(Y<world.waterAt(X,Z)+.12) continue;
+      add(X,Y+.025,Z,r*1.35,r*.62,r,.08,turn+rand()*.75,pick(sand?tones.shell:tones.gravel));
+    }
+    if(rand()<.45) {
+      const h=.25+rand()*(sand ? .32 : .57);
+      for(let a=-1;a<=1;a++) {
+        const height=h*(1-.18*Math.abs(a));
+        add(x+a*.08,y+height*.41,z,.044,height*.56,.071,-a*.39,turn,pick(tones.reed));
+      }
+    }
+  }
+  for (let k = 0; k < candidates && count < limit; k++) {
     const x = (i + position()) * SIZE, z = (j + position()) * SIZE;
     if (Math.abs(x) > 7345 || Math.abs(z) > 7345) continue;
     const y = at(x,z), above = y - world.waterAt(x,z);
-    if (above < 0.1 || reserved.some(p => Math.hypot(p.x-x,p.z-z) < p.r+3)) continue;
+    if (above < 0.1 || onRoute(x,z,1.6) || reserved.some(p => Math.hypot(p.x-x,p.z-z) < p.r+3)) continue;
     const zone = biomeAt(x,z,y);
     if (zone === 'temperate' || zone === 'water') continue;
     rand = stream(i * 83 + k, j);
@@ -57,8 +100,8 @@ export function fillPatch(world, i, j, reserved, emit) {
         if(Y<.18) continue;
         add(X,Y+.02,Z,r*1.4,r*.56,r,0,rand()*6,r<.18?pick(tones.shell):pick(tones.gravel));
       }
-    } else if (zone === 'marsh' && above<6 && slope<.6) {
-      for(let a=0;a<11;a++) {
+    } else if (zone === 'marsh' && above<6 && slope<.6 && stripe>.6) {
+      for(let a=0;a<8 && count+3<=limit;a++) {
         const X=x+rand()*3-1.5,Z=z+rand()*2-1,Y=at(X,Z),h=.74+rand()*.89;
         if(Y<-.12) continue;
         add(X,Y+h*.45,Z,.035,h*.67,.035,0,0,pick(tones.reed));
@@ -105,8 +148,20 @@ export function createEdges(G, scene, reserved) {
   }
   const home = {x:0,z:0,r:26};
   const keep = [...reserved,home];
-  const mod = a => ((a%SIDE)+SIDE)%SIDE;
-  return {root, update(camera) {
+  let side = SIDE;
+  const mod = a => ((a%side)+side)%side;
+  function setQuality(quality) {
+    const next = quality === 'low' || quality === 'mobile' ? 3 : SIDE;
+    if (side === next) return;
+    side = next;
+    lastX = NaN;
+    for (const block of blocks) {
+      block.i = NaN;
+      block.mesh.visible = false;
+      block.mesh.count = 0;
+    }
+  }
+  return {root, setQuality, update(camera) {
     const p=camera.position;
     root.visible = p.y - Math.max(G.world.heightAt(p.x,p.z),G.world.waterAt(p.x,p.z)) < 155;
     if (!root.visible) return;
@@ -116,11 +171,12 @@ export function createEdges(G, scene, reserved) {
     if(cx===lastX && cz===lastZ && !moved) return;
     homeX=site?.x;homeZ=site?.z;home.x=homeX??Infinity;home.z=homeZ??Infinity;
     lastX=cx;lastZ=cz;
-    for(let i=cx-R;i<=cx+R;i++) for(let j=cz-R;j<=cz+R;j++) {
-      const block=blocks[mod(i)*SIDE+mod(j)];
+    const radius = (side - 1) / 2;
+    for(let i=cx-radius;i<=cx+radius;i++) for(let j=cz-radius;j<=cz+radius;j++) {
+      const block=blocks[mod(i)*side+mod(j)];
       if (!moved && i===block.i && j===block.j) continue;
       block.i=i;block.j=j;target=block.mesh;
-      target.count=fillPatch(G.world,i,j,keep,emit);
+      target.count=fillPatch(G.world,i,j,keep,emit,side < SIDE);
       target.visible=target.count>0;
       if(!target.visible) continue;
       target.instanceMatrix.needsUpdate=true;target.instanceColor.needsUpdate=true;

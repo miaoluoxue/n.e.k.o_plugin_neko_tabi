@@ -207,7 +207,10 @@ for (const [id, p] of Object.entries(JOURNEY_POI)) {
   p.major = "sun";
 }
 import { biomeAt, snowMask, groundTint, fieldTint, flowerMask } from '../../src/world/biomes.js';
-var nekoRealms = new URLSearchParams(globalThis.location?.search || '').get('world') === 'realms';
+import { routeAtlas, routeLookup, routeShader, onRoute } from '../../src/render/route-atlas.js';
+import { expanded as fourRealmsDefault } from '../../src/world/realms.js';
+var nekoRealms = new URLSearchParams(globalThis.location?.search || '').get('world') === 'realms' ||
+  (fourRealmsDefault && !globalThis.location?.pathname?.endsWith('/ref-world.html'));
 var FIELD_LIMIT = nekoRealms ? 7350 : 2450;
 function journeyIndoor(x, z, pad2 = 0) {
   return Math.abs(x - 2220) < 10 + pad2 && Math.abs(z - 48) < 9 + pad2 || Math.abs(x - 2055) < 10 + pad2 && Math.abs(z + 35) < 10 + pad2;
@@ -440,7 +443,7 @@ var POI = {
   shrine: { id: "shrine", x: -540, z: 40, r: 40, h: 30, major: "sun" },
   training: { id: "training", x: -600, z: -22, r: 24, h: 19, major: "sun" },
   village: { id: "village", x: -455, z: 150, r: 75, h: 9, major: "sun" },
-  sunhill: { id: "sunhill", x: -620, z: -140, r: 90, major: "sun" },
+  sunhill: { id: "sunhill", x: nekoRealms ? -621 : -620, z: nekoRealms ? -143 : -140, r: 90, major: "sun" },
   southcape: { id: "southcape", x: -380, z: 560, r: 60, major: "sun" },
   windshrine: { id: "windshrine", x: -20, z: -540, r: 14, h: 176, major: "sun" },
   spring: { id: "spring", x: -150, z: -250, r: 26, major: "dusk" },
@@ -503,7 +506,7 @@ var ANCHORS = {
   village_farmer: { x: -430, z: 172, face: 0 },
   village_dango: { x: -444, z: 132, face: 0 },
   village_save: { x: -462, z: 140, face: 0 },
-  sunhill_painter: { x: -620, z: -140, face: 0 },
+  sunhill_painter: { x: POI.sunhill.x, z: POI.sunhill.z, face: 0 },
   // 狐火之里
   fox_elder: { x: -70, z: 84, face: 0 },
   fox_mother: { x: -84, z: 100, face: 0 },
@@ -5019,9 +5022,10 @@ for (const [x, z, angle, length, width, height] of ROUTE_RELIEF) {
   }
 }
 function riverDist(x, z) {
+  if (G.realmField?.riverDist) return G.realmField.riverDist(x, z);
   let d = Infinity;
   for (const r of RIVERS) d = Math.min(d, distToPolyline(x, z, r.pts));
-  return Math.min(d, G.realmField?.riverDist?.(x, z) ?? Infinity);
+  return d;
 }
 function roadDist(x, z) {
   let d = Infinity;
@@ -5543,13 +5547,15 @@ function raycastGround(origin, dir, maxDist, step = 0.75) {
   return maxDist;
 }
 function isWater(x, z) {
+  if (G.realmField) return G.realmField.isWater(x, z);
   return heightAt(x, z) < SEA_LEVEL - 0.9;
 }
 function sample(x, z) {
   const h = heightAt(x, z);
-  return { h, veil: veilAt(x, z), slope: slopeAt(x, z), road: roadDist(x, z), river: riverDist(x, z), region: regionAt(x, z), water: h < SEA_LEVEL };
+  return { h, veil: veilAt(x, z), slope: slopeAt(x, z), road: roadDist(x, z), river: riverDist(x, z), region: regionAt(x, z), water: G.realmField ? G.realmField.isWater(x, z) : h < SEA_LEVEL };
 }
 function isReserved(x, z, pad2 = 0) {
+  if (G.realmField && onRoute(x, z, pad2)) return true;
   if (bellPaving(x, z, 2 + pad2) || journeyIndoor(x, z, 2 + pad2) || roadDist(x, z) < 3.2 + pad2) return true;
   for (const key3 of ["hometown", "trial", "practice"]) {
     const p = JOURNEY_POI[key3];
@@ -6537,6 +6543,7 @@ var terrainGLSL = GROUND_TINT_GLSL + plotGLSL + /* glsl */
 `
 uniform vec4 trGust;   // wind direction xz, strength (0.15..1.6), grass time: the grass's travelling sheen
 uniform sampler2D trData;
+${nekoRealms ? routeShader : ""}
 uniform sampler2D trScorch;
 uniform sampler2D trNoise;
 uniform float trTime;
@@ -7179,6 +7186,7 @@ vec2 dn = (dAcc.xy * 2.0 - 1.0) * 0.55 * trNK * (1.0 - uw);
 trNW = normalize(trNW + vec3(dn.x, 0.0, dn.y));
 
 ${nekoRealms ? groundTint : ""}
+${nekoRealms ? "trCol = rrTint(trCol, trP.xz, trTime);" : ""}
 diffuseColor.rgb *= trCol;
 
 // ---- emission: night glow veins, embers of fresh burns, moonlit sheen, snow sparkle
@@ -7218,6 +7226,7 @@ function createTerrainMaterial({ data, noise, scorch, detail, quality = "high" }
   const settle = SETTLE.map(([id, w]) => new THREE18.Vector4(POI[id].x, POI[id].z, POI[id].id === "palace" ? 54 : POI[id].r, w));
   const uniforms = {
     trData: { value: data },
+    ...(nekoRealms ? { rrAtlas: { value: routeAtlas() } } : {}),
     trScorch: { value: scorch },
     trNoise: { value: noise },
     trTime: { value: 0 },
@@ -17907,7 +17916,7 @@ vec3 gPos=vec3(0.0,-1.e4,0.0),gNrm=vec3(0.,1.,0.);
   float islands=gN(root/15.+.74).r;
   float bloomCover=smoothstep(.10,.73,.14+ .70*ribbon +.31*islands+.18*wet-.10*forest);
   float grow=gAerial*fade*smoothstep(.19,.73,amount)*smoothstep(tile*.44+.035,tile*.44+.25,bloomCover);
-${nekoRealms ? flowerMask : ""}
+${nekoRealms ? flowerMask + "\n  grow *= rrGrowth(root);" : ""}
   if(grow>.015) {
     float spike=max(wet*.84,forest*(1.-.70*dusk))*(1.-night*.55);
     float stature=mix(.94,1.18,wet)+.10*dusk-.035*forest;
@@ -18506,6 +18515,7 @@ var GROUND_U = (
   /* glsl */
   `
 uniform sampler2D gData;
+${nekoRealms ? routeLookup : ""}
 uniform sampler2D gNoise;
 uniform sampler2D gScorch;
 uniform vec4 gVeil;
@@ -18654,7 +18664,7 @@ GG gGround(vec2 root, bool flower) {
   vec2 homeEdge=abs(root-vec2(2220.,48.))-vec2(9.,9.);
   vec2 cabinEdge=abs(root-vec2(2055.,-35.))-vec2(9.,9.);
   amt*=smoothstep(0.,1.,max(homeEdge.x,homeEdge.y))*smoothstep(0.,1.,max(cabinEdge.x,cabinEdge.y));
-${nekoRealms ? fieldTint : ""}
+${nekoRealms ? fieldTint + "\n  amt *= rrGrowth(root);" : ""}
   o.col = col; o.amt = amt; o.h = h; o.hgt = hgt; o.land = vec3(wSun, wDusk, wNight); o.hill = hillW;
   o.crop = crop; o.cropK = cropK; o.tn = tn; o.sc = sc; o.n = vec4(n1, n2, n3, n4); o.litter = litter;
   return o;
@@ -18949,6 +18959,7 @@ function createGrass(G2) {
     ...plantWake,
     gAerial: { value: 1 },
     gData: { value: TR.dataTexture },
+    ...(nekoRealms ? { rrAtlas: TU.rrAtlas } : {}),
     gNoise: { value: TR.noiseTexture },
     gScorch: TU.trScorch || { value: TR.scorchLayer?.tex },
     gTime: { value: 0 },
@@ -18977,6 +18988,7 @@ function createGrass(G2) {
   }
   const fieldU = {
     gData: shared.gData,
+    ...(nekoRealms ? { rrAtlas: shared.rrAtlas } : {}),
     gNoise: shared.gNoise,
     gScorch: shared.gScorch,
     gVeil: shared.gVeil,
@@ -38834,6 +38846,7 @@ async function standIn(obj, dist, cut, statics) {
 var cullK = () => G.quality?.mobile ? 0.7 : 1;
 var casters = [];
 var SHADOW_R = 80;
+import { optimizeStreetBlocks } from "../../src/render/street-blocks.js";
 function collectCasters(root) {
   const sph = new THREE95.Sphere();
   root.updateMatrixWorld(true);
@@ -39028,7 +39041,13 @@ var structuresSystem = {
     S6.culls = culls;
     S6.shadowProxies = proxies;
     try {
-      for (const id in S6.places) if (S6.places[id].group) collectCasters(S6.places[id].group);
+      for (const id in S6.places) {
+        const group = S6.places[id].group;
+        if (!group) continue;
+        await optimizeStreetBlocks(group, ctx.step);
+        await ctx.step("street:" + id);
+        collectCasters(group);
+      }
       for (const set of [S6.stoneLanterns, S6.greatLanterns, S6.chests]) for (const k in set) if (set[k]?.group) collectCasters(set[k].group);
       for (const c of S6.crystalPedestals) if (c?.group) collectCasters(c.group);
     } catch (e) {

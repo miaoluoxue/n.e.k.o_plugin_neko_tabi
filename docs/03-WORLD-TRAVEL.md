@@ -141,10 +141,9 @@ TeleportNode {
 
 ```text
 data/world/world-slice.json
-  bounds, step, width, height, regions[], home, spawn, teleports[],
-  activeRadius
-data/world/terrain.bin
-  Float32 little-endian heights, row-major, width × height
+  bounds, step, width, height, regions[], home, spawn
+data/world/realms.i16
+  Int16 little-endian heights, 1/16 m, row-major, width × height
 data/world/teleports.json
   teleport node catalog
 data/world/discoveries.json
@@ -157,17 +156,17 @@ data/catgirl/activities.json
   activity catalog, locations, durations, needs deltas, seasonal tags
 ```
 
-`data/world/world-slice.json` 定义整合地图边界、1471 × 1471 / 10 m 网格、home/spawn、39 个区域和各区 POI；默认高程文件为 `data/world/realms.i16`（Int16、1/16 m 精度），`terrain.bin` 仅为旧轻量地形数据，不是当前默认大地图。`data/world/teleports.json` 与 `world-slice.json` 中的 39 个传送节点保持同名同位；`discoveries.json` 有对应的 39 条地点发现记录，`landmarks.json` 提供 23 个补充地标。原始数组、河网、水位与四境生物群系分别由 `src/world/realms.js` 和 `src/world/biomes.js` 提供。
+`data/world/world-slice.json` 定义整合地图边界、1471 × 1471 / 10 m 网格、home/spawn、39 个区域和各区 POI；默认高程文件为 `data/world/realms.i16`（Int16、1/16 m 精度），`terrain.bin` 仅为旧轻量地形数据，不是当前默认大地图。`data/world/teleports.json` 是 39 个传送节点的唯一名录，节点通过 `region` 引用区域，区域中心与传送落点可以不同；`discoveries.json` 有对应的 39 条地点发现记录，`landmarks.json` 提供 23 个补充地标。原始数组、河网、水位与四境生物群系分别由 `src/world/realms.js` 和 `src/world/biomes.js` 提供。
 
 ## 四境 v2 主地图整合（默认世界）
 
-四境总图04是 Nekotabi 唯一默认主地图，14.7 km × 14.7 km 地形取代旧 4.9 km 默认底图；游戏仍走原版主流程，沿用原存档 key、地点发现、传送、建屋和经济玩法，不再提供独立试玩入口或专用存档。home `(300,292)`、spawn `(300,314)`、原 POI、城市建筑、村落、商店与地标都保留在原世界坐标上。majo `structuresSystem` 继续完整初始化；区域地貌通过高度场与区域数据扩展，不以新场景覆盖原建筑组。
+四境总图04是 Nekotabi 唯一默认主地图，14.7 km × 14.7 km 地形取代旧 4.9 km 默认底图；游戏仍走原版主流程，沿用原存档 key、地点发现、传送、建屋和经济玩法，不再提供独立试玩入口或专用存档。home `(300,292)`、spawn `(300,314)`、原城镇、村落和商店沿用原世界坐标。四境的山丘画家与所在山丘共用干岸锚点，较原位置向西 1 米、向北 3 米；独立参考页沿用原坐标。旧轻量地图的码头、船只及涉水建筑改用实测岸线和干地，传送点保持不变。majo `structuresSystem` 继续完整初始化；区域地貌通过高度场与区域数据扩展，不以新场景覆盖原建筑组。
 
 高程文件为 `data/world/realms.i16`（1471 × 1471、10 m 采样、Int16 按 1/16 m 解码），`tools/bake-realms.py` 负责重烘焙。参考 renderer 通过 `R.realmField` 使用与 Nekotabi 世界查询相同的高度和水道数据；原 majo `neko.gz` 缓存仍供不注入扩展高度场的参考验证场景使用。旧 `nekotabi.save.v3` 存档键不变，当前 schema 为 v4，旧进度沿原迁移逻辑读取。
 
 总图区域完整保留：冰斗湖、白脊山脉、星霜雪原、赤壁峡谷、云庭主岛、翠峰台地、潮汐内湾、长风丘陵、雾杉大岭、雾杉林海、绒花草原、珊瑚浅海、环礁潟湖、月牙长沙滩、芦苇水乡；地标/区域名同时包含双瀑谷、白脊雪峰、南海珊瑚洲、芦花水岸、金风草原、贝壳沙滩。原有钟城、灯镇、海风镇、麦香村、铃火村、神社、镜湖与小屋名称均保留。中文/英文名称分别来自 `locales/zh-CN.json` 与 `locales/en.json`。
 
-主河道和三条支溪从高山穿过原城市及芦苇水乡，连入海湾；河床、水面、地形着色、河道距离遮罩、采集与降落/涉水规则共享总图世界坐标。海洋使用 `y=0`，冰斗湖与双瀑上游保留 `y=116` 独立水位。各区域补充了与地貌相配的建筑与六处四境地标，布置使用现有模型素材；原建筑碰撞、LOD、阴影和交互仍由原系统负责。
+主河道和三条支溪从高山穿过原城市及芦苇水乡，连入海湾；河床、水面、地形着色、河道距离遮罩、采集与降落/涉水规则共享总图世界坐标。海洋使用 `y=0`，冰斗湖与双瀑上游保留 `y=116` 独立水位。`data/world/lakes.json` 统一记录两个高湖的中心、半宽、半深和水位，供高度查询、渲染、草花避让和离线烘焙使用。冰斗湖水面止于天然山脊，瞭望塔在南岸干地，传送点仍在原来的东岸高地。各区域补充了与地貌相配的建筑与八处四境地标，布置使用现有模型素材；原建筑碰撞、LOD、阴影和交互仍由原系统负责。
 
 专项自动化覆盖地图边界/区域/传送/发现关系、河网、原建筑系统、家园与旧存档契约、双语名称、采集密度及新旧地标。自动化测试通过不等于完成真实 WebGL 视觉与硬件性能验收；后者仍需在目标设备检查。
 

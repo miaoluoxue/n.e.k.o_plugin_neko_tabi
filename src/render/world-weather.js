@@ -62,7 +62,7 @@ export const weatherView = {
     setGray(this.sun.color, mood.flat.sun, mood.gray * 0.3);
     this.sun.intensity = mix(0.3, 2.1, mood.day) * weather.sun;
     this.renderer.toneMappingExposure = weather.exposure * (0.92 + 0.08 * mood.day) * (this.userExposure ?? 1);
-    if (this.terrain?.material) this.terrain.material.color.setHex(season.tint);
+    this.terrainMaterial?.color.setHex(season.tint);
     this.stars.visible = mood.night > 0.18 && weather.stars > 0.02;
     if (this.stars.visible) {
       this.stars.material.opacity = Math.min(weather.stars, mood.starOpacity);

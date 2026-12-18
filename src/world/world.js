@@ -19,10 +19,10 @@ export const worldSystem = {
     if (!metaRes.ok) throw new Error(`world-slice.json: ${metaRes.status}`);
     this.data = await metaRes.json();
     this.expanded = expanded;
-    const binRes = await fetch(expanded ? 'data/world/realms.i16' : 'data/world/terrain.bin');
-    if (!binRes.ok) throw new Error(`terrain.bin: ${binRes.status}`);
+    const binRes = await fetch('data/world/realms.i16');
+    if (!binRes.ok) throw new Error(`realms.i16: ${binRes.status}`);
     const bytes = await binRes.arrayBuffer();
-    this.heights = expanded ? loadRealms(this.data, bytes) : new Float32Array(bytes);
+    this.heights = loadRealms(this.data, bytes);
     localizeRecords(G, this.data.regions, 'region');
     try {
       const res = await fetch('data/world/discoveries.json');

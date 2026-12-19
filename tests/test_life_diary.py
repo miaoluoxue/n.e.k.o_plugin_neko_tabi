@@ -85,16 +85,22 @@ class PluginTest(unittest.TestCase):
         self.plugin.ctx = SimpleNamespace()
         self.plugin.logger = Mock()
 
-    def test_static_ui_revalidates_cached_assets(self):
-        (self.root / 'dist').mkdir()
-        (self.root / 'dist/index.html').touch()
+    def test_static_ui_only_caches_versioned_builds_long_term(self):
+        dist = self.root / 'dist'
+        dist.mkdir()
         self.plugin.config_dir = self.root
         self.plugin.data_path = self.root.joinpath
         self.plugin.register_static_ui = Mock()
-        result = asyncio.run(self.plugin.startup())
-        self.assertEqual(result['status'], 'ready')
-        self.plugin.register_static_ui.assert_called_once_with(
-            'dist', index_file='index.html', cache_control='no-cache')
+        for base, policy in [('', 'no-cache'), ('<base href="./dev/">', 'no-cache'),
+                             ('<base href="./app-0123456789abcdef/">',
+                              'public, max-age=31536000, immutable')]:
+            with self.subTest(base=base):
+                (dist / 'index.html').write_text(base, encoding='utf-8')
+                self.plugin.register_static_ui.reset_mock()
+                result = asyncio.run(self.plugin.startup())
+                self.assertEqual(result['status'], 'ready')
+                self.plugin.register_static_ui.assert_called_once_with(
+                    'dist', index_file='index.html', cache_control=policy)
 
     def test_entry_bypasses_companion_even_with_announce(self):
         plugin = self.plugin

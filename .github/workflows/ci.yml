@@ -87,11 +87,13 @@ jobs:
       - name: Audit JSON, systems, assets and distribution
         run: |
           python3 - <<'PY'
-          import json, pathlib, subprocess, gzip
-          root = pathlib.Path('dist').resolve()
+          import json, pathlib, subprocess, gzip, re, hashlib
+          dist = pathlib.Path('dist').resolve()
+          index = (dist / 'index.html').read_text(encoding='utf-8')
+          root = dist / re.search(r'<base href="\./(app-[a-f0-9]{16})/">', index)[1]
           def check(path):
               file = (root / path).resolve()
-              if not file.is_relative_to(root) or not file.is_file() or not file.stat().st_size:
+              if not file.is_relative_to(dist) or not file.is_file() or not file.stat().st_size:
                   raise ValueError(path)
               return file
           def unique(pairs):
@@ -103,11 +105,16 @@ jobs:
                   print(name)
                   json.loads(pathlib.Path(name).read_text(encoding='utf-8'), object_pairs_hook=unique)
           for entry in json.loads(check('systems.manifest.json').read_text()): check(entry['path'])
-          for id, asset in json.loads(check('assets/manifest.json').read_text()).items():
-              if not all(asset.get(k) for k in ('file','author','license','source')): raise ValueError(id)
-              check('assets/' + asset['file'])
-          for name in ['index.html','styles.css','src/app/main.js','vendor/three/three.module.js']: check(name)
-          terrain = check('data/world/realms.i16')
+          for folder in ['assets', 'assets/majo']:
+              manifest = json.loads(check(folder + '/manifest.json').read_text())
+              for id, asset in manifest.items():
+                  if not all(asset.get(k) for k in ('file','author','license','source')): raise ValueError(id)
+                  file = check(folder + '/' + asset['file'])
+                  if file.suffix in {'.glb', '.png', '.webp', '.ogg', '.i16'}:
+                      digest = hashlib.sha256(file.read_bytes()).hexdigest()[:16]
+                      if not file.stem.endswith('.' + digest): raise ValueError(file)
+          for name in ['styles.css','src/app/main.js','vendor/three/three.module.js']: check(name)
+          terrain = check('assets/' + json.loads(check('assets/manifest.json').read_text())['world_terrain']['file'])
           grid = json.loads(check('data/world/world-slice.json').read_text())
           if terrain.stat().st_size != grid['width'] * grid['height'] * 2: raise ValueError('invalid terrain dimensions')
           if terrain.read_bytes() != pathlib.Path('data/world/realms.i16').read_bytes(): raise ValueError('terrain changed during build')

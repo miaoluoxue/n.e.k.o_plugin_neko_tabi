@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 from typing import Any, Mapping
@@ -113,11 +114,13 @@ class NekoTabiPlugin(NekoPluginBase):
                 enabled=bool(self._settings["announce_enabled"]),
                 cooldown_s=float(self._settings["announce_cooldown_s"]),
             ))
-            if (root / "dist" / "index.html").is_file():
+            index = root / "dist" / "index.html"
+            if index.is_file():
+                versioned = re.search(r'<base href="\./app-[0-9a-f]{16}/">', index.read_text(encoding="utf-8"))
                 self.register_static_ui(
                     "dist",
                     index_file="index.html",
-                    cache_control="no-cache",
+                    cache_control="public, max-age=31536000, immutable" if versioned else "no-cache",
                 )
             else:
                 self.logger.warning("neko_tabi: dist/index.html missing; run node build.mjs before packaging")

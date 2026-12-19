@@ -306,14 +306,11 @@ Save {
 
 ## 10. 构建与发布
 
-```text
-node build.mjs            # dist/（开发）
-node build.mjs --release  # minified + assets
-```
+`npm run dev` 直接读取源码。`node build.mjs` 为宿主生成 `dist/`，发布时连同 `plugin.toml` 和 Python 后端一起打包，不手改构建产物。
 
-- 插件发布时把 `dist/` + `plugin.toml` + Python 后端打包。
-- 资源清单 `assets/manifest.json`：id/path/author/license/source。
-- 构建注入版本号、资源字节数、构建哈希（参考 majo）。
+- `index.html` 通过相对的 `<base>` 选择 `app-<指纹>/`。JS 模块、动态导入、样式、清单、语言包和数据共用一个目录指纹，按排序后的相对路径和文件内容计算，不依赖时间戳。独立预览页在这个目录内；开发服务器上的预览地址不变。
+- GLB、PNG、WebP、OGG 和四境高度场单独按内容命名，放在 `media/` 下。两份清单和直接引用指向同一份文件。仅修改脚本不会让浏览器再下载未变的大资源。源码清单保留原路径和授权信息。
+- 入口与缓存策略见 `13-MEMORY-AND-HOST.md`。更新时整体替换 `dist/` 并重启插件，避免混用两版文件。
 - 不把参考项目、测试脚本、截图、源素材打进发布包。
 
 ## 11. 参考映射

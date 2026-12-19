@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Nekotabi</title>
-  <link rel="icon" type="image/png" href="./assets/ui/favicon.png">
-  <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./src/ui/hud-theme.css">
   <script type="importmap">
     {
       "imports": {
@@ -18,6 +15,11 @@
   </script>
 </head>
 <body>
+  <template id="panel-content">
+  <link rel="icon" type="image/png" href="./assets/ui/favicon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./src/ui/hud-theme.css">
+
   <div id="bed-home" class="pickup-toast" role="status" hidden></div>
   <canvas id="view" aria-label="world"></canvas>
   <canvas id="radial" aria-hidden="true"></canvas>
@@ -263,12 +265,24 @@
     </div>
     <div class="boot-version" data-i18n="title.footer">N.E.K.O 宿主项目 × Nekotabi 猫旅 · v0.1</div>
   </div>
+  </template>
   <script>
-    if (location.protocol === 'file:') {
-      const el = document.getElementById('boot-status');
-      if (el) el.textContent = '请通过本地服务器打开：npm run dev';
+    const panel = '/plugin/neko_tabi/ui';
+    if (location.pathname.endsWith(panel) || location.pathname.endsWith(panel + '/index.html')) {
+      const path = location.pathname.replace(/(?:\/index\.html)?$/, '/');
+      location.replace(path + location.search + location.hash);
+    } else {
+      const template = document.getElementById('panel-content');
+      const content = template.content;
+      document.head.append(...content.querySelectorAll('link'));
+      template.replaceWith(content);
+      if (location.protocol === 'file:') {
+        const el = document.getElementById('boot-status');
+        el.textContent = el.dataset.fallback;
+      } else {
+        import('./src/app/main.js');
+      }
     }
   </script>
-  <script type="module" src="./src/app/main.js"></script>
 </body>
 </html>

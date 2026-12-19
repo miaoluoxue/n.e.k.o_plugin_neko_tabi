@@ -1,6 +1,7 @@
 // Owner movement: walk, run, jump, dodge, broom flight and hover.
 import { createInput } from '../core/input.js';
 
+const FLOAT_DEPTH = .72;
 const WALK = 4;
 const RUN = 7;
 const FLY = 14;
@@ -19,6 +20,7 @@ export const playerSystem = {
   flying: false,
   sprinting: false,
   grounded: true,
+  swimming: false,
   vy: 0,
   dodgeT: 0,
   dodgeCd: 0,
@@ -39,6 +41,7 @@ export const playerSystem = {
     this.moveYaw = this.yaw;
     this.flying = valid && !!o.flying;
     this.sprinting = false;
+    this.swimming = false;
     this.grounded = !this.flying;
     this.vy = 0;
     this.dodgeT = 0;
@@ -54,8 +57,13 @@ export const playerSystem = {
     const { x, y, z } = this.pos;
     const ground = G.collision?.groundAt?.(x, z, y, .25) ?? world.heightAt(x, z);
     const water = world.waterAt(x, z);
+    this.swimming = false;
     if (this.flying) {
       this.pos.y = Math.max(y, Math.max(ground, water) + .9);
+    } else if (ground < water && Math.abs(y - Math.max(ground, water - FLOAT_DEPTH)) < .01) {
+      this.pos.y = Math.max(ground, water - FLOAT_DEPTH);
+      this.swimming = ground < water - FLOAT_DEPTH;
+      this.grounded = !this.swimming;
     } else if (world.isWater(x, z) && ground <= water + .35) {
       const spawn = world.data.spawn;
       this.pos.x = spawn.x;
@@ -114,6 +122,12 @@ export const playerSystem = {
       this.yaw = Math.atan2(dirX, dirZ);
     }
 
+    if (!this.flying && G.world?.waterAt) {
+      const immersion = G.world.waterAt(this.pos.x, this.pos.z) - this.pos.y;
+      const drag = 1 - .52 * Math.min(1, Math.max(0, immersion / FLOAT_DEPTH));
+      vx *= drag;
+      vz *= drag;
+    }
     this.pos.x += vx * dt;
     this.pos.z += vz * dt;
     const b = G.world?.data?.bounds;
@@ -124,7 +138,9 @@ export const playerSystem = {
     G.collision?.resolve?.(this.pos, 0.35, 1.6);
 
     const baseGround = G.world?.heightAt(this.pos.x, this.pos.z) ?? 0;
-    const ground = this.flying ? baseGround : (G.collision?.groundAt?.(this.pos.x, this.pos.z, this.pos.y + 0.75) ?? baseGround);
+    const level = G.world?.waterAt?.(this.pos.x, this.pos.z) ?? -Infinity;
+    const support = this.pos.y + (this.swimming ? FLOAT_DEPTH : .75);
+    const ground = this.flying ? baseGround : (G.collision?.groundAt?.(this.pos.x, this.pos.z, support) ?? baseGround);
     if (this.flying) {
       input.pressed('jump');
       this.grounded = false;
@@ -142,7 +158,17 @@ export const playerSystem = {
       return;
     }
 
-    if (this.grounded && input.pressed('jump')) {
+    const floatY = level - FLOAT_DEPTH;
+    if (ground < floatY && this.pos.y <= floatY && this.vy <= 0) {
+      input.pressed('jump');
+      this.floatAt(floatY);
+      return;
+    }
+    if (this.swimming) {
+      input.pressed('jump');
+      this.swimming = false;
+      this.grounded = true;
+    } else if (this.grounded && input.pressed('jump')) {
       this.vy = JUMP_V;
       this.grounded = false;
       this.flightState = 'air';
@@ -162,7 +188,9 @@ export const playerSystem = {
         this.pos.y = ceiling - 1.6;
         this.vy = Math.min(0, this.vy);
       }
-      if (this.pos.y <= ground) {
+      if (ground < floatY && this.pos.y <= floatY && this.vy <= 0) {
+        this.floatAt(floatY);
+      } else if (this.pos.y <= ground) {
         this.pos.y = ground;
         this.vy = 0;
         this.grounded = true;
@@ -180,6 +208,15 @@ export const playerSystem = {
     }
   },
 
+  floatAt(y) {
+    this.pos.y = y;
+    this.vy = 0;
+    this.dodgeT = 0;
+    this.swimming = true;
+    this.grounded = false;
+    this.flightState = 'hover';
+  },
+
   toggleBroom(G) {
     let ground = G.world?.heightAt(this.pos.x, this.pos.z) ?? 0;
     if (this.flying && G.world?.expanded) {
@@ -193,7 +230,9 @@ export const playerSystem = {
     this.flying = !this.flying;
     this.input?.pressed?.('jump');
     if (this.flying) {
-      this.pos.y = Math.max(this.pos.y, ground + 1.4);
+      this.swimming = false;
+      const level = G.world?.waterAt?.(this.pos.x, this.pos.z) ?? -Infinity;
+      this.pos.y = Math.max(this.pos.y, ground + 1.4, level + .9);
       this.grounded = false;
       this.vy = 0;
       this.flightState = 'hover';
@@ -236,6 +275,7 @@ export const playerSystem = {
 
   setFlying(on) {
     this.flying = !!on;
+    this.swimming = false;
     this.grounded = !this.flying;
     this.vy = 0;
   },

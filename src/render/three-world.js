@@ -9,6 +9,7 @@ import { prepareCabinShell } from './cabin-shell.js';
 import { loadCabinGrain } from './cabin-materials.js';
 import { createCabinLighting } from './cabin-lighting.js';
 import { createCabinGarden } from './cabin-garden.js';
+import { surfaceWater } from './surface-water.js';
 import { createFalls, realmMap } from './realms.js';
 import { reserveSites, addRealmSites, shorelineHeight } from './realm-sites.js';
 import { onRoute, routeAtlas, routeShader } from './route-atlas.js';
@@ -386,7 +387,7 @@ export const world3dSystem = {
       }
     }
     if (G.world.expanded) {
-      this.falls = createFalls(this.scene);
+      this.falls = createFalls(this.scene, G.world);
       this.realmSites = addRealmSites(G, this.scene);
       this.realmEdges = createEdges(G, this.scene, this.referenceReserved(G));
     }
@@ -631,12 +632,9 @@ export const world3dSystem = {
     // World-sized triangles can leak water through the boat floor after depth interpolation.
     const geo = new THREE.PlaneGeometry(width, depth, Math.ceil(width / 256), Math.ceil(depth / 256));
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshPhongMaterial({
-      color: 0x5ea9c7, transparent: true, opacity: 0.78, shininess: 90,
-      specular: 0xd7f4ff, depthWrite: false,
-    });
+    const mat = surfaceWater(G.world);
     this.water = new THREE.Mesh(geo, mat);
-    this.water.position.set((x0 + x1) / 2, 0.08, (z0 + z1) / 2);
+    this.water.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     this.water.receiveShadow = true;
     this.scene.add(this.water);
   },
@@ -1396,7 +1394,6 @@ export const world3dSystem = {
     if (!this.ready) return;
     if (G.titleOpen) { this.updateSky(G); return; }
     this.elapsed += dt;
-    this.falls?.update(this.elapsed);
     if (this.routeClock) this.routeClock.value = this.elapsed;
     if (!G.shopOpen && !G.bagOpen && !G.settingsOpen && !G.journalOpen && !G.radialOpen && !G.photo?.drives?.() && !G.buildOpen && G.input?.pressed?.('switchMode')) G.modes?.set(G.mode === 'observation' ? 'avatar' : 'observation');
     if (G.mode === 'avatar') G.player.moveYaw = this.yaw;
@@ -1413,6 +1410,9 @@ export const world3dSystem = {
     if (!this.butterflyView && this.homeGroup) this.butterflyView = createButterflyView(this);
     this.butterflyView?.update(G, dt, this.elapsed);
     if (!G.photo?.drives?.()) this.updateWake(G, dt);
+    const actor = G.mode === 'avatar' && !G.photo?.drives?.() ? G.player : null;
+    this.falls?.update(this.elapsed, actor, this.playerSpeed);
+    this.water?.material.userData.tick(this.elapsed, actor, this.playerSpeed);
     this.broomFx?.update(dt, G);
     const frame = this.updateWeather(G, dt);
     this.updateAmbientDetails(G, frame.amount);
@@ -1678,8 +1678,9 @@ export const world3dSystem = {
     this.broomHolder.updateMatrixWorld(true);
 
     const ground = G.world.heightAt(p.x, p.z);
-    const water = G.world.isWater?.(p.x, p.z) ?? ground < 0.35;
-    const surfaceY = water ? (G.world.waterAt?.(p.x, p.z) ?? 0) : ground;
+    const level = G.world.waterAt?.(p.x, p.z) ?? 0;
+    const water = ground < level;
+    const surfaceY = Math.max(level, ground);
     broom.airTrail = this.airTrail;
     if (flying) {
       const t = this.ref?.G?.time?.t ?? this.elapsed;
@@ -1694,7 +1695,7 @@ export const world3dSystem = {
       refPlayer.speed = speed;
       refPlayer.vel = vel;
       refPlayer.broom = broom;
-      refPlayer.state = flying ? 'broom' : 'ground';
+      refPlayer.state = flying ? 'broom' : G.player.swimming ? 'swim' : 'ground';
     }
   },
 
@@ -1707,7 +1708,7 @@ export const world3dSystem = {
   surfaceAt(G, x, z) {
     const h = G.world?.heightAt?.(x, z);
     if (!Number.isFinite(h)) return 0;
-    return G.world?.isWater?.(x, z) ? (G.world.waterAt?.(x, z) ?? 0) : h;
+    return Math.max(h, G.world.waterAt?.(x, z) ?? 0);
   },
 
   castSpell(G, id, form = 'small', onImpact) {

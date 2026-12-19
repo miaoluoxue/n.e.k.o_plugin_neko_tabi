@@ -3,13 +3,17 @@ import * as T from 'three';
 import { biomeAt, biomeInk } from '../world/biomes.js';
 import { lakes, waterLevel } from '../world/realms.js';
 
-export function createFalls(scene) {
+import { surfaceWater } from './surface-water.js';
+
+export function createFalls(scene, world) {
   const group = new T.Group();
   group.name = 'twin-falls';
   const source = lakes.twin_falls;
   group.position.set(source.x, 0, source.z + source.hd);
-  const water = new T.MeshPhongMaterial({color:0x43b4bb,shininess:95,specular:0xb3ffff,side:T.DoubleSide});
+  const surfaces = [];
   for (const [id, lake] of Object.entries(lakes)) {
+    const water = surfaceWater(world, lake);
+    surfaces.push(water);
     const surface = new T.Mesh(new T.PlaneGeometry(lake.hw * 2, lake.hd * 2).rotateX(-Math.PI / 2), water);
     surface.name = `lake:${id}`;
     surface.position.set(lake.x - group.position.x, lake.level, lake.z - group.position.z);
@@ -65,7 +69,11 @@ export function createFalls(scene) {
     o.scale.set(2+i%4,1+i%3,2+i%4);o.updateMatrix();foam.setMatrixAt(i,o.matrix);
   }
   group.add(foam);scene.add(group);
-  return { group, update(t) { map.offset.y=(t*0.66)%1;foam.position.y=0.5*Math.sin(t*3);water.shininess=80+20*Math.sin(t*1.5); } };
+  return { group, update(t, player, speed) {
+    map.offset.y = (t*.66)%1;
+    foam.position.y = .5*Math.sin(t*3);
+    for (const water of surfaces) water.userData.tick(t, player, speed);
+  } };
 }
 
 export function realmMap(world) {

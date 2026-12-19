@@ -13,6 +13,19 @@ const regionalSites = data.regions.filter(r => !r.ref);
 const heights = loadRealms(data, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 const world = { ...worldSystem, data, heights, expanded: true };
 
+test('Bellcrown streets, upper terrace and east town match their built elevations', () => {
+  for (const [x,z] of [[0,61],[-188,26],[232,-52],[-228,-44],[70,-228],[-35,-240],
+    [-170,-110],[110,-120],[180,-60],[22,-52],[0,-36],[0,0]]) {
+    assert.equal(world.rawHeightAt(-2160+x,-520+z), 30, `street ${x},${z}`);
+  }
+  for (let x=-60;x<=60;x+=5) for (let z=-60;z<=60;z+=5) {
+    if (Math.hypot(x,z)<=60) assert.equal(world.rawHeightAt(-2160+x,-670+z),46);
+  }
+  for (let x=2184;x<=2254;x+=2) for (let z=14;z<=92;z+=2) {
+    assert.equal(world.rawHeightAt(x,z),19);
+  }
+});
+
 test('missing terrain identifies the main height file and HTTP status', async t => {
   t.mock.method(globalThis, 'fetch', async url => {
     if (url === 'data/world/world-slice.json') return { ok: true, json: async () => structuredClone(data) };

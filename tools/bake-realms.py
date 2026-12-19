@@ -80,6 +80,30 @@ upstream=h[z<=lip].copy()
 channel([(-400,-980),(-314,-978),(-250,-935),(-213,-881),(-347,-564),(-301,-107)],18,7,160)
 h[z<=lip]=upstream
 terrace(-333,-942,14,12)
+# Match the original city walls and the raised cathedral district after river cuts.
+def town_grade(X, Z, outline, level, apron, blend):
+    wall = np.array(outline, np.float32)
+    for j, i in zip(*np.where((abs(x-X) < 450) & (abs(z-Z) < 450))):
+        point = (float(x[j,i]-X), float(z[j,i]-Z))
+        distance = -cv2.pointPolygonTest(wall, point, True)
+        if distance >= apron + blend:
+            continue
+        # Keep a narrow coastal shelf but cut back the uphill side gradually.
+        width = min(blend, 48) if h[j,i] < 0 else min(blend, 48 + h[j,i]*2)
+        t = min(1, max(0, (distance-apron)/width))
+        h[j,i] = level + (h[j,i]-level)*t*t*(3-2*t)
+
+bell_wall = [
+    (-24,66),(16,61),(36,54),(61,43),(100,38),(140,30),(180,16),(212,-12),
+    (232,-52),(234,-95),(214,-126),(178,-142),(150,-152),(112,-186),(70,-228),
+    (20,-244),(-35,-240),(-90,-228),(-140,-205),(-180,-172),(-210,-132),
+    (-226,-88),(-228,-44),(-214,-4),(-188,26),(-150,46),(-110,56),(-75,58),(-47,55),
+]
+town_grade(-2160, -520, bell_wall, 30, 22, 175)
+core_radius = np.hypot(x+2160, z+670)
+t = np.clip((core_radius-74)/10, 0, 1)
+h[core_radius < 84] = (46 - 16*t*t*(3-2*t))[core_radius < 84]
+town_grade(2220, 48, [(-37,-35),(35,-35),(35,44),(-37,44)], 19, 15, 85)
 # Check the actual quantized wet cells, not just the drawn river centre lines.
 _,labels=cv2.connectedComponents((h < -0.04).astype('uint8'), connectivity=4)
 for X,Z in [(-400,-980),(-347,-564),(-301,-107),(143,612),(976,172),(-350,1690)]:
